@@ -538,3 +538,105 @@ html, body {
   .hint-box { display: none; }
   .shop-grid { grid-template-columns: repeat(2, 1fr); }
 }
+
+/* Cinema Letterbox Bars for Dawn Victory Cutscene */
+.cinema-bar {
+  position: fixed;
+  left: 0;
+  width: 100%;
+  height: 0;
+  background: #000;
+  z-index: 42;
+  pointer-events: none;
+  transition: height 1.2s cubic-bezier(0.22, 1, 0.36, 1);
+}
+#cinema-top { top: 0; }
+#cinema-bottom { bottom: 0; }
+body.cutscene .cinema-bar { height: 12vh; }
+
+/* Clock Pill, Charge Bar & PlayStation Controller UI */
+.clock-pill {
+  color: #fff3cf;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 198, 92, 0.38);
+  padding: 1px 8px;
+  border-radius: 99px;
+  letter-spacing: 1px;
+}
+.pad-pill {
+  color: #93c5fd;
+  background: rgba(37, 99, 235, 0.25);
+  border: 1px solid rgba(96, 165, 250, 0.55);
+  padding: 1px 8px;
+  border-radius: 99px;
+  font-size: 0.66rem;
+}
+#charge-wrap {
+  display: none;
+  width: min(44vw, 310px);
+  background: rgba(6, 18, 28, 0.9);
+  border: 1px solid rgba(56, 189, 248, 0.72);
+  border-radius: 10px;
+  padding: 4px 10px;
+  text-align: center;
+}
+.charge-lbl { font-size: 0.7rem; font-weight: 900; color: #bae6fd; margin-bottom: 3px; }
+#charge-fill { width: 0%; height: 100%; background: linear-gradient(90deg, #0284c7, #38bdf8, #fde047); transition: width 0.12s linear; }
+
+#note-modal, #gamepad-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 46;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: 12px;
+  background: rgba(3, 5, 11, 0.9);
+}
+.s-item.pad-focus {
+  border-color: #fde047;
+  box-shadow: 0 0 0 2px rgba(250, 204, 21, 0.55);
+  transform: scale(1.02);
+}
+.status-strip-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.pad-status {
+  font-size: 0.7rem;
+  font-weight: 800;
+  color: #93c5fd;
+  background: rgba(37, 99, 235, 0.14);
+  border: 1px solid rgba(96, 165, 250, 0.35);
+  padding: 2px 9px;
+  border-radius: 99px;
+}
+.pad-status.connected {
+  color: #86efac;
+  background: rgba(22, 163, 74, 0.22);
+  border-color: rgba(74, 222, 128, 0.6);
+}
+.pad-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+}
+.pad-row {
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 9px;
+  padding: 7px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 0.75rem;
+}
+.pad-row b { color: #ffcf6e; }
+.pad-row span { color: #d6d0c4; font-size: 0.71rem; }
+@media (max-width: 640px) {
+  .pad-grid { grid-template-columns: 1fr; }
+}

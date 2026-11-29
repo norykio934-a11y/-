@@ -8,7 +8,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="الأصداء 3D" />
-  <title>الأصداء: الخرطوم 00:00 — النسخة الكاملة 3D</title>
+  <title>الأصداء: الخرطوم 00:00 — النسخة الكاملة 3D (V2.0)</title>
   <link rel="manifest" href="/manifest.json" />
   <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png" />
   <link rel="apple-touch-icon" href="/icons/icon-192.png" />
@@ -18,6 +18,9 @@
 <body>
   <canvas id="game-canvas"></canvas>
   <div id="fx-overlay"></div>
+  <div id="cinema-top" class="cinema-bar"></div>
+  <div id="cinema-bottom" class="cinema-bar"></div>
+
   <div id="scope-overlay">
     <div class="scope-ring"></div>
     <div class="scope-info">KUSHITE OPTIC • 2.5x</div>
@@ -45,10 +48,11 @@
   <div id="hud">
     <div class="hud-top">
       <div class="panel mission-box">
-        <div class="m-t">⚡ الخرطوم 00:00 — المهمة الحالية</div>
-        <div class="m-d" id="obj-text">اجمع 3 خلايا طاقة من شارع النيل والسوق العربي</div>
+        <div class="m-t" id="chapter-badge">⚡ الفصل 1/3 • الصمت الأسود</div>
+        <div class="m-d" id="obj-text">اجمع 3 خلايا طاقة من شارع النيل والسوق العربي لتشغيل منارة توتي</div>
         <div class="m-c">
           <span>الخلايا: <b id="c-cells">0/3</b></span>
+          <span>الشرائط: <b id="c-notes">0/3</b></span>
           <span>الوحوش: <b id="c-kills">0</b></span>
           <span>قنابل: <b id="c-nades">2</b></span>
           <span>علاج: <b id="c-meds">2</b></span>
@@ -57,12 +61,22 @@
 
       <div class="top-center">
         <div class="panel sys-strip">
+          <span class="clock-pill" id="hud-clock">00:00</span>
           <span class="cash-pill">💰 <span id="cash-val">150</span> CP</span>
           <button class="hud-btn" id="open-shop-btn" type="button">🛒 المتجر [B]</button>
           <button class="hud-btn alt" id="fs-btn" type="button" title="ملء الشاشة">⛶</button>
           <span id="fps-badge">60 FPS</span>
+          <span id="pad-hud-badge" class="pad-pill" style="display:none;">🎮 سوني</span>
           <span id="room-tag"></span>
         </div>
+
+        <!-- Chapter 2: Beacon Charge Progress -->
+        <div id="charge-wrap">
+          <div class="charge-lbl">📡 شحن منارة كبري توتي: <b id="charge-pct">0%</b></div>
+          <div class="boss-track"><div id="charge-fill"></div></div>
+        </div>
+
+        <!-- Chapter 3: Boss Health Bar -->
         <div id="boss-wrap">
           <div id="boss-name">👹 ملِك الصدع الكوشي — الزعيم</div>
           <div class="boss-track"><div id="boss-fill"></div></div>
@@ -97,7 +111,7 @@
       <div class="shop-head">
         <div>
           <div class="shop-title">🛒 متجر الأسلحة والكاش بوينت (CP)</div>
-          <div class="shop-sub">اكسب CP من إصابة وقتل الوحوش لشراء الأسلحة وتطوير الضرر</div>
+          <div class="shop-sub">ذراع سوني: الأسهم للتنقل • ✕ شراء/تجهيز • ○ إغلاق</div>
         </div>
         <div class="shop-head-r">
           <span class="cash-pill cash-lg">💰 <span id="shop-cash">150</span> CP</span>
@@ -105,6 +119,39 @@
         </div>
       </div>
       <div class="shop-grid" id="shop-grid"></div>
+    </div>
+  </div>
+
+  <!-- Story Cassette Modal -->
+  <div id="note-modal">
+    <div class="shop-card" style="max-width:490px;">
+      <div class="badge" id="note-tag">📼 شريط كاسيت</div>
+      <h2 class="game-title" id="note-title" style="font-size:1.35rem;margin-bottom:8px;"></h2>
+      <p id="note-body" style="font-size:0.88rem;line-height:1.8;color:#e2dcd0;margin-bottom:16px;"></p>
+      <button class="btn-primary" id="close-note-btn" type="button">إغلاق والمتابعة [✕ / E]</button>
+    </div>
+  </div>
+
+  <!-- PlayStation Controller Guide Modal -->
+  <div id="gamepad-modal">
+    <div class="shop-card" style="max-width:540px;">
+      <div class="shop-head">
+        <div class="shop-title">🎮 تحكم ذراع السوني (PS3 / PS4 / PS5) على PC</div>
+        <button class="btn-sec btn-auto" id="close-pad-modal" type="button">إغلاق</button>
+      </div>
+      <div class="pad-grid">
+        <div class="pad-row"><b>العصا اليسرى (L3)</b><span>الحركة (+ ضغط للجري)</span></div>
+        <div class="pad-row"><b>العصا اليمنى (R3)</b><span>التصويب والنظر بسلاسة</span></div>
+        <div class="pad-row"><b>R2 / L2</b><span>إطلاق النار / المنظار (Zoom)</span></div>
+        <div class="pad-row"><b>R1 / L1</b><span>رمي قنبلة 💣 / مراوغة ⚡</span></div>
+        <div class="pad-row"><b>✕ / ○</b><span>قفز ⬆ / تسلل 🤫</span></div>
+        <div class="pad-row"><b>□ / △</b><span>تعمير أو التقاط / تبديل السلاح</span></div>
+        <div class="pad-row"><b>سهم أعلى / أسفل</b><span>إسعاف ➕ / كشاف 🔦</span></div>
+        <div class="pad-row"><b>Options / Touchpad</b><span>فتح متجر الكاش بوينت 🛒</span></div>
+      </div>
+      <p style="font-size:0.74rem;color:#9ca3af;margin-top:10px;line-height:1.55;">
+        وصّل ذراع السوني بالكمبيوتر عبر سلك USB أو البلوتوث واضغط أي زر وسيتعرف عليه المتصفح تلقائياً مع دعم <b>الاهتزاز (Vibration)</b> عند إطلاق النار والانفجارات!
+      </p>
     </div>
   </div>
 
@@ -132,16 +179,20 @@
         <div class="menu-brand">
           <img src="/icons/icon-192.png" alt="الأصداء" class="brand-icon" />
           <div>
-            <div class="badge">🔥 الإصدار الكامل • PBR 3D + فيزياء + WAV</div>
+            <div class="badge">🔥 V2.0 • 3 فصول قصة + أونلاين بقصة ونهاية + ذراع سوني 🎮</div>
             <h1 class="game-title">الأصداء: الخرطوم 00:00</h1>
           </div>
         </div>
         <p class="game-sub">
-          تجمّد النيل وتوقّف الزمن فوق المقرن بعد كسر الختم الكوشي. قاتل وحوش الصدع ثلاثية الأبعاد عبر <b>شارع النيل</b> و<b>السوق العربي</b>، اسمع صدى طلقات الـ AKM والشوتقن والقناصة، اجمع <b>الكاش بوينت (CP)</b>، وواجه <b>ملِك الصدع الكوشي</b> عند كبري توتي!
+          قصة متكاملة من <b>3 فصول</b> ونهاية فجر الخرطوم في الفردي والأونلاين الجماعي! اجمع خلايا الطاقة في <b>شارع النيل والسوق العربي</b>، دافع عن <b>منارة كبري توتي</b> ضد موجات الأصداء (والصدى المقلّد لشكل صديقك في الأونلاين!)، ثم أسقط <b>ملِك الصدع الكوشي</b>.
         </p>
-        <div class="career-strip" id="career-strip">🏆 أعلى رصيد: 0 CP • إجمالي الوحوش: 0</div>
+        <div class="status-strip-row">
+          <span class="career-strip" id="career-strip">🏆 أعلى رصيد: 0 CP • الوحوش: 0</span>
+          <span class="pad-status" id="pad-menu-status">🎮 وصّل ذراع سوني واضغط أي زر</span>
+        </div>
         <div class="hint-box">
-          <b>كمبيوتر:</b> WASD حركة • Space قفز • Shift جري • C تسلل • V مراوغة • كلك يسار إطلاق • كلك يمين منظار • 1/2/3 سلاح • B المتجر • G قنبلة • R تعمير • Q علاج • F كشاف • E تفاعل
+          <b>PC (كيبورد):</b> WASD حركة • Space قفز • Shift جري • C تسلل • V مراوغة • B المتجر • G قنبلة • R تعمير • Q علاج • F كشاف • E تفاعل<br>
+          <b>PC (ذراع سوني):</b> العصا حركة/تصويب • R2 إطلاق • L2 منظار • R1 قنبلة • L1 مراوغة • ✕ قفز • □ تعمير/التقاط • △ سلاح • Options المتجر
         </div>
       </div>
 
@@ -151,16 +202,20 @@
           <button class="q-btn sel" id="q-high" type="button">✨ عالي PBR</button>
           <button class="q-btn" id="q-ultra" type="button">🔥 Ultra ظلال</button>
         </div>
-        <button class="btn-primary" id="btn-play" type="button">▶ ابدأ المعركة الآن</button>
-        <button class="btn-install" id="btn-install" type="button">📲 تثبيت أيقونة اللعبة على الشاشة الرئيسية</button>
+        <button class="btn-primary" id="btn-play" type="button">▶ ابدأ القصة (فردي — 3 فصول)</button>
+
+        <div class="row">
+          <button class="btn-install" id="btn-install" type="button">📲 تثبيت الأيقونة</button>
+          <button class="btn-sec" id="btn-pad-guide" type="button">🎮 أزرار السوني</button>
+        </div>
 
         <div class="coop-panel">
-          <button class="btn-sec" id="btn-host" type="button">🌐 إنشاء غرفة أونلاين (العب مع صديق)</button>
+          <button class="btn-sec" id="btn-host" type="button">🌐 قصة الأونلاين الجماعي — إنشاء غرفة (Co-op)</button>
           <div class="row">
             <input class="coop-in" id="join-code" maxlength="4" placeholder="كود الغرفة (4 أرقام)" />
             <button class="btn-sec btn-auto" id="btn-join" type="button">انضمام</button>
           </div>
-          <div id="coop-msg" class="coop-msg">حزمة Vercel مدمجة بالكامل — صفر اعتماد على روابط خارجية</div>
+          <div id="coop-msg" class="coop-msg">أونلاين متزامن: 3 فصول + الصدى المقلّد + عودة تلقائية + نهاية مشتركة</div>
         </div>
       </div>
     </div>
@@ -170,21 +225,21 @@
   <div class="overlay-screen" id="end-screen" style="display:none;">
     <div class="menu-grid end-grid">
       <div>
-        <div class="badge" id="end-badge">00:00</div>
+        <div class="badge" id="end-badge">05:30 الفجر</div>
         <h1 class="game-title" id="end-title">انتهت المعركة</h1>
-        <p class="game-sub" id="end-desc"></p>
-        <button class="btn-primary" id="btn-retry" type="button">العب مجدداً</button>
+        <p class="game-sub" id="end-desc" style="white-space:pre-line;"></p>
+        <button class="btn-primary" id="btn-retry" type="button">العب مجدداً [✕]</button>
       </div>
     </div>
   </div>
 
-  <!-- iOS / Manual PWA Install Instructions Modal -->
+  <!-- Manual PWA Install Modal -->
   <div id="install-modal">
     <div class="shop-card" style="max-width:440px;text-align:center;">
       <img src="/icons/icon-192.png" alt="Icon" style="width:74px;height:74px;border-radius:18px;margin-bottom:10px;border:2px solid #f59e0b;" />
       <h3 style="color:#ffcf6e;margin-bottom:8px;">تثبيت أيقونة «الأصداء: الخرطوم 00:00»</h3>
-      <p id="install-help-text" style="font-size:0.84rem;color:#d6d0c4;line-height:1.7;margin-bottom:14px;">
-        على متصفح <b>Chrome (أندرويد)</b>: اضغط قائمة النقاط الثلاث ⋮ في الأعلى ثم اختر <b>«تثبيت التطبيق»</b> أو <b>«الإضافة إلى الشاشة الرئيسية»</b>.<br>
+      <p style="font-size:0.84rem;color:#d6d0c4;line-height:1.7;margin-bottom:14px;">
+        على <b>Chrome (أندرويد)</b>: اضغط قائمة النقاط الثلاث ⋮ في الأعلى ثم اختر <b>«تثبيت التطبيق»</b> أو <b>«الإضافة إلى الشاشة الرئيسية»</b>.<br>
         على <b>Safari (آيفون)</b>: اضغط زر المشاركة ثم <b>«إضافة إلى الشاشة الرئيسية»</b>.
       </p>
       <button class="btn-primary" id="close-install-modal" type="button">حسناً</button>

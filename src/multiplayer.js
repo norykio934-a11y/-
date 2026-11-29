@@ -2,15 +2,19 @@ import * as THREE from 'three';
 import { Peer } from 'peerjs';
 
 export class CoopManager {
-  constructor(scene, textures, onShotCallback, onStatusCallback) {
+  constructor(scene, textures, handlers) {
     this.scene = scene;
     this.textures = textures;
-    this.onShot = onShotCallback;
-    this.onStatus = onStatusCallback;
+    this.handlers = handlers; // { onShot, onStatus, onCellSync, onStageSync, onBossDmg, onBossHp, onVictory, onGrenade }
     this.peer = null;
     this.conn = null;
+    this.isOnline = false;
+    this.isHost = false;
+    this.connected = false;
+    this.roomCode = '';
     this.friendMesh = null;
     this.friendFlash = null;
+    this.friendStats = { hp: 100, kills: 0, cash: 0, downed: false };
     this.lastSend = 0;
   }
 
@@ -28,17 +32,18 @@ export class CoopManager {
     const head = new THREE.Mesh(new THREE.SphereGeometry(0.21, 12, 12), skin);
     head.position.y = 1.82;
 
+    // Bright green teammate beacon above head (distinguishes real teammate from Impostor Echo!)
     const tag = new THREE.Sprite(new THREE.SpriteMaterial({
       map: this.textures.glowGreen, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false
     }));
-    tag.scale.set(1.2, 1.2, 1);
-    tag.position.y = 2.25;
+    tag.scale.set(1.35, 1.35, 1);
+    tag.position.y = 2.28;
 
     const flash = new THREE.Sprite(new THREE.SpriteMaterial({
       map: this.textures.glowGold, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false
     }));
-    flash.scale.set(1.8, 1.8, 1);
-    flash.position.set(0.24, 1.25, -0.75);
+    flash.scale.set(1.85, 1.85, 1);
+    flash.position.set(0.24, 1.25, -0.78);
 
     g.add(torso, chest, head, tag, flash);
     g.visible = false;
@@ -49,70 +54,104 @@ export class CoopManager {
 
   _bindConnection(conn, code) {
     this.conn = conn;
+    this.roomCode = code;
     this._ensureFriendMesh();
+
     conn.on('open', () => {
+      this.connected = true;
+      this.isOnline = true;
       this.friendMesh.visible = true;
-      this.onStatus('connected', code);
+      this.handlers.onStatus?.('connected', code);
     });
+
     conn.on('data', (msg) => {
-      if (!this.friendMesh || !msg) return;
-      if (msg.t === 'p') {
+      if (!msg || typeof msg !== 'object') return;
+      if (msg.t === 'p' && this.friendMesh) {
         this.friendMesh.visible = true;
-        this.friendMesh.position.set(msg.x, msg.y - 1.72, msg.z);
+        this.friendMesh.position.set(msg.x, Math.max(0, msg.y - 1.72), msg.z);
         this.friendMesh.rotation.y = msg.yaw;
         this.friendFlash.visible = !!msg.fl;
+        this.friendStats.hp = msg.hp ?? 100;
+        this.friendStats.kills = msg.k ?? 0;
+        this.friendStats.cash = msg.c ?? 0;
+        this.friendStats.downed = !!msg.dn;
       } else if (msg.t === 'shot') {
-        this.onShot(msg.w || 'akm');
+        this.handlers.onShot?.(msg.w || 'akm');
+      } else if (msg.t === 'cell') {
+        this.handlers.onCellSync?.(msg.idx);
+      } else if (msg.t === 'stage') {
+        this.handlers.onStageSync?.(msg.ch, msg.charge);
+      } else if (msg.t === 'boss_dmg') {
+        this.handlers.onBossDmg?.(msg.dmg);
+      } else if (msg.t === 'boss_hp') {
+        this.handlers.onBossHp?.(msg.hp, msg.maxHp);
+      } else if (msg.t === 'victory') {
+        this.handlers.onVictory?.();
       }
     });
+
     conn.on('close', () => {
+      this.connected = false;
       if (this.friendMesh) this.friendMesh.visible = false;
-      this.onStatus('disconnected', code);
+      this.handlers.onStatus?.('disconnected', code);
     });
   }
 
   host(onReady) {
     const code = String(1000 + Math.floor(Math.random() * 9000));
-    this.onStatus('connecting', code);
+    this.isHost = true;
+    this.isOnline = true;
+    this.roomCode = code;
+    this.handlers.onStatus?.('connecting', code);
     try {
-      this.peer = new Peer(`echoes-krt-v1-${code}`);
+      this.peer = new Peer(`echoes-krt-v2-${code}`);
       this.peer.on('open', () => {
-        this.onStatus('hosting', code);
+        this.handlers.onStatus?.('hosting', code);
         if (onReady) onReady(code);
       });
       this.peer.on('connection', (c) => this._bindConnection(c, code));
-      this.peer.on('error', () => this.onStatus('error', code));
+      this.peer.on('error', () => this.handlers.onStatus?.('error', code));
     } catch (_) {
-      this.onStatus('error', code);
+      this.handlers.onStatus?.('error', code);
     }
   }
 
   join(code, onReady) {
-    this.onStatus('connecting', code);
+    this.isHost = false;
+    this.isOnline = true;
+    this.roomCode = code;
+    this.handlers.onStatus?.('connecting', code);
     try {
       this.peer = new Peer();
       this.peer.on('open', () => {
-        const c = this.peer.connect(`echoes-krt-v1-${code}`);
+        const c = this.peer.connect(`echoes-krt-v2-${code}`);
         this._bindConnection(c, code);
         if (onReady) onReady(code);
       });
-      this.peer.on('error', () => this.onStatus('error', code));
+      this.peer.on('error', () => this.handlers.onStatus?.('error', code));
     } catch (_) {
-      this.onStatus('error', code);
+      this.handlers.onStatus?.('error', code);
     }
   }
 
-  sendTransform(elapsed, pos, yaw, flashOn) {
+  send(payload) {
+    if (this.conn && this.conn.open) {
+      try { this.conn.send(payload); } catch (_) {}
+    }
+  }
+
+  sendTransform(elapsed, pos, yaw, flashOn, hp, kills, cash, downed) {
     if (!this.conn || !this.conn.open || elapsed - this.lastSend < 0.05) return;
     this.lastSend = elapsed;
-    this.conn.send({ t: 'p', x: pos.x, y: pos.y, z: pos.z, yaw, fl: flashOn });
+    this.send({ t: 'p', x: pos.x, y: pos.y, z: pos.z, yaw, fl: flashOn, hp, k: kills, c: cash, dn: downed });
   }
 
-  sendShot(wpnId) {
-    if (this.conn && this.conn.open) {
-      this.conn.send({ t: 'shot', w: wpnId });
-    }
-  }
+  sendShot(wpnId) { this.send({ t: 'shot', w: wpnId }); }
+  sendCellCollected(idx) { this.send({ t: 'cell', idx }); }
+  sendStage(ch, charge = 0) { this.send({ t: 'stage', ch, charge }); }
+  sendBossDamage(dmg) { this.send({ t: 'boss_dmg', dmg }); }
+  sendBossHp(hp, maxHp) { this.send({ t: 'boss_hp', hp, maxHp }); }
+  sendVictory() { this.send({ t: 'victory' }); }
 
   getFriendPos() {
     if (this.friendMesh && this.friendMesh.visible) return this.friendMesh.position;

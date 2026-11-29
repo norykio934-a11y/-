@@ -12,6 +12,8 @@ import {
 import { createWeaponsCatalog, buildWeaponRig } from './weapons.js';
 import { MonsterManager } from './monsters.js';
 import { CoopManager } from './multiplayer.js';
+import { GamepadManager } from './gamepad.js';
+import { STORY_CHAPTERS, STORY_CASSETTES, buildEndingContent } from './story.js';
 
 // ==================== PWA SERVICE WORKER & INSTALL ICON ====================
 let deferredInstallPrompt = null;
@@ -24,7 +26,7 @@ window.addEventListener('beforeinstallprompt', (e) => {
   e.preventDefault();
   deferredInstallPrompt = e;
   const btn = document.getElementById('btn-install');
-  if (btn) btn.textContent = '📲 تثبيت أيقونة اللعبة الآن (بنقرة واحدة)';
+  if (btn) btn.textContent = '📲 تثبيت الأيقونة الآن';
 });
 
 document.getElementById('btn-install').addEventListener('click', async () => {
@@ -39,12 +41,18 @@ document.getElementById('btn-install').addEventListener('click', async () => {
 document.getElementById('close-install-modal').addEventListener('click', () => {
   document.getElementById('install-modal').style.display = 'none';
 });
+document.getElementById('btn-pad-guide').addEventListener('click', () => {
+  document.getElementById('gamepad-modal').style.display = 'flex';
+});
+document.getElementById('close-pad-modal').addEventListener('click', () => {
+  document.getElementById('gamepad-modal').style.display = 'none';
+});
 document.getElementById('dismiss-rot-btn').addEventListener('click', () => {
   document.body.classList.add('hide-rot-bar');
 });
 
 // ==================== CAREER PERSISTENCE ====================
-const STORAGE_KEY = 'echoes_khartoum_career_v1';
+const STORAGE_KEY = 'echoes_khartoum_career_v2';
 function loadCareer() {
   try {
     return JSON.parse(localStorage.getItem(STORAGE_KEY)) || { bestCp: 0, totalKills: 0, wins: 0 };
@@ -62,9 +70,26 @@ function saveCareer(cp, kills, won) {
 }
 function updateCareerBanner(c) {
   const el = document.getElementById('career-strip');
-  if (el) el.textContent = `🏆 أعلى رصيد: ${c.bestCp} CP • إجمالي الوحوش: ${c.totalKills} • انتصارات: ${c.wins}`;
+  if (el) el.textContent = `🏆 أعلى رصيد: ${c.bestCp} CP • الوحوش: ${c.totalKills} • انتصارات: ${c.wins}`;
 }
 updateCareerBanner(loadCareer());
+
+// ==================== PLAYSTATION / GAMEPAD CONTROLLER ====================
+const gamepad = new GamepadManager((connected, label) => {
+  const menuSt = document.getElementById('pad-menu-status');
+  const hudPill = document.getElementById('pad-hud-badge');
+  if (connected) {
+    menuSt.textContent = `✅ ${label} متصل`;
+    menuSt.classList.add('connected');
+    hudPill.style.display = 'inline-block';
+    hudPill.textContent = `🎮 ${label}`;
+    showToast(`🎮 تم توصيل ${label}`, '#93c5fd');
+  } else {
+    menuSt.textContent = '🎮 وصّل ذراع سوني واضغط أي زر';
+    menuSt.classList.remove('connected');
+    hudPill.style.display = 'none';
+  }
+});
 
 // ==================== RENDERER, SCENE & LIGHTING ====================
 const canvas = document.getElementById('game-canvas');
@@ -83,24 +108,28 @@ renderer.toneMappingExposure = 1.2;
 renderer.shadowMap.enabled = false;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
+const NIGHT_BG = new THREE.Color(0x040712);
+const NIGHT_FOG = new THREE.Color(0x060a16);
+const RAGE_FOG = new THREE.Color(0x1f080a);
+const DAWN_BG = new THREE.Color(0x3a2418);
+const DAWN_FOG = new THREE.Color(0x6b3e24);
+
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x040712);
-scene.fog = new THREE.FogExp2(0x060a16, 0.016);
+scene.background = NIGHT_BG.clone();
+scene.fog = new THREE.FogExp2(NIGHT_FOG.getHex(), 0.016);
 
 const camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, 0.08, 420);
 camera.rotation.order = 'YXZ';
 scene.add(camera);
 
-// Bake Khartoum Night Golden-Rift PMREM reflections
 applyKhartoumEnvironment(renderer, scene);
 
-// Balanced High-Contrast Lighting (3 permanent lights + 1 transient combat light)
-scene.add(new THREE.HemisphereLight(0x3a5282, 0x1d160e, 1.05));
+const hemiLight = new THREE.HemisphereLight(0x3a5282, 0x1d160e, 1.05);
+scene.add(hemiLight);
 const riftDir = new THREE.DirectionalLight(0xffb857, 1.35);
 riftDir.position.set(-46, 78, -185);
 scene.add(riftDir);
 
-// Tactical Weapon-Mounted Flashlight (Optional Soft Shadows in Ultra mode)
 const flashlight = new THREE.SpotLight(0xfff2d8, 68, 56, Math.PI / 4.0, 0.55, 1.35);
 flashlight.position.set(0.2, -0.14, -0.2);
 flashlight.castShadow = false;
@@ -116,7 +145,7 @@ flashlight.target = fTgt;
 const fxLight = new THREE.PointLight(0xffb84d, 0, 24, 1.4);
 scene.add(fxLight);
 
-// ==================== SYSTEMS INITIALIZATION ====================
+// ==================== SYSTEMS ====================
 const audio = new AudioManager();
 const textures = loadAllTextures();
 const physics = new PhysicsWorld(scene, textures.glowRed);
@@ -127,9 +156,10 @@ const wpnOrder = ['akm', 'shotgun', 'sniper'];
 let currentWpn = weapons.akm;
 const { rig: weaponRig, meshes: wpnMeshes } = buildWeaponRig(camera, textures);
 
-// ==================== PICKUPS ====================
+// ==================== PICKUPS & LORE CASSETTES ====================
 const pickups = [worldRefs.beacon];
-function spawnPickup(type, pos) {
+
+function spawnPickup(type, pos, extraIdx = 0) {
   const g = new THREE.Group();
   g.position.copy(pos);
   let label = '';
@@ -142,6 +172,14 @@ function spawnPickup(type, pos) {
     g.add(core, ring);
     addGlowSprite(g, textures.glowCyan, 3.2, 0, 0, 0);
     label = 'التقاط خلية طاقة (+150 CP) ⚡';
+  } else if (type === 'note') {
+    const tape = new THREE.Mesh(
+      new THREE.BoxGeometry(0.44, 0.08, 0.28),
+      new THREE.MeshStandardMaterial({ color: 0xf59e0b, emissive: 0xd97706, emissiveIntensity: 0.9, roughness: 0.35 })
+    );
+    g.add(tape);
+    addGlowSprite(g, textures.glowGold, 2.5, 0, 0.1, 0);
+    label = `تشغيل شريط قصة #${extraIdx + 1} 📼`;
   } else if (type === 'ammo') {
     const box = new THREE.Mesh(
       new THREE.BoxGeometry(0.46, 0.28, 0.32),
@@ -163,14 +201,18 @@ function spawnPickup(type, pos) {
     label = 'حقيبة إسعاف ➕';
   }
   scene.add(g);
-  pickups.push({ type, mesh: g, pos: pos.clone(), label, collected: false });
+  pickups.push({ type, mesh: g, pos: pos.clone(), label, collected: false, idx: extraIdx });
 }
 
 function initWorldItemsAndMonsters() {
-  // 3 Energy Cells: Nile St, Souq Al-Arabi, North Checkpoint
-  spawnPickup('cell', new THREE.Vector3(6.2, 0.85, -28));
-  spawnPickup('cell', new THREE.Vector3(36, 0.85, -84));
-  spawnPickup('cell', new THREE.Vector3(5.8, 0.85, -134));
+  // 3 Energy Cells (Chapter 1)
+  spawnPickup('cell', new THREE.Vector3(6.2, 0.85, -28), 0);
+  spawnPickup('cell', new THREE.Vector3(36, 0.85, -84), 1);
+  spawnPickup('cell', new THREE.Vector3(5.8, 0.85, -134), 2);
+  // 3 Story Lore Cassettes
+  spawnPickup('note', new THREE.Vector3(-6.0, 0.65, -8), 0);
+  spawnPickup('note', new THREE.Vector3(24.0, 0.65, -84), 1);
+  spawnPickup('note', new THREE.Vector3(-6.2, 0.65, -124), 2);
   // Supplies
   spawnPickup('ammo', new THREE.Vector3(-6, 0.42, -18));
   spawnPickup('ammo', new THREE.Vector3(24, 0.42, -62));
@@ -178,7 +220,7 @@ function initWorldItemsAndMonsters() {
   spawnPickup('med', new THREE.Vector3(28, 0.42, -106));
   spawnPickup('med', new THREE.Vector3(-6, 0.42, -142));
 
-  // Initial Khartoum Monster Patrols
+  // Initial Chapter 1 Monster Patrols
   monsters.spawn('stalker', -2.5, -36);
   monsters.spawn('stalker', 5.2, -58);
   monsters.spawn('mimic', 24, -76);
@@ -187,9 +229,12 @@ function initWorldItemsAndMonsters() {
   monsters.spawn('stalker', 4.5, -138);
 }
 
-// ==================== GAME STATE ====================
-let running = false;
+// ==================== GAME & STORY STATE ====================
+let phase = 'menu'; // 'menu' | 'play' | 'cutscene' | 'end'
 let shopOpen = false;
+let noteOpen = false;
+let shopFocusIdx = 0;
+let shopCatalogActions = [];
 let lastScoped = false;
 
 const state = {
@@ -210,7 +255,18 @@ const state = {
   nades: 2,
   meds: 2,
   cells: 0,
+  notes: 0,
   kills: 0,
+  chapter: 1,
+  beaconCharging: false,
+  beaconCharge: 0, // 0..100
+  waveTimer: 0,
+  impostorSpawned: false,
+  bossActive: false,
+  bossEnraged: false,
+  downed: false,
+  respawnTimer: 0,
+  cutsceneTimer: 0,
   reloading: false,
   reloadTimer: 0,
   fireCd: 0,
@@ -222,8 +278,7 @@ const state = {
   recoil: 0,
   swayX: 0,
   swayY: 0,
-  shake: 0,
-  bossActive: false
+  shake: 0
 };
 
 const keys = {};
@@ -231,35 +286,197 @@ let mouseDown = false;
 let touchFiring = false;
 const joy = { x: 0, y: 0 };
 
-// ==================== ONLINE CO-OP (BUNDLED PEERJS) ====================
-const coop = new CoopManager(
-  scene,
-  textures,
-  (wpnId) => audio.play(wpnId, { volume: 0.45 }),
-  (status, code) => {
+// ==================== SYNCHRONIZED ONLINE CO-OP ====================
+const coop = new CoopManager(scene, textures, {
+  onShot: (wpnId) => audio.play(wpnId, { volume: 0.45 }),
+  onStatus: (status, code) => {
     const msg = document.getElementById('coop-msg');
     const tag = document.getElementById('room-tag');
     if (status === 'connecting') msg.textContent = `جاري الاتصال بالغرفة ${code}...`;
     else if (status === 'hosting') {
       tag.style.display = 'inline';
       tag.textContent = `🌐 ${code}`;
-      showSub('🌐 غرفة أونلاين مفتوحة', `أرسل الكود (${code}) لصديقك ليدخل معك نفس شارع الخرطوم مباشرة!`, 6500);
+      showSub('🌐 غرفة قصة أونلاين جاهزة', `أرسل الكود (${code}) لصديقك ليدخل معك قصة الـ 3 فصول في الخرطوم!`, 6800);
     } else if (status === 'connected') {
       tag.style.display = 'inline';
-      tag.textContent = `🌐 ${code}`;
-      showSub('🌐 انضم صديقك!', 'فريق الخرطوم اكتمل — يمكنك رؤية صديقك وكشافه وموقعه على الرادار!');
+      tag.textContent = `🌐 ${code} (متصل)`;
+      updateChapterHUD();
+      showSub('🌐 انضم صديقك للمعركة!', STORY_CHAPTERS[state.chapter].introCoop, 6500);
+      // Host syncs current chapter & collected cells to late joiner
+      if (coop.isHost) {
+        for (const p of pickups) {
+          if (p.type === 'cell' && p.collected) coop.sendCellCollected(p.idx);
+        }
+        if (state.chapter > 1) coop.sendStage(state.chapter, state.beaconCharge);
+      }
     } else if (status === 'disconnected') {
-      showSub('🌐 تنبيه', 'انفصل صديقك عن الغرفة.', 3200);
+      tag.textContent = `🌐 ${code} (منفصل)`;
+      showSub('🌐 تنبيه', 'انفصل صديقك عن الغرفة — يمكنك إكمال القصة وحدك.', 3500);
     } else if (status === 'error') {
       msg.textContent = 'تعذر الاتصال بالغرفة — تأكد من الكود أو العب فردياً.';
     }
+  },
+  onCellSync: (cellIdx) => {
+    const item = pickups.find((p) => p.type === 'cell' && p.idx === cellIdx);
+    if (item && !item.collected) {
+      item.collected = true;
+      item.mesh.visible = false;
+      state.cells++;
+      audio.play('cash', { volume: 0.8 });
+      addCash(100, '🤝 صديقك التقط خلية طاقة!');
+      checkAllCellsReady();
+    }
+  },
+  onStageSync: (ch, charge) => {
+    if (ch === 2 && state.chapter < 2) {
+      beginChapter2Siege(false);
+    } else if (ch === 2 && state.chapter === 2) {
+      state.beaconCharge = Math.max(state.beaconCharge, charge || 0);
+      updateChargeBarUI();
+    } else if (ch === 3 && state.chapter < 3) {
+      beginChapter3Boss(false);
+    }
+  },
+  onBossDmg: (dmg) => {
+    const boss = monsters.getBoss();
+    if (!boss || !coop.isHost) return;
+    const res = monsters.damage(boss, dmg, false, boss.mesh.position.clone().add(new THREE.Vector3(0, 2.2, 0)), state.pos, 0);
+    coop.sendBossHp(Math.max(0, boss.hp), boss.maxHp);
+    handleMonsterDamageUI(boss, res.killed, false, res.enragedNow);
+  },
+  onBossHp: (hp, maxHp) => {
+    const boss = monsters.getBoss();
+    if (boss) boss.hp = hp;
+    document.getElementById('boss-fill').style.width = `${Math.max(0, (hp / maxHp) * 100)}%`;
+  },
+  onVictory: () => {
+    if (phase === 'play') startDawnCutscene(false);
   }
-);
+});
+
+// ==================== STORY CHAPTER PROGRESSION ====================
+function updateChapterHUD() {
+  const ch = STORY_CHAPTERS[state.chapter];
+  if (!ch) return;
+  document.getElementById('chapter-badge').textContent = `⚡ ${ch.badge}`;
+  const isCoop = coop.isOnline && coop.connected;
+  document.getElementById('obj-text').textContent = isCoop ? ch.objectiveCoop : ch.objectiveSolo;
+}
+
+function updateChargeBarUI() {
+  const pct = Math.min(100, Math.floor(state.beaconCharge));
+  document.getElementById('charge-pct').textContent = `${pct}%`;
+  document.getElementById('charge-fill').style.width = `${pct}%`;
+}
+
+function checkAllCellsReady() {
+  updateHUD();
+  if (state.cells >= 3 && state.chapter === 1) {
+    worldRefs.beacon.orb.material.color.setHex(0x4ade80);
+    worldRefs.beacon.orbGlow.material.map = textures.glowGreen;
+    document.getElementById('obj-text').textContent = 'اذهب لمنارة كبري توتي في شمال الشارع واضغط [E / □] لبدء الفصل الثاني!';
+    showSub('📡 د. سلمى — برج الفاتح', 'الخلايا الثلاث اكتملت! جهّز أسلحتك من المتجر وتوجّه لمنارة كبري توتي لتشغيل الشعاع!');
+  }
+}
+
+function beginChapter2Siege(broadcast = true) {
+  if (state.chapter >= 2) return;
+  state.chapter = 2;
+  state.beaconCharging = true;
+  state.beaconCharge = 0;
+  state.waveTimer = 1.5;
+  worldRefs.beacon.collected = true;
+  worldRefs.beacon.orb.material.color.setHex(0x38bdf8);
+  worldRefs.beacon.orbGlow.material.map = textures.glowCyan;
+
+  document.getElementById('charge-wrap').style.display = 'block';
+  updateChargeBarUI();
+  updateChapterHUD();
+  audio.play('growl', { volume: 0.9 });
+  gamepad.rumble(240, 0.5, 0.7);
+
+  const ch2 = STORY_CHAPTERS[2];
+  const isCoop = coop.isOnline && coop.connected;
+  showSub(ch2.introSpeaker, isCoop ? ch2.introCoop : ch2.introSolo, 6800);
+
+  // Spawn initial siege wave around Tuti Checkpoint
+  monsters.spawn('stalker', -5, -130);
+  monsters.spawn('stalker', 5, -128);
+  if (isCoop && !state.impostorSpawned) {
+    state.impostorSpawned = true;
+    monsters.spawn('impostor', 2.5, -118);
+  } else {
+    monsters.spawn('mimic', 0, -122);
+  }
+
+  if (broadcast) coop.sendStage(2, 0);
+}
+
+function beginChapter3Boss(broadcast = true) {
+  if (state.chapter >= 3) return;
+  state.chapter = 3;
+  state.beaconCharging = false;
+  state.beaconCharge = 100;
+  state.bossActive = true;
+  worldRefs.skyBeam.visible = true;
+
+  document.getElementById('charge-wrap').style.display = 'none';
+  document.getElementById('boss-wrap').style.display = 'block';
+  document.getElementById('boss-fill').style.width = '100%';
+  updateChapterHUD();
+
+  audio.play('boss_roar', { volume: 1.0 });
+  gamepad.rumble(450, 0.85, 1.0);
+  state.shake = 0.11;
+
+  const ch3 = STORY_CHAPTERS[3];
+  const isCoop = coop.isOnline && coop.connected;
+  showSub(ch3.introSpeaker, isCoop ? ch3.introCoop : ch3.introSolo, 7200);
+
+  monsters.spawn('boss', 0, -124);
+  monsters.spawn('stalker', -7, -118);
+  monsters.spawn('mimic', 7, -118);
+
+  if (broadcast) coop.sendStage(3, 100);
+}
+
+function startDawnCutscene(broadcast = true) {
+  if (phase === 'cutscene' || phase === 'end') return;
+  phase = 'cutscene';
+  state.cutsceneTimer = 0;
+  mouseDown = false;
+  touchFiring = false;
+  state.ads = false;
+  shopOpen = false;
+  noteOpen = false;
+  document.exitPointerLock?.();
+
+  document.body.classList.add('cutscene');
+  document.getElementById('boss-wrap').style.display = 'none';
+  document.getElementById('charge-wrap').style.display = 'none';
+  document.getElementById('crosshair-wrap').style.display = 'none';
+  document.getElementById('scope-overlay').style.display = 'none';
+  document.getElementById('touch-controls').style.display = 'none';
+  document.getElementById('interact-prompt').style.display = 'none';
+  document.getElementById('shop-modal').style.display = 'none';
+  weaponRig.visible = false;
+
+  audio.play('cash', { volume: 1.0 });
+  gamepad.rumble(500, 0.5, 0.8);
+  showSub(
+    '🌅 فجر الخرطوم — 05:30',
+    'انغلق الصدع فوق برج الفاتح! تحركت الساعة بعد 00:00 وعاد النيل للجريان… انتهت الليلة السوداء!',
+    5500
+  );
+
+  if (broadcast) coop.sendVictory();
+}
 
 // ==================== UI HELPERS ====================
 function updateHUD() {
   document.getElementById('cash-val').textContent = state.cash;
   document.getElementById('c-cells').textContent = `${state.cells}/3`;
+  document.getElementById('c-notes').textContent = `${state.notes}/3`;
   document.getElementById('c-kills').textContent = state.kills;
   document.getElementById('c-nades').textContent = state.nades;
   document.getElementById('c-meds').textContent = state.meds;
@@ -280,7 +497,7 @@ function showToast(txt, col = '#fde047') {
   toastTimer = setTimeout(() => {
     el.style.opacity = '0';
     el.style.transform = 'translate(-50%, 0)';
-  }, 980);
+  }, 1050);
 }
 
 function flashScreen(rgba) {
@@ -368,10 +585,11 @@ function triggerDash() {
   dir.normalize();
   state.dashVel.copy(dir).multiplyScalar(18);
   audio.play('dash', { volume: 0.75 });
+  gamepad.rumble(70, 0.25, 0.3);
 }
 
 function throwGrenade() {
-  if (!running || shopOpen || state.nades <= 0) return;
+  if (phase !== 'play' || shopOpen || noteOpen || state.downed || state.nades <= 0) return;
   state.nades--;
   updateHUD();
   audio.play('dash', { volume: 0.65 });
@@ -382,6 +600,7 @@ function throwGrenade() {
 
   physics.spawnGrenade(origin, dir, (blastPos) => {
     audio.play('explosion', { volume: 1.0, pitchVar: 0.05 });
+    gamepad.rumble(320, 0.75, 1.0);
     state.shake = 0.11;
     fxLight.color.setHex(0xff5a00);
     fxLight.position.copy(blastPos).add(new THREE.Vector3(0, 1.2, 0));
@@ -393,42 +612,55 @@ function throwGrenade() {
       if (m.dead) continue;
       const d = m.mesh.position.distanceTo(blastPos);
       if (d < 9.5) {
-        const res = monsters.damage(
-          m,
-          210 * (1 - d / 11),
-          false,
-          m.mesh.position.clone().add(new THREE.Vector3(0, 1.2, 0)),
-          blastPos,
-          1.4
-        );
-        handleMonsterDamageUI(m, res.killed, false);
+        const dmgVal = 215 * (1 - d / 11);
+        const res = monsters.damage(m, dmgVal, false, m.mesh.position.clone().add(new THREE.Vector3(0, 1.2, 0)), blastPos, 1.4);
+        if (m.kind === 'boss') syncBossHealth(m, dmgVal);
+        handleMonsterDamageUI(m, res.killed, false, res.enragedNow);
       }
     }
   });
 }
 
-function handleMonsterDamageUI(monster, killed, isHead) {
+function syncBossHealth(boss, dmgDealt) {
+  if (!coop.connected) return;
+  if (coop.isHost) {
+    coop.sendBossHp(Math.max(0, boss.hp), boss.maxHp);
+  } else {
+    coop.sendBossDamage(dmgDealt);
+  }
+}
+
+function handleMonsterDamageUI(monster, killed, isHead, enragedNow = false) {
   if (monster.kind === 'boss') {
     document.getElementById('boss-fill').style.width = `${Math.max(0, (monster.hp / monster.maxHp) * 100)}%`;
+    if (enragedNow && !state.bossEnraged) {
+      state.bossEnraged = true;
+      audio.play('boss_roar', { volume: 1.0 });
+      gamepad.rumble(400, 0.8, 1.0);
+      state.shake = 0.1;
+      showSub('🔥 المرحلة الثانية للزعيم!', 'غضب «ملِك الصدع الكوشي»! تضاعفت سرعته واستدعى الأصداء من الظلام!', 5500);
+      monsters.spawn('mimic', -6, -134);
+      monsters.spawn('mimic', 6, -134);
+    }
   }
   if (!killed) return;
 
   state.kills++;
   const bonus = isHead ? 40 : 0;
   audio.play('cash', { volume: 0.72 });
-  addCash(monster.cashReward + bonus, isHead ? '💀 إصابة رأس قاتلة!' : '👹 سقط الوحش!');
+  const msg = monster.kind === 'impostor' ? '👤 كشفت ودمّرت الصدى المقلّد!' : (isHead ? '💀 إصابة رأس قاتلة!' : '👹 سقط الوحش!');
+  addCash(monster.cashReward + bonus, msg);
 
   if (monster.kind !== 'boss' && Math.random() < 0.52) {
     spawnPickup(Math.random() < 0.72 ? 'ammo' : 'med', new THREE.Vector3(monster.mesh.position.x, 0.42, monster.mesh.position.z));
   }
   if (monster.kind === 'boss') {
-    document.getElementById('boss-wrap').style.display = 'none';
-    setTimeout(() => triggerEnd(true), 900);
+    startDawnCutscene(true);
   }
 }
 
 function fireWeapon() {
-  if (!running || shopOpen || state.reloading || state.fireCd > 0) return;
+  if (phase !== 'play' || shopOpen || noteOpen || state.downed || state.reloading || state.fireCd > 0) return;
   if (currentWpn.mag <= 0) {
     audio.playClick();
     startReload();
@@ -440,14 +672,13 @@ function fireWeapon() {
   state.recoil = currentWpn.recoilAmt;
   state.shake = 0.017 * currentWpn.recoilAmt;
   audio.play(currentWpn.id, { volume: 0.92, pitchVar: 0.035 });
+  gamepad.rumble(currentWpn.id === 'akm' ? 65 : 150, 0.35, currentWpn.id === 'akm' ? 0.4 : 0.85);
   updateHUD();
 
-  // Eject physical bouncing brass shell casing
   const ejectPos = new THREE.Vector3(0.32, -0.17, -0.34).applyMatrix4(camera.matrixWorld);
   const rightVec = new THREE.Vector3(1, 0.25, -0.1).applyQuaternion(camera.quaternion);
   physics.spawnShell(ejectPos, rightVec);
 
-  // Muzzle Flash & Transient Light
   const mFlash = wpnMeshes[currentWpn.id].userData.flash;
   mFlash.visible = true;
   const muzzlePos = new THREE.Vector3();
@@ -488,16 +719,17 @@ function fireWeapon() {
         const dmg = currentWpn.dmg * state.dmgMult * (isHead ? currentWpn.headMult : 1.0);
         const knock = currentWpn.id === 'shotgun' ? 0.85 : 0;
         const res = monsters.damage(m, dmg, isHead, h.point, state.pos, knock);
-        handleMonsterDamageUI(m, res.killed, isHead);
+        if (m.kind === 'boss') syncBossHealth(m, dmg);
+        handleMonsterDamageUI(m, res.killed, isHead, res.enragedNow);
         physics.spawnTracer(muzzlePos, h.point, isHead ? 0xff4444 : (currentWpn.id === 'sniper' ? 0x38bdf8 : 0xffcf6e));
       }
     }
 
-    // Gentle mobile aim-assist cone for ergonomic touch play
-    if (!hitHandled && isTouch && p === 0) {
+    // Gentle aim-assist for Mobile Touch AND PlayStation Controller!
+    if (!hitHandled && (isTouch || gamepad.connected) && p === 0) {
       const camDir = new THREE.Vector3();
       camera.getWorldDirection(camDir);
-      let bestDot = 0.974;
+      let bestDot = 0.976;
       let bestM = null;
       for (const m of monsters.monsters) {
         if (m.dead) continue;
@@ -510,8 +742,10 @@ function fireWeapon() {
       if (bestM) {
         anyHit = true;
         const pt = bestM.mesh.position.clone().add(new THREE.Vector3(0, 1.35 * bestM.scale, 0));
-        const res = monsters.damage(bestM, currentWpn.dmg * state.dmgMult, false, pt, state.pos, currentWpn.id === 'shotgun' ? 0.7 : 0);
-        handleMonsterDamageUI(bestM, res.killed, false);
+        const dmg = currentWpn.dmg * state.dmgMult;
+        const res = monsters.damage(bestM, dmg, false, pt, state.pos, currentWpn.id === 'shotgun' ? 0.7 : 0);
+        if (bestM.kind === 'boss') syncBossHealth(bestM, dmg);
+        handleMonsterDamageUI(bestM, res.killed, false, res.enragedNow);
         physics.spawnTracer(muzzlePos, pt, 0xffcf6e);
         hitHandled = true;
       }
@@ -532,7 +766,7 @@ function fireWeapon() {
   if (currentWpn.mag === 0 && currentWpn.reserve > 0) startReload();
 }
 
-// ==================== CASHPOINT TACTICAL SHOP ====================
+// ==================== CASHPOINT SHOP (KEYBOARD + TOUCH + PLAYSTATION CONTROLLER!) ====================
 function renderShop() {
   document.getElementById('shop-cash').textContent = state.cash;
   const grid = document.getElementById('shop-grid');
@@ -604,9 +838,10 @@ function renderShop() {
   ];
 
   grid.innerHTML = '';
-  catalog.forEach((it) => {
+  shopCatalogActions = [];
+  catalog.forEach((it, idx) => {
     const card = document.createElement('div');
-    card.className = 's-item' + (it.owned ? ' owned' : '');
+    card.className = 's-item' + (it.owned ? ' owned' : '') + (gamepad.connected && idx === shopFocusIdx ? ' pad-focus' : '');
     const done = it.owned && it.isUpgrade;
     const label = it.active ? 'مُجهّز حالياً ✓' : (it.owned ? (done ? 'مكتمل ✓' : 'تجهيز السلاح') : `شراء (${it.cost} CP)`);
     const disabled = it.active || done || (!it.owned && state.cash < it.cost);
@@ -616,32 +851,41 @@ function renderShop() {
     btn.className = 's-buy' + (it.owned ? ' equip' : '');
     btn.textContent = label;
     btn.disabled = disabled;
-    btn.addEventListener('click', () => { it.action(); updateHUD(); });
+    const runBuy = () => { if (!disabled) { it.action(); updateHUD(); } };
+    btn.addEventListener('click', runBuy);
+    shopCatalogActions.push(runBuy);
     card.appendChild(btn);
     grid.appendChild(card);
   });
 }
 
 function toggleShop(force) {
-  if (!running) return;
+  if (phase !== 'play' || noteOpen) return;
   shopOpen = (typeof force === 'boolean') ? force : !shopOpen;
   document.getElementById('shop-modal').style.display = shopOpen ? 'flex' : 'none';
   if (shopOpen) {
     mouseDown = false; touchFiring = false; state.ads = false;
     document.exitPointerLock?.();
     renderShop();
-  } else if (!isTouch) {
+  } else if (!isTouch && !gamepad.connected) {
     canvas.requestPointerLock?.();
   }
 }
 
-// ==================== PICKUPS & BOSS SEQUENCE ====================
+function closeLoreNote() {
+  noteOpen = false;
+  document.getElementById('note-modal').style.display = 'none';
+  if (!isTouch && !gamepad.connected) canvas.requestPointerLock?.();
+}
+document.getElementById('close-note-btn').onclick = closeLoreNote;
+
+// ==================== PICKUPS & INTERACTIONS ====================
 let activePickup = null;
 let lastPromptText = '';
 
 function checkPickups() {
   activePickup = null;
-  let best = 3.9;
+  let best = 4.0;
   for (let i = 0; i < pickups.length; i++) {
     const p = pickups[i];
     if (p.collected) continue;
@@ -652,7 +896,8 @@ function checkPickups() {
     }
     if (d < best) { best = d; activePickup = p; }
   }
-  const txt = activePickup ? (isTouch ? activePickup.label : `[E] ${activePickup.label}`) : '';
+  const keyHint = isTouch ? '' : (gamepad.connected ? '[□] ' : '[E] ');
+  const txt = activePickup ? `${keyHint}${activePickup.label}` : '';
   if (txt !== lastPromptText) {
     lastPromptText = txt;
     const pr = document.getElementById('interact-prompt');
@@ -675,43 +920,100 @@ function collectPickup(p) {
     audio.play('cash', { volume: 0.7 });
     showToast('➕ حقيبة إسعاف جديدة', '#4ade80');
     updateHUD();
+  } else if (p.type === 'note') {
+    p.collected = true; p.mesh.visible = false;
+    state.notes++;
+    addCash(75, '📼 شريط قصة!');
+    const lore = STORY_CASSETTES[p.idx];
+    if (lore) {
+      document.getElementById('note-tag').textContent = lore.tag;
+      document.getElementById('note-title').textContent = lore.title;
+      document.getElementById('note-body').textContent = lore.body;
+      document.getElementById('note-modal').style.display = 'flex';
+      noteOpen = true;
+      mouseDown = false; touchFiring = false; state.ads = false;
+      document.exitPointerLock?.();
+    }
   } else if (p.type === 'cell') {
     p.collected = true; p.mesh.visible = false;
     state.cells++;
     audio.play('cash', { volume: 0.85 });
     addCash(150, '⚡ خلية طاقة!');
+    coop.sendCellCollected(p.idx);
     if (state.cells < 3) {
-      showSub('📡 برج الفاتح', `رائع! باقي ${3 - state.cells} خلية طاقة. افتح المتجر [B] لتطوير سلاحك بالكاش بوينت!`);
+      showSub('📡 د. سلمى — برج الفاتح', `رائع! باقي ${3 - state.cells} خلية طاقة. افتح المتجر [B / Options] لتطوير أسلحتك!`);
       monsters.spawn('mimic', state.pos.x + (Math.random() > 0.5 ? 9 : -8), Math.max(-150, state.pos.z - 22));
       monsters.spawn('stalker', state.pos.x - 4, Math.max(-150, state.pos.z - 18));
     } else {
-      worldRefs.beacon.orb.material.color.setHex(0x4ade80);
-      worldRefs.beacon.orbGlow.material.map = textures.glowGreen;
-      document.getElementById('obj-text').textContent = 'اذهب لمنارة كبري توتي شمال الشارع وفعّلها للزعيم!';
-      showSub('📡 برج الفاتح', 'الخلايا اكتملت! جهّز ترسانتك من المتجر وتوجّه إلى منارة كبري توتي!');
+      checkAllCellsReady();
     }
   } else if (p.type === 'beacon') {
     if (state.cells < 3) {
       audio.playClick();
-      showSub('📡 منارة كبري توتي', `تحتاج 3 خلايا طاقة لتشغيل المنارة (معك ${state.cells}/3).`, 3400);
-    } else if (!state.bossActive) {
-      state.bossActive = true;
-      p.collected = true;
-      worldRefs.skyBeam.visible = true;
-      audio.play('boss_roar', { volume: 1.0 });
-      state.shake = 0.095;
-      document.getElementById('boss-wrap').style.display = 'block';
-      document.getElementById('obj-text').textContent = 'اقضِ على ملِك الصدع الكوشي لتحرير الخرطوم!';
-      monsters.spawn('boss', 0, -126);
-      monsters.spawn('stalker', -7, -120);
-      monsters.spawn('mimic', 7, -120);
-      showSub('⚠️ إنذار الصدع', 'انطلق الشعاع نحو برج الفاتح وخرج «ملِك الصدع الكوشي»! استخدم القنابل والقناصة وصوّب على رأسه!', 6800);
+      showSub('📡 منارة كبري توتي', `المنارة لا تعمل! تحتاج 3 خلايا طاقة (معك الآن ${state.cells}/3).`, 3400);
+    } else if (state.chapter === 1) {
+      beginChapter2Siege(true);
     }
   }
 }
 
-// ==================== PLAYER MOVEMENT & PHYSICS ====================
-function updatePlayer(dt, elapsed) {
+// ==================== CHAPTER 2 SIEGE WAVE UPDATER ====================
+let lastChargeNet = 0;
+function updateChapter2Siege(dt, elapsed) {
+  if (state.chapter !== 2 || !state.beaconCharging) return;
+
+  // Charge speed: 38 seconds total (faster if staying close to Tuti Beacon!)
+  const distToBeacon = Math.hypot(state.pos.x - worldRefs.beacon.pos.x, state.pos.z - worldRefs.beacon.pos.z);
+  const chargeRate = distToBeacon < 28 ? (100 / 36) : (100 / 48);
+
+  if (!coop.connected || coop.isHost) {
+    state.beaconCharge = Math.min(100, state.beaconCharge + chargeRate * dt);
+    updateChargeBarUI();
+
+    if (coop.connected && elapsed - lastChargeNet > 0.35) {
+      lastChargeNet = elapsed;
+      coop.sendStage(2, state.beaconCharge);
+    }
+
+    // Spawn defense wave monsters every 9.5 seconds
+    state.waveTimer -= dt;
+    if (state.waveTimer <= 0 && monsters.monsters.length < 7) {
+      state.waveTimer = 9.5;
+      const sx = (Math.random() > 0.5 ? 1 : -1) * (3 + Math.random() * 5);
+      monsters.spawn(Math.random() < 0.45 ? 'mimic' : 'stalker', sx, -124 - Math.random() * 14);
+      if (state.beaconCharge > 55 && Math.random() < 0.5) {
+        monsters.spawn('stalker', 0, -118);
+      }
+    }
+
+    if (state.beaconCharge >= 100) {
+      beginChapter3Boss(true);
+    }
+  }
+}
+
+// ==================== PLAYER MOVEMENT + GAMEPAD INTEGRATION ====================
+function updatePlayer(dt, elapsed, pad) {
+  // Handle Co-op Emergency Respawn timer if downed
+  if (state.downed) {
+    state.respawnTimer -= dt;
+    if (state.respawnTimer <= 0) {
+      state.downed = false;
+      state.hp = 75;
+      state.armor = 30;
+      const fPos = coop.getFriendPos();
+      if (fPos) {
+        const res = physics.resolveHorizontal(fPos.x + 1.4, fPos.z + 1.4, 0.55);
+        state.pos.set(res.x, 1.72, res.z);
+      }
+      flashScreen('rgba(34, 197, 94, 0.55)');
+      showToast('⚡ عُدت إلى المعركة بجانب صديقك!', '#4ade80');
+      updateHUD();
+    }
+    coop.sendTransform(elapsed, state.pos, state.yaw, false, 0, state.kills, state.cash, true);
+    return;
+  }
+
   let fwd = 0;
   let str = 0;
   if (keys['KeyW'] || keys['ArrowUp']) fwd += 1;
@@ -721,9 +1023,43 @@ function updatePlayer(dt, elapsed) {
   if (Math.abs(joy.y) > 0.06) fwd -= joy.y;
   if (Math.abs(joy.x) > 0.06) str += joy.x;
 
+  // PlayStation / Gamepad Input Processing
+  let padFire = false;
+  let padAds = false;
+  let padSprint = false;
+  if (pad) {
+    if (Math.abs(pad.moveY) > 0.05) fwd -= pad.moveY;
+    if (Math.abs(pad.moveX) > 0.05) str += pad.moveX;
+
+    const lookSens = state.ads ? 1.45 : 2.75;
+    if (pad.lookX !== 0) state.yaw -= pad.lookX * lookSens * dt;
+    if (pad.lookY !== 0) state.pitch = Math.max(-1.28, Math.min(1.28, state.pitch - pad.lookY * lookSens * 0.78 * dt));
+
+    padFire = pad.fire;
+    padAds = pad.ads;
+    padSprint = pad.sprint;
+
+    if (pad.jump) triggerJump();
+    if (pad.crouch) state.crouch = !state.crouch;
+    if (pad.dash) triggerDash();
+    if (pad.grenade) throwGrenade();
+    if (pad.swapWeapon) cycleWeapon();
+    if (pad.heal) useMedkit();
+    if (pad.flashlight) { state.flashOn = !state.flashOn; audio.playClick(); }
+    if (pad.reloadOrUse) {
+      if (activePickup) collectPickup(activePickup);
+      else startReload();
+    }
+  }
+
+  // Sync ADS from mouse OR L2 trigger
+  if (gamepad.connected && !mouseDown) {
+    state.ads = padAds;
+  }
+
   const mag = Math.hypot(fwd, str);
   const moving = mag > 0.08;
-  const sprinting = !state.ads && !state.crouch && (keys['ShiftLeft'] || keys['ShiftRight'] || (isTouch && joy.y < -0.78)) && moving;
+  const sprinting = !state.ads && !state.crouch && (keys['ShiftLeft'] || keys['ShiftRight'] || padSprint || (isTouch && joy.y < -0.78)) && moving;
   const spd = state.ads ? 3.4 : (state.crouch ? 2.8 : (sprinting ? 8.3 : 5.5));
 
   if (moving) {
@@ -743,19 +1079,13 @@ function updatePlayer(dt, elapsed) {
     }
   }
 
-  // Dash Impulse
   if (state.dashVel.lengthSq() > 0.2) {
-    const resolved = physics.resolveHorizontal(
-      state.pos.x + state.dashVel.x * dt,
-      state.pos.z + state.dashVel.z * dt,
-      0.52
-    );
+    const resolved = physics.resolveHorizontal(state.pos.x + state.dashVel.x * dt, state.pos.z + state.dashVel.z * dt, 0.52);
     state.pos.x = resolved.x;
     state.pos.z = resolved.z;
     state.dashVel.multiplyScalar(Math.pow(0.04, dt));
   }
 
-  // Vertical Gravity & Jump Physics
   const baseEye = state.crouch ? 1.12 : 1.72;
   state.eyeH = THREE.MathUtils.lerp(state.eyeH, baseEye, dt * 11);
   state.velY -= 17.5 * dt;
@@ -769,7 +1099,6 @@ function updatePlayer(dt, elapsed) {
   if (state.fireCd > 0) state.fireCd -= dt;
   if (state.dashCd > 0) state.dashCd -= dt;
 
-  // ADS Zoom & Scope
   const targetFov = state.ads ? currentWpn.adsFov : (sprinting ? 77 : 72);
   if (Math.abs(camera.fov - targetFov) > 0.15) {
     camera.fov = THREE.MathUtils.lerp(camera.fov, targetFov, dt * 14);
@@ -783,7 +1112,6 @@ function updatePlayer(dt, elapsed) {
     weaponRig.visible = !scoped;
   }
 
-  // Procedural Spring-Damper Weapon Sway, Recoil & Reload Animation
   state.swayX = THREE.MathUtils.lerp(state.swayX, 0, dt * 8);
   state.swayY = THREE.MathUtils.lerp(state.swayY, 0, dt * 8);
 
@@ -812,7 +1140,7 @@ function updatePlayer(dt, elapsed) {
     weaponRig.rotation.z = THREE.MathUtils.lerp(weaponRig.rotation.z, sprinting ? 0.15 : 0, dt * 10);
   }
 
-  if ((mouseDown || touchFiring) && (currentWpn.auto || state.fireCd <= 0)) fireWeapon();
+  if ((mouseDown || touchFiring || padFire) && (currentWpn.auto || state.fireCd <= 0)) fireWeapon();
 
   state.shake = Math.max(0, state.shake - dt * 0.26);
   camera.position.set(
@@ -823,7 +1151,7 @@ function updatePlayer(dt, elapsed) {
   camera.rotation.set(state.pitch + state.recoil * 0.022, state.yaw, 0, 'YXZ');
   flashlight.intensity = state.flashOn ? 68 : 0;
 
-  coop.sendTransform(elapsed, state.pos, state.yaw, state.flashOn);
+  coop.sendTransform(elapsed, state.pos, state.yaw, state.flashOn, state.hp, state.kills, state.cash, state.downed);
 }
 
 // ==================== RADAR MINIMAP (10Hz) ====================
@@ -862,12 +1190,13 @@ function drawMinimap(elapsed) {
   for (const p of pickups) {
     if (p.collected) continue;
     if (p.type === 'cell') dot(p.pos.x, p.pos.z, '#38bdf8', 3.5);
+    else if (p.type === 'note') dot(p.pos.x, p.pos.z, '#fbbf24', 2.8);
     else if (p.type === 'beacon') dot(p.pos.x, p.pos.z, '#facc15', 4.5);
   }
   const fPos = coop.getFriendPos();
-  if (fPos) dot(fPos.x, fPos.z, '#4ade80', 3.6);
+  if (fPos) dot(fPos.x, fPos.z, '#4ade80', 3.8);
   for (const m of monsters.monsters) {
-    if (!m.dead) dot(m.mesh.position.x, m.mesh.position.z, m.kind === 'boss' ? '#ff0044' : '#ef4444', m.kind === 'boss' ? 4.8 : 2.8);
+    if (!m.dead) dot(m.mesh.position.x, m.mesh.position.z, m.kind === 'boss' ? '#ff0044' : (m.kind === 'impostor' ? '#f59e0b' : '#ef4444'), m.kind === 'boss' ? 4.8 : 2.8);
   }
   mapCtx.fillStyle = '#fff';
   mapCtx.beginPath();
@@ -908,19 +1237,24 @@ function startGame() {
   document.getElementById('hud').style.display = 'block';
   document.getElementById('crosshair-wrap').style.display = 'block';
   if (isTouch) document.getElementById('touch-controls').style.display = 'block';
-  else canvas.requestPointerLock?.();
+  else if (!gamepad.connected) canvas.requestPointerLock?.();
 
-  running = true;
+  phase = 'play';
   weaponRig.visible = true;
+  updateChapterHUD();
   updateHUD();
-  showSub('📡 برج الفاتح', 'بندقية AKM الخرطوم جاهزة! اقتل الوحوش لجمع الكاش بوينت (CP) واشترِ الشوتقن والقناصة من المتجر [B]!', 6000);
+
+  const ch1 = STORY_CHAPTERS[1];
+  const isCoop = coop.isOnline && coop.connected;
+  showSub(ch1.introSpeaker, isCoop ? ch1.introCoop : ch1.introSolo, 6800);
 }
 
 function triggerEnd(win) {
-  running = false;
+  phase = 'end';
   mouseDown = false;
   touchFiring = false;
   state.ads = false;
+  document.body.classList.remove('cutscene');
   document.exitPointerLock?.();
   saveCareer(state.cash, state.kills, win);
 
@@ -930,18 +1264,20 @@ function triggerEnd(win) {
   document.getElementById('scope-overlay').style.display = 'none';
   document.getElementById('interact-prompt').style.display = 'none';
   document.getElementById('shop-modal').style.display = 'none';
+  document.getElementById('note-modal').style.display = 'none';
   document.getElementById('end-screen').style.display = 'flex';
 
-  if (win) {
-    audio.play('cash', { volume: 1.0 });
-    document.getElementById('end-badge').textContent = `🏆 نصر أسطوري • الرصيد: ${state.cash} CP`;
-    document.getElementById('end-title').textContent = 'أُغلق الصدع فوق الخرطوم!';
-    document.getElementById('end-desc').textContent = `قضيت على ملِك الصدع الكوشي ودمّرت ${state.kills} وحشاً في شارع النيل والسوق العربي! عاد النيل للجريان وتحركت الساعة مجدداً.`;
-  } else {
-    document.getElementById('end-badge').textContent = `💀 00:00 • قتلت ${state.kills} وحش`;
-    document.getElementById('end-title').textContent = 'سقطت في شارع النيل';
-    document.getElementById('end-desc').textContent = 'استخدم الكاش بوينت في المتجر [B] لشراء الشوتقن والدرع، وارمِ القنابل [G] على تجمعات الوحوش!';
-  }
+  const ending = buildEndingContent({
+    win,
+    isOnline: coop.isOnline,
+    kills: state.kills,
+    cash: state.cash,
+    friendKills: coop.friendStats.kills,
+    cassettesFound: state.notes
+  });
+  document.getElementById('end-badge').textContent = ending.badge;
+  document.getElementById('end-title').textContent = ending.title;
+  document.getElementById('end-desc').textContent = ending.desc;
 }
 
 // ==================== BUTTONS & INPUT LISTENERS ====================
@@ -972,12 +1308,18 @@ document.getElementById('fs-btn').onclick = () => {
   } catch (_) {}
 };
 
-// PC Keyboard & Mouse
 window.addEventListener('keydown', (e) => {
   keys[e.code] = true;
-  if (!running) return;
+  if (phase !== 'play') return;
+  if (noteOpen) {
+    if (e.code === 'KeyE' || e.code === 'Escape' || e.code === 'Space') closeLoreNote();
+    return;
+  }
   if (e.code === 'KeyB') { toggleShop(); return; }
-  if (shopOpen) return;
+  if (shopOpen) {
+    if (e.code === 'Escape') toggleShop(false);
+    return;
+  }
   if (e.code === 'KeyR') startReload();
   if (e.code === 'KeyQ') useMedkit();
   if (e.code === 'KeyG') throwGrenade();
@@ -994,7 +1336,7 @@ window.addEventListener('keyup', (e) => { keys[e.code] = false; });
 
 canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 canvas.addEventListener('mousedown', (e) => {
-  if (!running || shopOpen || isTouch) return;
+  if (phase !== 'play' || shopOpen || noteOpen || isTouch) return;
   if (document.pointerLockElement !== canvas) canvas.requestPointerLock?.();
   if (e.button === 0) { mouseDown = true; fireWeapon(); }
   if (e.button === 2) state.ads = true;
@@ -1004,7 +1346,7 @@ window.addEventListener('mouseup', (e) => {
   if (e.button === 2) state.ads = false;
 });
 window.addEventListener('mousemove', (e) => {
-  if (document.pointerLockElement === canvas && running && !shopOpen) {
+  if (document.pointerLockElement === canvas && phase === 'play' && !shopOpen && !noteOpen) {
     const sens = state.ads ? 0.0011 : 0.0022;
     state.yaw -= e.movementX * sens;
     state.pitch = Math.max(-1.28, Math.min(1.28, state.pitch - e.movementY * sens));
@@ -1013,7 +1355,7 @@ window.addEventListener('mousemove', (e) => {
   }
 });
 
-// Mobile Multi-Touch Controls
+// Mobile Multi-Touch
 const jZ = document.getElementById('joy-zone');
 const jK = document.getElementById('joy-knob');
 const lZ = document.getElementById('look-zone');
@@ -1032,7 +1374,6 @@ function setJoy(t) {
   joy.x = dx / maxR;
   joy.y = dy / maxR;
 }
-
 jZ.addEventListener('touchstart', (e) => { const t = e.changedTouches[0]; jId = t.identifier; setJoy(t); }, { passive: true });
 jZ.addEventListener('touchmove', (e) => { for (const t of e.changedTouches) if (t.identifier === jId) setJoy(t); }, { passive: true });
 const clrJoy = (e) => { for (const t of e.changedTouches) if (t.identifier === jId) { jId = null; joy.x = joy.y = 0; jK.style.transform = 'translate(0,0)'; } };
@@ -1042,7 +1383,7 @@ jZ.addEventListener('touchcancel', clrJoy);
 lZ.addEventListener('touchstart', (e) => { const t = e.changedTouches[0]; lId = t.identifier; lx = t.clientX; ly = t.clientY; }, { passive: true });
 lZ.addEventListener('touchmove', (e) => {
   for (const t of e.changedTouches) {
-    if (t.identifier === lId && running && !shopOpen) {
+    if (t.identifier === lId && phase === 'play' && !shopOpen && !noteOpen) {
       const sens = state.ads ? 0.0026 : 0.0052;
       state.yaw -= (t.clientX - lx) * sens;
       state.pitch = Math.max(-1.28, Math.min(1.28, state.pitch - (t.clientY - ly) * (sens * 0.85)));
@@ -1065,7 +1406,7 @@ document.getElementById('t-nade').onclick = throwGrenade;
 document.getElementById('t-swap').onclick = cycleWeapon;
 document.getElementById('t-interact').onclick = () => { if (activePickup) collectPickup(activePickup); };
 
-// ==================== MAIN 60 FPS ANIMATION LOOP ====================
+// ==================== MAIN 60 FPS LOOP ====================
 initWorldItemsAndMonsters();
 const clock = new THREE.Clock();
 let fpsF = 0;
@@ -1076,7 +1417,28 @@ function animate() {
   const dt = Math.min(clock.getDelta(), 0.05);
   const elapsed = clock.getElapsedTime();
 
-  // Live FPS monitor
+  // Poll PlayStation / Gamepad every frame!
+  const pad = gamepad.poll();
+  if (pad) {
+    if (phase === 'menu' && pad.confirm) {
+      startGame();
+    } else if (phase === 'end' && pad.confirm) {
+      location.reload();
+    } else if (phase === 'play') {
+      if (noteOpen && (pad.confirm || pad.back)) {
+        closeLoreNote();
+      } else if (pad.shopToggle) {
+        toggleShop();
+      } else if (shopOpen) {
+        if (pad.back) toggleShop(false);
+        else if (pad.dpadRight || pad.grenade) { shopFocusIdx = (shopFocusIdx + 1) % 6; renderShop(); }
+        else if (pad.dpadLeft || pad.dash) { shopFocusIdx = (shopFocusIdx + 5) % 6; renderShop(); }
+        else if (pad.confirm && shopCatalogActions[shopFocusIdx]) { shopCatalogActions[shopFocusIdx](); }
+      }
+    }
+  }
+
+  // Live FPS Counter
   fpsF++;
   const now = performance.now();
   if (now - fpsT >= 500) {
@@ -1100,17 +1462,26 @@ function animate() {
 
   physics.update(dt);
 
-  if (running && !shopOpen) {
-    updatePlayer(dt, elapsed);
+  if (phase === 'play' && !shopOpen && !noteOpen) {
+    // Boss Enrage subtle crimson atmosphere shift
+    if (state.bossEnraged) {
+      scene.fog.color.lerp(RAGE_FOG, dt * 1.2);
+    }
+
+    updatePlayer(dt, elapsed, pad);
     checkPickups();
+    updateChapter2Siege(dt, elapsed);
+
     monsters.update(
       dt,
       elapsed,
       state.pos,
       camera,
       (dmg, isBoss) => {
+        if (state.downed) return;
         audio.play('hurt', { volume: 0.9 });
         if (isBoss) audio.play('boss_roar', { volume: 0.85 });
+        gamepad.rumble(isBoss ? 280 : 140, 0.7, 0.95);
         state.shake = isBoss ? 0.095 : 0.065;
         flashScreen('rgba(220, 38, 38, 0.75)');
         let rem = dmg;
@@ -1121,12 +1492,48 @@ function animate() {
         }
         state.hp = Math.max(0, state.hp - rem);
         updateHUD();
-        if (state.hp <= 0) triggerEnd(false);
+
+        if (state.hp <= 0) {
+          // Online Co-op Tactical Respawn if teammate is still alive!
+          if (coop.connected && !coop.friendStats.downed) {
+            state.downed = true;
+            state.respawnTimer = 5.0;
+            showSub('🤝 إسعاف الفريق الأونلاين', 'سقطت في المعركة! صديقك ما زال صامداً — ستعود للقتال بجانبه خلال 5 ثوانٍ!', 4800);
+          } else {
+            triggerEnd(false);
+          }
+        }
       },
-      (whisper) => showSub('👤 الصدى الخاطف', whisper, 3000)
+      (speaker, whisper) => showSub(speaker, whisper, 3200)
     );
     drawMinimap(elapsed);
-  } else if (!running) {
+  } else if (phase === 'cutscene') {
+    // Live 3D Khartoum Dawn Victory Cutscene (5.4s)!
+    state.cutsceneTimer += dt;
+    const p = Math.min(1, state.cutsceneTimer / 5.4);
+    scene.background.lerpColors(NIGHT_BG, DAWN_BG, p);
+    scene.fog.color.lerpColors(NIGHT_FOG, DAWN_FOG, p);
+    hemiLight.intensity = THREE.MathUtils.lerp(1.05, 2.2, p);
+    riftDir.intensity = THREE.MathUtils.lerp(1.35, 2.8, p);
+    if (worldRefs.riftGroup) {
+      const s = Math.max(0.001, 1 - p * 1.15);
+      worldRefs.riftGroup.scale.set(s, s, s);
+    }
+    // Clock finally breaks free from 00:00 -> 05:30!
+    const clk = document.getElementById('hud-clock');
+    if (p < 0.35) clk.textContent = '00:01';
+    else if (p < 0.7) clk.textContent = '04:15';
+    else clk.textContent = '05:30 الفجر';
+
+    // Triumphal camera sweep overlooking Nile & Burj Al-Fateh
+    camera.position.set(
+      THREE.MathUtils.lerp(state.pos.x, -10, p * 0.6),
+      THREE.MathUtils.lerp(state.pos.y, 12, p),
+      THREE.MathUtils.lerp(state.pos.z, -110, p * 0.6)
+    );
+    camera.lookAt(-44, 34, -196);
+    if (p >= 1) triggerEnd(true);
+  } else if (phase === 'menu') {
     weaponRig.visible = false;
     flashlight.intensity = 0;
     camera.position.set(-4 + Math.sin(elapsed * 0.18) * 5.5, 5.4, 11);
