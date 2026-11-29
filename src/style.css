@@ -640,3 +640,27 @@ body.cutscene .cinema-bar { height: 12vh; }
 @media (max-width: 640px) {
   .pad-grid { grid-template-columns: 1fr; }
 }
+
+.pad-btn {
+  background: rgba(37, 99, 235, 0.35);
+  color: #bfdbfe;
+  border: 1px solid rgba(96, 165, 250, 0.6);
+}
+.pad-settings-box {
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 200, 95, 0.22);
+  border-radius: 12px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.pad-set-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.76rem;
+  color: #e5dfd3;
+  flex-wrap: wrap;
+}

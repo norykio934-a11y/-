@@ -41,12 +41,25 @@ document.getElementById('btn-install').addEventListener('click', async () => {
 document.getElementById('close-install-modal').addEventListener('click', () => {
   document.getElementById('install-modal').style.display = 'none';
 });
-document.getElementById('btn-pad-guide').addEventListener('click', () => {
+let padModalOpen = false;
+function openPadModal() {
+  padModalOpen = true;
+  mouseDown = false;
+  touchFiring = false;
+  document.exitPointerLock?.();
+  syncPadSettingsUI();
   document.getElementById('gamepad-modal').style.display = 'flex';
-});
-document.getElementById('close-pad-modal').addEventListener('click', () => {
+}
+function closePadModal() {
+  padModalOpen = false;
   document.getElementById('gamepad-modal').style.display = 'none';
-});
+  if (phase === 'play' && !shopOpen && !noteOpen && !isTouch && !gamepad.connected) {
+    canvas.requestPointerLock?.();
+  }
+}
+document.getElementById('btn-pad-guide').addEventListener('click', openPadModal);
+document.getElementById('pad-hud-badge').addEventListener('click', openPadModal);
+document.getElementById('close-pad-modal').addEventListener('click', closePadModal);
 document.getElementById('dismiss-rot-btn').addEventListener('click', () => {
   document.body.classList.add('hide-rot-bar');
 });
@@ -90,6 +103,47 @@ const gamepad = new GamepadManager((connected, label) => {
     hudPill.style.display = 'none';
   }
 });
+
+function syncPadSettingsUI() {
+  const p = gamepad.prefs;
+  document.getElementById('pad-trig-ps4').classList.toggle('sel', p.triggerMode === 'ps4');
+  document.getElementById('pad-trig-ps3').classList.toggle('sel', p.triggerMode === 'ps3');
+  document.getElementById('pad-ax-auto').classList.toggle('sel', p.axisMode === 'auto');
+  document.getElementById('pad-ax-23').classList.toggle('sel', p.axisMode === '2_3');
+  document.getElementById('pad-ax-25').classList.toggle('sel', p.axisMode === '2_5');
+  document.getElementById('pad-ax-34').classList.toggle('sel', p.axisMode === '3_4');
+
+  const assistBtn = document.getElementById('pad-assist-btn');
+  assistBtn.classList.toggle('sel', p.aimAssist);
+  assistBtn.textContent = p.aimAssist ? '✅ مفعّل (GTA V)' : '❌ معطّل (يدوي)';
+
+  const invBtn = document.getElementById('pad-invert-btn');
+  invBtn.classList.toggle('sel', p.invertY);
+  invBtn.textContent = p.invertY ? '🔄 معكوس (Inverted)' : '❌ عادي';
+
+  document.getElementById('pad-sens-slider').value = String(p.sensitivity);
+  document.getElementById('pad-sens-val').textContent = p.sensitivity.toFixed(1);
+}
+
+document.getElementById('pad-trig-ps4').onclick = () => { gamepad.savePrefs({ triggerMode: 'ps4' }); syncPadSettingsUI(); };
+document.getElementById('pad-trig-ps3').onclick = () => { gamepad.savePrefs({ triggerMode: 'ps3' }); syncPadSettingsUI(); };
+document.getElementById('pad-ax-auto').onclick  = () => { gamepad.savePrefs({ axisMode: 'auto' }); syncPadSettingsUI(); };
+document.getElementById('pad-ax-23').onclick    = () => { gamepad.savePrefs({ axisMode: '2_3' }); syncPadSettingsUI(); };
+document.getElementById('pad-ax-25').onclick    = () => { gamepad.savePrefs({ axisMode: '2_5' }); syncPadSettingsUI(); };
+document.getElementById('pad-ax-34').onclick    = () => { gamepad.savePrefs({ axisMode: '3_4' }); syncPadSettingsUI(); };
+document.getElementById('pad-assist-btn').onclick = () => { gamepad.savePrefs({ aimAssist: !gamepad.prefs.aimAssist }); syncPadSettingsUI(); };
+document.getElementById('pad-invert-btn').onclick = () => { gamepad.savePrefs({ invertY: !gamepad.prefs.invertY }); syncPadSettingsUI(); };
+document.getElementById('pad-sens-slider').addEventListener('input', (e) => {
+  gamepad.savePrefs({ sensitivity: parseFloat(e.target.value) || 1.0 });
+  syncPadSettingsUI();
+});
+document.getElementById('pad-recenter-btn').onclick = () => {
+  const ok = gamepad.recenter();
+  state.pitch = 0;
+  showToast(ok ? '✅ تم تصفير ومعايرة العصا بنجاح!' : '⚠️ وصّل الذراع واضغط أي زر أولاً', ok ? '#4ade80' : '#facc15');
+  syncPadSettingsUI();
+};
+syncPadSettingsUI();
 
 // ==================== RENDERER, SCENE & LIGHTING ====================
 const canvas = document.getElementById('game-canvas');
@@ -896,7 +950,7 @@ function checkPickups() {
     }
     if (d < best) { best = d; activePickup = p; }
   }
-  const keyHint = isTouch ? '' : (gamepad.connected ? '[□] ' : '[E] ');
+  const keyHint = isTouch ? '' : (gamepad.connected ? '[△] ' : '[E] ');
   const txt = activePickup ? `${keyHint}${activePickup.label}` : '';
   if (txt !== lastPromptText) {
     lastPromptText = txt;
@@ -1023,7 +1077,7 @@ function updatePlayer(dt, elapsed, pad) {
   if (Math.abs(joy.y) > 0.06) fwd -= joy.y;
   if (Math.abs(joy.x) > 0.06) str += joy.x;
 
-  // PlayStation / Gamepad Input Processing
+  // PlayStation GTA V Controller Processing + Lock-On Aim Assist
   let padFire = false;
   let padAds = false;
   let padSprint = false;
@@ -1031,25 +1085,59 @@ function updatePlayer(dt, elapsed, pad) {
     if (Math.abs(pad.moveY) > 0.05) fwd -= pad.moveY;
     if (Math.abs(pad.moveX) > 0.05) str += pad.moveX;
 
-    const lookSens = state.ads ? 1.45 : 2.75;
+    const lookSens = state.ads ? 1.55 : 2.85;
     if (pad.lookX !== 0) state.yaw -= pad.lookX * lookSens * dt;
-    if (pad.lookY !== 0) state.pitch = Math.max(-1.28, Math.min(1.28, state.pitch - pad.lookY * lookSens * 0.78 * dt));
+    if (pad.lookY !== 0) state.pitch = Math.max(-1.18, Math.min(1.18, state.pitch - pad.lookY * lookSens * 0.72 * dt));
 
     padFire = pad.fire;
     padAds = pad.ads;
     padSprint = pad.sprint;
 
-    if (pad.jump) triggerJump();
-    if (pad.crouch) state.crouch = !state.crouch;
-    if (pad.dash) triggerDash();
-    if (pad.grenade) throwGrenade();
-    if (pad.swapWeapon) cycleWeapon();
-    if (pad.heal) useMedkit();
-    if (pad.flashlight) { state.flashOn = !state.flashOn; audio.playClick(); }
-    if (pad.reloadOrUse) {
-      if (activePickup) collectPickup(activePickup);
-      else startReload();
+    // GTA V Assisted Aim Lock-On when holding L2 (or L1 in PS3 mode)
+    if (padAds && gamepad.prefs.aimAssist && Math.abs(pad.lookX) < 0.35 && Math.abs(pad.lookY) < 0.35) {
+      const camDir = new THREE.Vector3();
+      camera.getWorldDirection(camDir);
+      let bestDot = 0.84;
+      let targetPos = null;
+      for (let i = 0; i < monsters.monsters.length; i++) {
+        const m = monsters.monsters[i];
+        if (m.dead) continue;
+        const tp = new THREE.Vector3(m.mesh.position.x, 1.38 * m.scale, m.mesh.position.z);
+        const diff = tp.clone().sub(camera.position);
+        const dist = diff.length();
+        if (dist > 46 || dist < 1.2) continue;
+        const dot = camDir.dot(diff.normalize());
+        if (dot > bestDot) { bestDot = dot; targetPos = tp; }
+      }
+      if (targetPos) {
+        const dx = targetPos.x - state.pos.x;
+        const dy = targetPos.y - state.pos.y;
+        const dz = targetPos.z - state.pos.z;
+        const desiredYaw = Math.atan2(-dx, -dz);
+        const horiz = Math.hypot(dx, dz);
+        const desiredPitch = Math.max(-1.1, Math.min(1.1, Math.atan2(dy, horiz)));
+        let yawDiff = desiredYaw - state.yaw;
+        while (yawDiff > Math.PI) yawDiff -= Math.PI * 2;
+        while (yawDiff < -Math.PI) yawDiff += Math.PI * 2;
+        state.yaw += yawDiff * Math.min(1, dt * 11.5);
+        state.pitch = THREE.MathUtils.lerp(state.pitch, desiredPitch, Math.min(1, dt * 11.5));
+      }
     }
+
+    if (pad.jump) triggerJump();                         // □ Jump (GTA V)
+    if (pad.reload) startReload();                       // ○ Reload (GTA V)
+    if (pad.interact && activePickup) collectPickup(activePickup); // △ Interact (GTA V)
+    if (pad.swapWeapon) cycleWeapon();                   // L1 Switch Weapon (GTA V)
+    if (pad.dash) triggerDash();                         // R1 Tactical Dash (GTA V)
+    if (pad.crouch) state.crouch = !state.crouch;        // L3 Stealth / Crouch (GTA V)
+    if (pad.centerCam) {                                 // R3 Center Horizon + Auto-Recenter!
+      state.pitch = 0;
+      gamepad.recenter();
+      showToast('🎯 تم تصفير مستوى النظر للأمام', '#93c5fd');
+    }
+    if (pad.grenade) throwGrenade();                     // D-Pad Left ⬅ Grenade (GTA V)
+    if (pad.flashlight) { state.flashOn = !state.flashOn; audio.playClick(); } // D-Pad Right ➡ Flashlight (GTA V)
+    if (pad.heal) useMedkit();                           // D-Pad Up ⬆ Medkit
   }
 
   // Sync ADS from mouse OR L2 trigger
@@ -1419,7 +1507,16 @@ function animate() {
 
   // Poll PlayStation / Gamepad every frame!
   const pad = gamepad.poll();
-  if (pad) {
+  if (padModalOpen) {
+    const dbg = gamepad.getDebugInfo();
+    const dbgEl = document.getElementById('pad-debug-line');
+    if (dbgEl) {
+      dbgEl.textContent = dbg
+        ? `✅ ${dbg.name} (${dbg.mapping}) | محور النظر: [${dbg.rightAxes.join(', ')}] | المحاور: [${dbg.axes.slice(0, 6).join(', ')}]`
+        : '⚠️ لم يتم رصد ذراع بعد — وصّل الذراع واضغط أي زر';
+    }
+    if (pad && pad.back) closePadModal();
+  } else if (pad) {
     if (phase === 'menu' && pad.confirm) {
       startGame();
     } else if (phase === 'end' && pad.confirm) {
@@ -1431,8 +1528,8 @@ function animate() {
         toggleShop();
       } else if (shopOpen) {
         if (pad.back) toggleShop(false);
-        else if (pad.dpadRight || pad.grenade) { shopFocusIdx = (shopFocusIdx + 1) % 6; renderShop(); }
-        else if (pad.dpadLeft || pad.dash) { shopFocusIdx = (shopFocusIdx + 5) % 6; renderShop(); }
+        else if (pad.dpadRight || pad.dash) { shopFocusIdx = (shopFocusIdx + 1) % 6; renderShop(); }
+        else if (pad.dpadLeft || pad.swapWeapon) { shopFocusIdx = (shopFocusIdx + 5) % 6; renderShop(); }
         else if (pad.confirm && shopCatalogActions[shopFocusIdx]) { shopCatalogActions[shopFocusIdx](); }
       }
     }
@@ -1462,7 +1559,7 @@ function animate() {
 
   physics.update(dt);
 
-  if (phase === 'play' && !shopOpen && !noteOpen) {
+  if (phase === 'play' && !shopOpen && !noteOpen && !padModalOpen) {
     // Boss Enrage subtle crimson atmosphere shift
     if (state.bossEnraged) {
       scene.fog.color.lerp(RAGE_FOG, dt * 1.2);

@@ -66,7 +66,7 @@
           <button class="hud-btn" id="open-shop-btn" type="button">🛒 المتجر [B]</button>
           <button class="hud-btn alt" id="fs-btn" type="button" title="ملء الشاشة">⛶</button>
           <span id="fps-badge">60 FPS</span>
-          <span id="pad-hud-badge" class="pad-pill" style="display:none;">🎮 سوني</span>
+          <button id="pad-hud-badge" class="hud-btn pad-btn" type="button" style="display:none;">🎮 إعدادات الذراع</button>
           <span id="room-tag"></span>
         </div>
 
@@ -132,26 +132,66 @@
     </div>
   </div>
 
-  <!-- PlayStation Controller Guide Modal -->
+  <!-- PlayStation Controller GTA V Settings & Calibration Modal -->
   <div id="gamepad-modal">
-    <div class="shop-card" style="max-width:540px;">
+    <div class="shop-card" style="max-width:620px;">
       <div class="shop-head">
-        <div class="shop-title">🎮 تحكم ذراع السوني (PS3 / PS4 / PS5) على PC</div>
-        <button class="btn-sec btn-auto" id="close-pad-modal" type="button">إغلاق</button>
+        <div>
+          <div class="shop-title">🎮 إعدادات ومعايرة ذراع السوني (نظام GTA V)</div>
+          <div class="shop-sub" id="pad-debug-line">وصّل ذراع السوني (USB أو بلوتوث) واضغط أي زر لمعايرته</div>
+        </div>
+        <button class="btn-sec btn-auto" id="close-pad-modal" type="button">حفظ وإغلاق</button>
       </div>
-      <div class="pad-grid">
-        <div class="pad-row"><b>العصا اليسرى (L3)</b><span>الحركة (+ ضغط للجري)</span></div>
-        <div class="pad-row"><b>العصا اليمنى (R3)</b><span>التصويب والنظر بسلاسة</span></div>
-        <div class="pad-row"><b>R2 / L2</b><span>إطلاق النار / المنظار (Zoom)</span></div>
-        <div class="pad-row"><b>R1 / L1</b><span>رمي قنبلة 💣 / مراوغة ⚡</span></div>
-        <div class="pad-row"><b>✕ / ○</b><span>قفز ⬆ / تسلل 🤫</span></div>
-        <div class="pad-row"><b>□ / △</b><span>تعمير أو التقاط / تبديل السلاح</span></div>
-        <div class="pad-row"><b>سهم أعلى / أسفل</b><span>إسعاف ➕ / كشاف 🔦</span></div>
-        <div class="pad-row"><b>Options / Touchpad</b><span>فتح متجر الكاش بوينت 🛒</span></div>
+
+      <!-- Calibration & Settings Controls -->
+      <div class="pad-settings-box">
+        <div class="pad-set-row">
+          <span>نمط الإطلاق والتصويب (GTA V):</span>
+          <div class="row" style="width:240px;">
+            <button class="q-btn sel" id="pad-trig-ps4" type="button">PS4/PS5 (L2/R2)</button>
+            <button class="q-btn" id="pad-trig-ps3" type="button">PS3 (L1/R1)</button>
+          </div>
+        </div>
+
+        <div class="pad-set-row">
+          <span>محور العصا اليمنى (لحل تعليق الكاميرا):</span>
+          <div class="row" style="width:265px;">
+            <button class="q-btn sel" id="pad-ax-auto" type="button">تلقائي ذكي</button>
+            <button class="q-btn" id="pad-ax-23" type="button">2 و 3</button>
+            <button class="q-btn" id="pad-ax-25" type="button">2 و 5</button>
+            <button class="q-btn" id="pad-ax-34" type="button">3 و 4</button>
+          </div>
+        </div>
+
+        <div class="pad-set-row">
+          <span>مساعد التصويب التلقائي (GTA V Lock-On):</span>
+          <button class="q-btn sel" id="pad-assist-btn" type="button" style="max-width:165px;">✅ مفعّل (GTA V)</button>
+        </div>
+
+        <div class="pad-set-row">
+          <span>عكس اتجاه النظر فوق/تحت (Invert Y):</span>
+          <button class="q-btn" id="pad-invert-btn" type="button" style="max-width:165px;">❌ عادي</button>
+        </div>
+
+        <div class="pad-set-row">
+          <span>حساسية التصويب (<b id="pad-sens-val">1.0</b>x):</span>
+          <input id="pad-sens-slider" type="range" min="0.5" max="2.0" step="0.1" value="1.0" style="width:180px;accent-color:#f59e0b;" />
+        </div>
+
+        <button class="btn-primary" id="pad-recenter-btn" type="button" style="padding:8px 14px;font-size:0.82rem;">
+          🔄 تصفير ومعايرة العصا الآن (اترك العصا في المنتصف واضغط هنا)
+        </button>
       </div>
-      <p style="font-size:0.74rem;color:#9ca3af;margin-top:10px;line-height:1.55;">
-        وصّل ذراع السوني بالكمبيوتر عبر سلك USB أو البلوتوث واضغط أي زر وسيتعرف عليه المتصفح تلقائياً مع دعم <b>الاهتزاز (Vibration)</b> عند إطلاق النار والانفجارات!
-      </p>
+
+      <!-- GTA V Button Map Reference -->
+      <div class="pad-grid" style="margin-top:10px;">
+        <div class="pad-row"><b>L2 / R2 (أو L1/R1 في PS3)</b><span>تصويب تلقائي Lock-On / إطلاق النار</span></div>
+        <div class="pad-row"><b>✕ (ضغط مستمر) / □</b><span>الجري السريع / القفز (مثل GTA V)</span></div>
+        <div class="pad-row"><b>○ / △</b><span>تعمير السلاح / التفاعل والالتقاط</span></div>
+        <div class="pad-row"><b>L1 / R1 (أو L2/R2)</b><span>تبديل السلاح / مراوغة سريعة ⚡</span></div>
+        <div class="pad-row"><b>L3 / R3 (ضغط العصا)</b><span>تسلل 🤫 / تصفير النظر للأمام فوراً</span></div>
+        <div class="pad-row"><b>الأسهم (⬅ / ➡ / ⬆)</b><span>قنبلة 💣 / كشاف 🔦 / إسعاف ➕</span></div>
+      </div>
     </div>
   </div>
 
@@ -192,7 +232,7 @@
         </div>
         <div class="hint-box">
           <b>PC (كيبورد):</b> WASD حركة • Space قفز • Shift جري • C تسلل • V مراوغة • B المتجر • G قنبلة • R تعمير • Q علاج • F كشاف • E تفاعل<br>
-          <b>PC (ذراع سوني):</b> العصا حركة/تصويب • R2 إطلاق • L2 منظار • R1 قنبلة • L1 مراوغة • ✕ قفز • □ تعمير/التقاط • △ سلاح • Options المتجر
+          <b>PC (ذراع سوني — نظام GTA V):</b> L2 تصويب تلقائي • R2 إطلاق • ✕ جري • □ قفز • ○ تعمير • △ التقاط • L1 سلاح • R1 مراوغة • L3 تسلل • R3 تصفير النظر • ⬅ قنبلة • ➡ كشاف
         </div>
       </div>
 
