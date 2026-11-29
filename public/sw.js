@@ -1,4 +1,4 @@
-const CACHE_NAME = 'echoes-khartoum-v1';
+const CACHE_NAME = 'echoes-khartoum-v6';
 const CORE_ASSETS = [
   '/',
   '/index.html',
@@ -31,7 +31,8 @@ self.addEventListener('fetch', (event) => {
     url.pathname.startsWith('/assets/') ||
     url.pathname.startsWith('/textures/') ||
     url.pathname.startsWith('/audio/') ||
-    url.pathname.startsWith('/icons/')
+    url.pathname.startsWith('/icons/') ||
+    url.pathname.startsWith('/models/')
   ) {
     event.respondWith(
       caches.match(event.request).then((cached) => {

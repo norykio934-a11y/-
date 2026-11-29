@@ -8,7 +8,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="الأصداء 3D" />
-  <title>الأصداء: الخرطوم 00:00 — النسخة الكاملة 3D (V2.0)</title>
+  <title>الأصداء: الخرطوم 00:00 — V6.0 الإصدار الأسطوري الكامل</title>
   <link rel="manifest" href="/manifest.json" />
   <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png" />
   <link rel="apple-touch-icon" href="/icons/icon-192.png" />
@@ -18,6 +18,7 @@
 <body>
   <canvas id="game-canvas"></canvas>
   <div id="fx-overlay"></div>
+  <div id="timeshift-overlay"></div>
   <div id="cinema-top" class="cinema-bar"></div>
   <div id="cinema-bottom" class="cinema-bar"></div>
 
@@ -48,11 +49,16 @@
   <div id="hud">
     <div class="hud-top">
       <div class="panel mission-box">
-        <div class="m-t" id="chapter-badge">⚡ الفصل 1/3 • الصمت الأسود</div>
-        <div class="m-d" id="obj-text">اجمع 3 خلايا طاقة من شارع النيل والسوق العربي لتشغيل منارة توتي</div>
+        <div class="m-t" id="chapter-badge">⚡ الفصل 1/5 • انقطاع النيل</div>
+        <div class="m-d" id="obj-text">التقط خلية الطاقة الأولى في شارع النيل</div>
+        <div class="m-loc-row">
+          <span id="loc-badge">📍 شارع النيل</span>
+          <span id="dist-badge">🎯 الهدف: 0م</span>
+          <span id="weather-badge">🌙 ليل هادئ</span>
+        </div>
         <div class="m-c">
           <span>الخلايا: <b id="c-cells">0/3</b></span>
-          <span>الشرائط: <b id="c-notes">0/3</b></span>
+          <span>الشرائط: <b id="c-notes">0/4</b></span>
           <span>الوحوش: <b id="c-kills">0</b></span>
           <span>قنابل: <b id="c-nades">2</b></span>
           <span>علاج: <b id="c-meds">2</b></span>
@@ -64,6 +70,10 @@
           <span class="clock-pill" id="hud-clock">00:00</span>
           <span class="cash-pill">💰 <span id="cash-val">150</span> CP</span>
           <button class="hud-btn" id="open-shop-btn" type="button">🛒 المتجر [B]</button>
+          <button class="hud-btn alt" id="ts-hud-btn" type="button" title="شِقّ الزمن [T]">⏳ زمن [T]</button>
+          <button class="hud-btn alt" id="cam-hud-btn" type="button" title="تبديل المنظور [P]">🎥 1st/3rd</button>
+          <button class="hud-btn alt" id="mic-hud-btn" type="button" title="الدردشة الصوتية المكانية">🎙️ مايك</button>
+          <button class="hud-btn alt on-pill" id="vo-hud-btn" type="button" title="صوت الراديو العربي">🗣️</button>
           <button class="hud-btn alt" id="fs-btn" type="button" title="ملء الشاشة">⛶</button>
           <span id="fps-badge">60 FPS</span>
           <button id="pad-hud-badge" class="hud-btn pad-btn" type="button" style="display:none;">🎮 إعدادات الذراع</button>
@@ -87,6 +97,8 @@
         <div class="panel bars-box">
           <div class="b-row"><span>صحة</span><div class="b-tr"><div class="b-fl" id="hp-bar"></div></div></div>
           <div class="b-row"><span>درع</span><div class="b-tr"><div class="b-fl" id="arm-bar"></div></div></div>
+          <div class="b-row"><span>زمن</span><div class="b-tr"><div class="b-fl" id="ts-bar"></div></div></div>
+          <div class="perk-pills" id="perk-pills"></div>
           <div class="wpn-readout">
             <span id="ammo-txt">30 / 120</span>
             <small id="wpn-name">AKM الخرطوم</small>
@@ -214,9 +226,35 @@
       <button class="t-btn" id="t-reload" type="button">تعمير<br>🔄</button>
       <button class="t-btn" id="t-swap" type="button">تبديل<br>🔫</button>
       <button class="t-btn" id="t-heal" type="button">علاج<br>➕</button>
+      <button class="t-btn" id="t-ts" type="button">زمن<br>⏳</button>
+      <button class="t-btn" id="t-cam" type="button">منظور<br>🎥</button>
       <button class="t-btn" id="t-jump" type="button">قفز<br>⬆</button>
       <button class="t-btn" id="t-dash" type="button">مراوغة<br>⚡</button>
       <button class="t-btn" id="t-fire" type="button">إطلاق<br>🔥</button>
+    </div>
+  </div>
+
+  
+  <!-- GTA V Vehicle Driving HUD -->
+  <div id="veh-hud" style="display:none;">
+    <div class="panel veh-card">
+      <div class="veh-name" id="veh-name">🛻 بوكس هايلوكس (4x4)</div>
+      <div class="veh-speed"><b id="veh-kmh">0</b> <small>KM/H</small></div>
+      <div class="veh-hint"><b>[W/S أو R2/L2]</b> سرعة/فرملة • <b>[Space/□]</b> دريفت • <b>[H/L3]</b> بوري • <b>[E/△]</b> نزول</div>
+    </div>
+  </div>
+
+  <!-- Mobile Driving Controls (Shown automatically when inside Hilux/Raksha) -->
+  <div id="drive-touch" style="display:none;">
+    <div class="drive-left">
+      <button class="dt-btn" id="dt-left" type="button">◀</button>
+      <button class="dt-btn" id="dt-right" type="button">▶</button>
+    </div>
+    <div class="drive-right">
+      <button class="dt-btn dt-exit" id="dt-exit" type="button">نزول 🚪</button>
+      <button class="dt-btn dt-horn" id="dt-horn" type="button">بوري 📣</button>
+      <button class="dt-btn dt-brake" id="dt-brake" type="button">فرامل<br>⬇</button>
+      <button class="dt-btn dt-gas" id="dt-gas" type="button">بنزين<br>⬆</button>
     </div>
   </div>
 
@@ -227,45 +265,64 @@
         <div class="menu-brand">
           <img src="/icons/icon-192.png" alt="الأصداء" class="brand-icon" />
           <div>
-            <div class="badge">🔥 V2.0 • 3 فصول قصة + أونلاين بقصة ونهاية + ذراع سوني 🎮</div>
+            <div class="badge">👑 V6.0 ULTIMATE • كل الإضافات مدمجة بالكامل</div>
             <h1 class="game-title">الأصداء: الخرطوم 00:00</h1>
           </div>
         </div>
         <p class="game-sub">
-          قصة متكاملة من <b>3 فصول</b> ونهاية فجر الخرطوم في الفردي والأونلاين الجماعي! اجمع خلايا الطاقة في <b>شارع النيل والسوق العربي</b>، دافع عن <b>منارة كبري توتي</b> ضد موجات الأصداء (والصدى المقلّد لشكل صديقك في الأونلاين!)، ثم أسقط <b>ملِك الصدع الكوشي</b>.
+          خريطة الخرطوم الكاملة (<b>شارع النيل، السوق العربي، المتحف القومي، كبري وجزيرة توتي</b>)! قُد <b>البوكس والركشة</b>، انجُ من <b>الهبوب والصواعق</b>، فعّل <b>شِقّ الزمن الكوشي ⏳</b> وبدّل بين <b>المنظور الأول والثالث 🎥</b>، اشرب <b>قهوة الجبنة والشاي المقنّن</b>، وتكلّم بالمايك المكاني مع صديقك أونلاين (واحذر أن يسرق الصدى صوته)!
         </p>
         <div class="status-strip-row">
           <span class="career-strip" id="career-strip">🏆 أعلى رصيد: 0 CP • الوحوش: 0</span>
           <span class="pad-status" id="pad-menu-status">🎮 وصّل ذراع سوني واضغط أي زر</span>
         </div>
         <div class="hint-box">
-          <b>PC (كيبورد):</b> WASD حركة • Space قفز • Shift جري • C تسلل • V مراوغة • B المتجر • G قنبلة • R تعمير • Q علاج • F كشاف • E تفاعل<br>
-          <b>PC (ذراع سوني — نظام GTA V):</b> L2 تصويب تلقائي • R2 إطلاق • ✕ جري • □ قفز • ○ تعمير • △ التقاط • L1 سلاح • R1 مراوغة • L3 تسلل • R3 تصفير النظر • ⬅ قنبلة • ➡ كشاف
+          <b>PC:</b> WASD حركة • E ركوب/التقاط • T شِقّ الزمن ⏳ • P منظور أول/ثالث 🎥 • B المتجر • G قنبلة • R تعمير • Q علاج • F كشاف • H بوري<br>
+          <b>ذراع سوني (GTA V):</b> L2 تصويب/فرامل • R2 إطلاق/بنزين • ✕ جري • □ قفز/دريفت • ○ تعمير • △ ركوب/التقاط • ⬇ شِقّ الزمن • Select منظور • Options المتجر
         </div>
       </div>
 
       <div class="actions">
+        <input class="coop-in" id="player-name-input" maxlength="18" placeholder="اسمك في لوحة أبطال الخرطوم (مثلاً: أحمد)" />
+
         <div class="row">
           <button class="q-btn" id="q-fast" type="button">⚡ سريع 60fps</button>
           <button class="q-btn sel" id="q-high" type="button">✨ عالي PBR</button>
           <button class="q-btn" id="q-ultra" type="button">🔥 Ultra ظلال</button>
         </div>
-        <button class="btn-primary" id="btn-play" type="button">▶ ابدأ القصة (فردي — 3 فصول)</button>
+
+        <button class="btn-primary" id="btn-play" type="button">▶ طور القصة الكاملة (5 فصول)</button>
+        <button class="btn-endless" id="btn-endless" type="button">♾️ طور البقاء اللانهائي (موجات المقرن)</button>
 
         <div class="row">
-          <button class="btn-install" id="btn-install" type="button">📲 تثبيت الأيقونة</button>
-          <button class="btn-sec" id="btn-pad-guide" type="button">🎮 أزرار السوني</button>
+          <button class="btn-sec" id="btn-leaderboard" type="button">🏆 لوحة الأبطال</button>
+          <button class="btn-sec" id="btn-pad-guide" type="button">🎮 ذراع السوني</button>
+          <button class="btn-install" id="btn-install" type="button" style="flex:1;">📲 أيقونة</button>
         </div>
 
         <div class="coop-panel">
-          <button class="btn-sec" id="btn-host" type="button">🌐 قصة الأونلاين الجماعي — إنشاء غرفة (Co-op)</button>
+          <button class="btn-sec" id="btn-host" type="button">🌐 أونلاين مع صديق (قصة + صوت مكاني 🎙️)</button>
           <div class="row">
             <input class="coop-in" id="join-code" maxlength="4" placeholder="كود الغرفة (4 أرقام)" />
             <button class="btn-sec btn-auto" id="btn-join" type="button">انضمام</button>
           </div>
-          <div id="coop-msg" class="coop-msg">أونلاين متزامن: 3 فصول + الصدى المقلّد + عودة تلقائية + نهاية مشتركة</div>
+          <div id="coop-msg" class="coop-msg">يدعم الدردشة الصوتية المكانية وسرقة الصدى لصوت صديقك!</div>
         </div>
       </div>
+    </div>
+  </div>
+
+  <!-- Khartoum Heroes Leaderboard Modal -->
+  <div id="leaderboard-modal">
+    <div class="shop-card" style="max-width:560px;">
+      <div class="shop-head">
+        <div>
+          <div class="shop-title">🏆 لوحة أبطال الخرطوم (Leaderboard)</div>
+          <div class="shop-sub" id="lb-mode-label">أفضل الناجين في القصة والموجات اللانهائية</div>
+        </div>
+        <button class="btn-sec btn-auto" id="close-lb-modal" type="button">إغلاق</button>
+      </div>
+      <div id="lb-list" class="lb-list"></div>
     </div>
   </div>
 

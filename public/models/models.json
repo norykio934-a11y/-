@@ -1,0 +1,8 @@
+{
+  "kush_relic": "/models/kush_relic.glb",
+  "custom_slots_guide": {
+    "hilux": "ضع hilux.glb داخل public/models/ وأضف المسار هنا ليتم تحميله تلقائياً",
+    "monster": "ضع monster.glb داخل public/models/ لاستبدال مجسم الوحوش",
+    "boss": "ضع boss.glb داخل public/models/ لاستبدال مجسم الزعيم"
+  }
+}

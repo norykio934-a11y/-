@@ -18,7 +18,9 @@ export const ACTION_DEFS = [
   { key: 'centerCam',  label: 'تصفير النظر للأمام 🎯',    gtaHint: 'R3 (ضغط العصا يمين)', wizard: false },
   { key: 'grenade',    label: 'رمي قنبلة 💣',             gtaHint: 'سهم يسار ⬅',         wizard: false },
   { key: 'flashlight', label: 'تشغيل/إطفاء الكشاف 🔦',    gtaHint: 'سهم يمين ➡',         wizard: false },
-  { key: 'heal',       label: 'استخدام الإسعاف ➕',       gtaHint: 'سهم أعلى ⬆',         wizard: false }
+  { key: 'heal',       label: 'استخدام الإسعاف ➕',       gtaHint: 'سهم أعلى ⬆',         wizard: false },
+  { key: 'timeshift',  label: 'شِقّ الزمن (كوش) ⏳',      gtaHint: 'سهم أسفل ⬇',         wizard: false },
+  { key: 'camToggle',  label: 'تبديل المنظور 1st/3rd 🎥', gtaHint: 'Select / Share',     wizard: false }
 ];
 
 const PROFILES = {
@@ -309,7 +311,9 @@ export class GamepadManager {
       grenade: b.dLeft,
       flashlight: b.dRight,
       heal: b.dUp,
-      shopToggle: b.start
+      shopToggle: b.start,
+      timeshift: b.dDown,
+      camToggle: b.select
     }[actionKey];
     if (mapIdx !== undefined && mapIdx >= 0) return `زر #${mapIdx}`;
     return 'سهم / تلقائي';
@@ -421,6 +425,8 @@ export class GamepadManager {
       flashlight: rawBtn(bMap.dRight) || hat.right,
       heal:       rawBtn(bMap.dUp) || hat.up,
       dpadDown:   rawBtn(bMap.dDown) || hat.down,
+      timeshift:  rawBtn(bMap.dDown) || hat.down,
+      camToggle:  rawBtn(bMap.select),
       // Shop is STRICTLY bound to Start/Options (NEVER shares L2/R2 indices!)
       shopToggle: rawBtn(bMap.start) || (this.activeProfileKey === 'standard' && rawBtn(17))
     };
@@ -471,6 +477,8 @@ export class GamepadManager {
       dpadLeft: jp('grenade'),
       dpadRight: jp('flashlight'),
       dpadDown: jp('dpadDown'),
+      timeshift: jp('timeshift'),
+      camToggle: jp('camToggle'),
       shopToggle: jp('shopToggle'),
       confirm: jp('sprint'),  // Cross (✕) confirms in menus
       back: jp('reload')      // Circle (○) closes menus

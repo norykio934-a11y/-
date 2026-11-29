@@ -721,3 +721,174 @@ body.cutscene .cinema-bar { height: 12vh; }
 @media (max-width: 640px) {
   .remap-grid { grid-template-columns: 1fr; }
 }
+
+/* Location, Waypoint Distance & Weather Badges */
+.m-loc-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 4px;
+  font-size: 0.64rem;
+  font-weight: 800;
+}
+#loc-badge {
+  color: #fde68a;
+  background: rgba(245, 158, 11, 0.16);
+  padding: 1px 6px;
+  border-radius: 6px;
+}
+#dist-badge {
+  color: #7dd3fc;
+  background: rgba(56, 189, 248, 0.16);
+  padding: 1px 6px;
+  border-radius: 6px;
+}
+#weather-badge {
+  color: #fed7aa;
+  background: rgba(234, 88, 12, 0.22);
+  padding: 1px 6px;
+  border-radius: 6px;
+}
+
+/* GTA V Vehicle Driving HUD */
+#veh-hud {
+  position: fixed;
+  bottom: 18px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 24;
+  pointer-events: none;
+}
+.veh-card {
+  text-align: center;
+  min-width: 260px;
+  border-top: 2px solid #f59e0b;
+}
+.veh-name { font-size: 0.78rem; font-weight: 900; color: #ffcf6e; }
+.veh-speed { font-size: 1.55rem; font-weight: 900; color: #fff; line-height: 1.1; margin: 2px 0; }
+.veh-speed small { font-size: 0.7rem; color: #38bdf8; }
+.veh-hint { font-size: 0.64rem; color: #cbd5e1; }
+
+/* Mobile Driving Touch Buttons */
+#drive-touch { position: fixed; inset: 0; z-index: 23; pointer-events: none; }
+.drive-left {
+  position: fixed;
+  bottom: 22px;
+  left: max(20px, env(safe-area-inset-left));
+  display: flex;
+  gap: 14px;
+  pointer-events: auto;
+}
+.drive-right {
+  position: fixed;
+  bottom: 18px;
+  right: max(18px, env(safe-area-inset-right));
+  display: grid;
+  grid-template-columns: repeat(2, 68px);
+  gap: 10px;
+  pointer-events: auto;
+}
+.dt-btn {
+  width: 68px;
+  height: 68px;
+  border-radius: 16px;
+  border: 1.5px solid rgba(255, 206, 110, 0.5);
+  background: rgba(10, 12, 20, 0.82);
+  color: #ffdf9a;
+  font-family: inherit;
+  font-size: 0.85rem;
+  font-weight: 900;
+}
+.dt-btn:active { transform: scale(0.92); background: rgba(245, 158, 11, 0.45); }
+.dt-gas   { background: rgba(22, 163, 74, 0.78); color: #fff; border-color: #86efac; }
+.dt-brake { background: rgba(220, 38, 38, 0.78); color: #fff; border-color: #fca5a5; }
+.dt-exit  { height: 44px; font-size: 0.72rem; background: rgba(245, 158, 11, 0.85); color: #09090b; }
+.dt-horn  { height: 44px; font-size: 0.72rem; }
+
+/* Golden Kushite Time-Shift Dimension Overlay */
+#timeshift-overlay {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 10;
+  opacity: 0;
+  background: radial-gradient(circle at center, rgba(255, 200, 60, 0.08) 38%, rgba(217, 119, 6, 0.42) 85%, rgba(120, 53, 15, 0.72) 100%);
+  box-shadow: inset 0 0 80px rgba(251, 191, 36, 0.55);
+  transition: opacity 0.3s ease;
+}
+body.timeshift-on #timeshift-overlay { opacity: 1; }
+
+#ts-bar { background: linear-gradient(90deg, #b45309, #fde047); }
+.perk-pills { display: flex; gap: 4px; flex-wrap: wrap; margin-top: 2px; }
+.perk-tag {
+  font-size: 0.6rem;
+  font-weight: 900;
+  padding: 1px 6px;
+  border-radius: 99px;
+  background: rgba(245, 158, 11, 0.25);
+  border: 1px solid rgba(251, 191, 36, 0.55);
+  color: #fde68a;
+}
+.perk-tag.shai {
+  background: rgba(22, 163, 74, 0.25);
+  border-color: rgba(74, 222, 128, 0.55);
+  color: #bbf7d0;
+}
+.hud-btn.on-pill {
+  background: rgba(34, 197, 94, 0.32);
+  color: #bbf7d0;
+  border: 1px solid rgba(74, 222, 128, 0.65);
+}
+.hud-btn.ts-active {
+  background: linear-gradient(135deg, #fde047, #f59e0b);
+  color: #09090b;
+  box-shadow: 0 0 14px rgba(250, 204, 21, 0.85);
+}
+
+.btn-endless {
+  width: 100%;
+  padding: 10px 14px;
+  border-radius: 11px;
+  cursor: pointer;
+  font-family: inherit;
+  font-size: 0.88rem;
+  font-weight: 900;
+  background: linear-gradient(135deg, rgba(14, 165, 233, 0.28), rgba(56, 189, 248, 0.16));
+  color: #bae6fd;
+  border: 1px solid rgba(56, 189, 248, 0.55);
+}
+.btn-endless:hover { background: rgba(14, 165, 233, 0.36); }
+
+/* Leaderboard Modal */
+#leaderboard-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 48;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: 12px;
+  background: rgba(3, 5, 11, 0.92);
+}
+.lb-list { display: flex; flex-direction: column; gap: 6px; max-height: 55vh; overflow-y: auto; }
+.lb-row {
+  display: grid;
+  grid-template-columns: 36px 1fr auto auto;
+  gap: 10px;
+  align-items: center;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: 10px;
+  padding: 8px 12px;
+  font-size: 0.78rem;
+}
+.lb-row.top1 { border-color: rgba(250, 204, 21, 0.6); background: rgba(234, 179, 8, 0.12); }
+.lb-rank { font-weight: 900; color: #ffcf6e; text-align: center; }
+.lb-name { font-weight: 800; color: #fff; }
+.lb-meta { font-size: 0.66rem; color: #9ca3af; display: block; }
+.lb-kills { color: #fca5a5; font-weight: 800; }
+.lb-score { color: #fde047; font-weight: 900; }
+
+/* Extra Mobile Buttons for Time-Shift & Camera Toggle */
+#t-ts  { bottom: 162px; right: 64px;  width: 42px; height: 42px; border-color: #fde047; color: #fde047; }
+#t-cam { bottom: 112px; right: 174px; width: 42px; height: 42px; border-color: #93c5fd; color: #bfdbfe; }

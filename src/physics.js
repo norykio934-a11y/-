@@ -10,8 +10,17 @@ export class PhysicsWorld {
     this.tracers = [];
     this.grenades = [];
     this.shockwaves = [];
+    this.bridgeUnlocked = false;
 
-    // Shared geometries & materials for zero memory leak at 60 FPS
+    // 4 Connected Khartoum Districts (Union of overlapping rectangles = zero clipping gaps!)
+    this.zones = {
+      nile:   { minX: -11.7, maxX: 11.7,  minZ: -198, maxZ: 22 },
+      souq:   { minX: 9.5,   maxX: 52.5,  minZ: -122, maxZ: -50 },
+      museum: { minX: 9.5,   maxX: 48.0,  minZ: -196, maxZ: -142 },
+      bridge: { minX: -112,  maxX: -9.5,  minZ: -158, maxZ: -142 },
+      tuti:   { minX: -162,  maxX: -108,  minZ: -184, maxZ: -116 }
+    };
+
     this.shellGeo = new THREE.CylinderGeometry(0.009, 0.009, 0.034, 6);
     this.shellMat = new THREE.MeshStandardMaterial({ color: 0xeab308, metalness: 0.92, roughness: 0.22 });
     this.sparkGeo = new THREE.BoxGeometry(0.075, 0.075, 0.075);
@@ -20,6 +29,10 @@ export class PhysicsWorld {
     this.shockGeo = new THREE.SphereGeometry(1, 16, 12);
     this.sparkMats = new Map();
     this.lineMats = new Map();
+  }
+
+  setBridgeUnlocked(open) {
+    this.bridgeUnlocked = !!open;
   }
 
   addBox(cx, cz, w, d) {
@@ -31,55 +44,91 @@ export class PhysicsWorld {
     });
   }
 
-  // Smooth Circle-vs-AABB sliding collision inside Khartoum Arena (Nile Street + Souq Al-Arabi)
-  resolveHorizontal(x, z, radius = 0.52) {
+  _getActiveZones() {
+    const list = [this.zones.nile, this.zones.souq, this.zones.museum];
+    if (this.bridgeUnlocked) {
+      list.push(this.zones.bridge, this.zones.tuti);
+    }
+    return list;
+  }
+
+  // Smooth Circle-vs-Union-of-Rectangles + Static AABB Obstacle Sliding
+  resolveHorizontal(x, z, radius = 0.52, ignoreObstacles = false) {
     let rx = x;
     let rz = z;
 
-    // Arena boundary clamping: Nile Street OR East Souq Al-Arabi Plaza
-    const inSouqZ = rz <= -50 && rz >= -118;
-    const minX = -11.6 + radius;
-    const maxX = (inSouqZ ? 42.5 : 11.7) - radius;
-    const minZ = -166 + radius;
-    const maxZ = 16.5 - radius;
+    // 1. Keep point inside the union of active Khartoum districts by projecting onto nearest valid zone
+    const activeZones = this._getActiveZones();
+    let insideAny = false;
+    let bestX = rx;
+    let bestZ = rz;
+    let bestDistSq = Infinity;
 
-    rx = Math.max(minX, Math.min(maxX, rx));
-    rz = Math.max(minZ, Math.min(maxZ, rz));
+    for (let i = 0; i < activeZones.length; i++) {
+      const zn = activeZones[i];
+      const cx = Math.max(zn.minX + radius, Math.min(zn.maxX - radius, rx));
+      const cz = Math.max(zn.minZ + radius, Math.min(zn.maxZ - radius, rz));
+      const dx = rx - cx;
+      const dz = rz - cz;
+      const dSq = dx * dx + dz * dz;
+      if (dSq <= 1e-6) {
+        insideAny = true;
+        break;
+      }
+      if (dSq < bestDistSq) {
+        bestDistSq = dSq;
+        bestX = cx;
+        bestZ = cz;
+      }
+    }
+    if (!insideAny) {
+      rx = bestX;
+      rz = bestZ;
+    }
 
-    // Resolve against every AABB collider via closest-point pushout
-    for (let i = 0; i < this.colliders.length; i++) {
-      const b = this.colliders[i];
-      const closestX = Math.max(b.minX, Math.min(rx, b.maxX));
-      const closestZ = Math.max(b.minZ, Math.min(rz, b.maxZ));
-      const dx = rx - closestX;
-      const dz = rz - closestZ;
-      const distSq = dx * dx + dz * dz;
-      if (distSq < radius * radius) {
-        const dist = Math.sqrt(distSq);
-        if (dist > 1e-5) {
-          const push = radius - dist;
-          rx += (dx / dist) * push;
-          rz += (dz / dist) * push;
-        } else {
-          // Center inside box fallback
-          const dl = Math.abs(rx - b.minX);
-          const dr = Math.abs(b.maxX - rx);
-          const dt = Math.abs(rz - b.minZ);
-          const db = Math.abs(b.maxZ - rz);
-          const m = Math.min(dl, dr, dt, db);
-          if (m === dl) rx = b.minX - radius;
-          else if (m === dr) rx = b.maxX + radius;
-          else if (m === dt) rz = b.minZ - radius;
-          else rz = b.maxZ + radius;
+    // 2. Push out of static building/pillar/barrier AABB colliders
+    if (!ignoreObstacles) {
+      for (let i = 0; i < this.colliders.length; i++) {
+        const b = this.colliders[i];
+        const closestX = Math.max(b.minX, Math.min(rx, b.maxX));
+        const closestZ = Math.max(b.minZ, Math.min(rz, b.maxZ));
+        const dx = rx - closestX;
+        const dz = rz - closestZ;
+        const distSq = dx * dx + dz * dz;
+        if (distSq < radius * radius) {
+          const dist = Math.sqrt(distSq);
+          if (dist > 1e-5) {
+            const push = radius - dist;
+            rx += (dx / dist) * push;
+            rz += (dz / dist) * push;
+          } else {
+            const dl = Math.abs(rx - b.minX);
+            const dr = Math.abs(b.maxX - rx);
+            const dt = Math.abs(rz - b.minZ);
+            const db = Math.abs(b.maxZ - rz);
+            const m = Math.min(dl, dr, dt, db);
+            if (m === dl) rx = b.minX - radius;
+            else if (m === dr) rx = b.maxX + radius;
+            else if (m === dt) rz = b.minZ - radius;
+            else rz = b.maxZ + radius;
+          }
         }
       }
     }
     return { x: rx, z: rz };
   }
 
+  getDistrictName(x, z) {
+    if (x < -108) return 'جزيرة توتي • محطة الإرسال';
+    if (x < -12) return 'كبري توتي المعلّق';
+    if (x > 11 && z < -138) return 'ساحة المتحف القومي السوداني';
+    if (x > 11 && z > -126 && z < -46) return 'ساحة السوق العربي';
+    return 'شارع النيل • الخرطوم';
+  }
+
   isBlockedPoint(x, z, r = 0.25) {
     const res = this.resolveHorizontal(x, z, r);
-    return Math.hypot(res.x - x, res.z - z) > 0.02;
+    return Math.hypot(res.x - x, res.z - z) > 0.025;
   }
 
   _getSparkMat(hex) {
@@ -136,8 +185,7 @@ export class PhysicsWorld {
   spawnGrenade(origin, dir, onExplode) {
     const g = new THREE.Group();
     g.position.copy(origin);
-    const body = new THREE.Mesh(this.nadeGeo, this.nadeMat);
-    g.add(body);
+    g.add(new THREE.Mesh(this.nadeGeo, this.nadeMat));
     if (this.glowRedTex) {
       const sp = new THREE.Sprite(new THREE.SpriteMaterial({
         map: this.glowRedTex, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false
@@ -168,7 +216,6 @@ export class PhysicsWorld {
   }
 
   update(dt) {
-    // Tracers
     for (let i = this.tracers.length - 1; i >= 0; i--) {
       this.tracers[i].life -= dt;
       if (this.tracers[i].life <= 0) {
@@ -177,8 +224,6 @@ export class PhysicsWorld {
         this.tracers.splice(i, 1);
       }
     }
-
-    // Particles
     for (let i = this.particles.length - 1; i >= 0; i--) {
       const p = this.particles[i];
       p.life -= dt;
@@ -195,8 +240,6 @@ export class PhysicsWorld {
         this.particles.splice(i, 1);
       }
     }
-
-    // Ejected Brass Shell Casings (with gravity & asphalt bounce)
     for (let i = this.shells.length - 1; i >= 0; i--) {
       const s = this.shells[i];
       s.life -= dt;
@@ -215,8 +258,6 @@ export class PhysicsWorld {
         this.shells.splice(i, 1);
       }
     }
-
-    // Grenades with wall & floor bounce physics
     for (let i = this.grenades.length - 1; i >= 0; i--) {
       const gr = this.grenades[i];
       gr.timer -= dt;
@@ -246,8 +287,6 @@ export class PhysicsWorld {
         if (gr.onExplode) gr.onExplode(pos);
       }
     }
-
-    // Explosion Shockwaves
     for (let i = this.shockwaves.length - 1; i >= 0; i--) {
       const sw = this.shockwaves[i];
       sw.life -= dt;

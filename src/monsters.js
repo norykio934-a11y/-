@@ -294,14 +294,15 @@ export class MonsterManager {
     return { killed: false, enragedNow };
   }
 
-  update(dt, elapsed, playerPos, camera, onPlayerHit, onWhisper) {
+  update(dt, elapsed, playerPos, camera, onPlayerHit, onWhisper, timeScale = 1.0, onStolenVoice = null) {
+    const mdt = dt * timeScale;
     for (let i = this.monsters.length - 1; i >= 0; i--) {
       const m = this.monsters[i];
 
       if (m.dead) {
-        m.deathTimer -= dt;
-        m.mesh.rotation.x = THREE.MathUtils.lerp(m.mesh.rotation.x, -Math.PI / 2, dt * 8.5);
-        m.mesh.position.y -= 0.36 * dt;
+        m.deathTimer -= mdt;
+        m.mesh.rotation.x = THREE.MathUtils.lerp(m.mesh.rotation.x, -Math.PI / 2, mdt * 8.5);
+        m.mesh.position.y -= 0.36 * mdt;
         if (m.deathTimer <= 0) {
           this.scene.remove(m.mesh);
           this.monsters.splice(i, 1);
@@ -321,24 +322,24 @@ export class MonsterManager {
       }
 
       if (m.flinch > 0) {
-        m.flinch -= dt;
+        m.flinch -= mdt;
         m.bodyPivot.rotation.x = -0.35;
       } else {
-        m.bodyPivot.rotation.x = THREE.MathUtils.lerp(m.bodyPivot.rotation.x, 0, dt * 10);
+        m.bodyPivot.rotation.x = THREE.MathUtils.lerp(m.bodyPivot.rotation.x, 0, mdt * 10);
       }
 
       m.headGroup.rotation.z = Math.sin(elapsed * (m.kind === 'mimic' || m.kind === 'impostor' ? 16 : 7.5) + m.walkPhase) * 0.14;
 
       const aggro = (m.kind === 'boss' || m.kind === 'impostor') ? 175 : 48;
       if (dist < aggro) {
-        m.growlCd -= dt;
+        m.growlCd -= mdt;
         if (m.growlCd <= 0 && dist < 26) {
           m.growlCd = 5.5 + Math.random() * 5;
           this.audio.playSpatial(m.kind === 'boss' ? 'boss_roar' : 'growl', dist, 36, 0.9);
         }
 
         if ((m.kind === 'mimic' || m.kind === 'impostor') && dist < 24 && dist > 8) {
-          m.blinkCd -= dt;
+          m.blinkCd -= mdt;
           if (m.blinkCd <= 0) {
             m.blinkCd = 4.6;
             const tx = pos.x + (Math.random() > 0.5 ? 5.2 : -5.2);
@@ -347,12 +348,15 @@ export class MonsterManager {
             pos.x = res.x;
             pos.z = res.z;
             this.physics.spawnBurst(pos.clone().add(new THREE.Vector3(0, 1.4, 0)), m.kind === 'impostor' ? 0xffb833 : 0x38bdf8, 8);
-            if (onWhisper && dist < 20) {
-              const pool = m.kind === 'impostor' ? IMPOSTOR_WHISPERS : WHISPERS;
-              onWhisper(
-                m.kind === 'impostor' ? '👤 صدى مقلّد لشكل صديقك!' : '👤 الصدى الخاطف',
-                pool[Math.floor(Math.random() * pool.length)]
-              );
+            if (dist < 22) {
+              const playedRealVoice = onStolenVoice ? onStolenVoice(dist) : false;
+              if (onWhisper) {
+                const pool = m.kind === 'impostor' ? IMPOSTOR_WHISPERS : WHISPERS;
+                onWhisper(
+                  playedRealVoice ? '🎙️ الصدى يناديك بصوت مسروق!' : (m.kind === 'impostor' ? '👤 صدى مقلّد لشكل صديقك!' : '👤 الصدى الخاطف'),
+                  pool[Math.floor(Math.random() * pool.length)]
+                );
+              }
             }
           }
         }
@@ -361,14 +365,14 @@ export class MonsterManager {
         if (dist > stopDist) {
           const dx = playerPos.x - pos.x;
           const dz = playerPos.z - pos.z;
-          const stepX = (dx / dist) * m.speed * dt;
-          const stepZ = (dz / dist) * m.speed * dt;
+          const stepX = (dx / dist) * m.speed * mdt;
+          const stepZ = (dz / dist) * m.speed * mdt;
           const resolved = this.physics.resolveHorizontal(pos.x + stepX, pos.z + stepZ, 0.55);
           pos.x = resolved.x;
           pos.z = resolved.z;
           m.mesh.lookAt(playerPos.x, 0, playerPos.z);
 
-          m.walkPhase += dt * m.speed * 2.35;
+          m.walkPhase += mdt * m.speed * 2.35;
           const sw = Math.sin(m.walkPhase);
           m.legL.rotation.x = sw * 0.74;
           m.legR.rotation.x = -sw * 0.74;
@@ -376,7 +380,7 @@ export class MonsterManager {
           m.armR.rotation.x = -0.68 + sw * 0.45;
           m.bodyPivot.position.y = (0.94 + Math.abs(sw) * 0.08) * m.scale;
         } else {
-          m.atkCd -= dt;
+          m.atkCd -= mdt;
           if (m.atkCd <= 0) {
             m.atkCd = m.kind === 'boss' ? (m.enraged ? 0.82 : 1.05) : 0.92;
             m.atkAnim = 0.34;
@@ -386,7 +390,7 @@ export class MonsterManager {
       }
 
       if (m.atkAnim > 0) {
-        m.atkAnim -= dt;
+        m.atkAnim -= mdt;
         const slash = Math.sin((m.atkAnim / 0.34) * Math.PI);
         m.armL.rotation.x = -2.25 * slash;
         m.armR.rotation.x = -2.25 * slash;

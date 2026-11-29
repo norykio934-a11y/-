@@ -13,6 +13,14 @@ import { createWeaponsCatalog, buildWeaponRig } from './weapons.js';
 import { MonsterManager } from './monsters.js';
 import { CoopManager } from './multiplayer.js';
 import { GamepadManager, ACTION_DEFS } from './gamepad.js';
+import { WeatherSystem } from './weather.js';
+import { VehicleManager } from './vehicles.js';
+import { VoiceManager } from './voice.js';
+import { PlayerAvatar } from './playerModel.js';
+import { TimeShiftManager } from './timeshift.js';
+import { ModelLibrary } from './modelLoader.js';
+import { SudanesePerksManager } from './perks.js';
+import { LeaderboardManager } from './leaderboard.js';
 import { STORY_CHAPTERS, STORY_CASSETTES, buildEndingContent } from './story.js';
 
 // ==================== PWA SERVICE WORKER & INSTALL ICON ====================
@@ -26,7 +34,7 @@ window.addEventListener('beforeinstallprompt', (e) => {
   e.preventDefault();
   deferredInstallPrompt = e;
   const btn = document.getElementById('btn-install');
-  if (btn) btn.textContent = '📲 تثبيت الأيقونة الآن';
+  if (btn) btn.textContent = '📲 تثبيت الآن';
 });
 
 document.getElementById('btn-install').addEventListener('click', async () => {
@@ -41,15 +49,78 @@ document.getElementById('btn-install').addEventListener('click', async () => {
 document.getElementById('close-install-modal').addEventListener('click', () => {
   document.getElementById('install-modal').style.display = 'none';
 });
-let padModalOpen = false;
-function openPadModal() {
-  padModalOpen = true;
-  mouseDown = false;
-  touchFiring = false;
-  document.exitPointerLock?.();
-  syncPadSettingsUI();
-  document.getElementById('gamepad-modal').style.display = 'flex';
+document.getElementById('dismiss-rot-btn').addEventListener('click', () => {
+  document.body.classList.add('hide-rot-bar');
+});
+
+// ==================== CAREER, PLAYER NAME & LEADERBOARD ====================
+const STORAGE_KEY = 'echoes_khartoum_career_v6';
+const NAME_KEY = 'echoes_khartoum_player_name';
+const leaderboard = new LeaderboardManager();
+
+const nameInput = document.getElementById('player-name-input');
+try {
+  const savedName = localStorage.getItem(NAME_KEY);
+  if (savedName) nameInput.value = savedName;
+} catch (_) {}
+nameInput.addEventListener('input', () => {
+  try { localStorage.setItem(NAME_KEY, nameInput.value.trim()); } catch (_) {}
+});
+
+function getPlayerName() {
+  return (nameInput.value || '').trim() || 'ناجٍ سوداني';
 }
+
+function loadCareer() {
+  try {
+    return JSON.parse(localStorage.getItem(STORAGE_KEY)) || { bestCp: 0, totalKills: 0, wins: 0, bestWave: 0 };
+  } catch (_) {
+    return { bestCp: 0, totalKills: 0, wins: 0, bestWave: 0 };
+  }
+}
+function saveCareer(cp, kills, won, wave = 0) {
+  const c = loadCareer();
+  c.bestCp = Math.max(c.bestCp, cp);
+  c.totalKills += kills;
+  if (won) c.wins += 1;
+  c.bestWave = Math.max(c.bestWave || 0, wave);
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(c)); } catch (_) {}
+  updateCareerBanner(c);
+}
+function updateCareerBanner(c) {
+  const el = document.getElementById('career-strip');
+  if (el) el.textContent = `🏆 أعلى رصيد: ${c.bestCp} CP • الوحوش: ${c.totalKills} • انتصارات: ${c.wins} • أعلى موجة: ${c.bestWave || 0}`;
+}
+updateCareerBanner(loadCareer());
+
+async function openLeaderboard() {
+  document.getElementById('leaderboard-modal').style.display = 'flex';
+  const listEl = document.getElementById('lb-list');
+  const lblEl = document.getElementById('lb-mode-label');
+  listEl.innerHTML = '<div style="text-align:center;color:#9ca3af;padding:18px;">جاري تحميل الأبطال...</div>';
+  const res = await leaderboard.fetchTopScores();
+  lblEl.textContent = res.isGlobal ? '🌐 لوحة أبطال الخرطوم العالمية (Firebase)' : '🏆 لوحة أبطال الخرطوم (محلية — جاهزة لربط Firebase)';
+  listEl.innerHTML = '';
+  res.scores.forEach((row, idx) => {
+    const div = document.createElement('div');
+    div.className = 'lb-row' + (idx === 0 ? ' top1' : '');
+    const medal = idx === 0 ? '🥇' : (idx === 1 ? '🥈' : (idx === 2 ? '🥉' : `#${idx + 1}`));
+    div.innerHTML = `
+      <span class="lb-rank">${medal}</span>
+      <div><span class="lb-name">${row.name}</span><span class="lb-meta">${row.mode} • موجة/فصل ${row.wave}</span></div>
+      <span class="lb-kills">👹 ${row.kills}</span>
+      <span class="lb-score">💰 ${row.score} CP</span>
+    `;
+    listEl.appendChild(div);
+  });
+}
+document.getElementById('btn-leaderboard').onclick = openLeaderboard;
+document.getElementById('close-lb-modal').onclick = () => {
+  document.getElementById('leaderboard-modal').style.display = 'none';
+};
+
+// ==================== PLAYSTATION / GAMEPAD CONTROLLER (V4 ENGINE) ====================
+let padModalOpen = false;
 let listeningKey = null;
 let wizardQueue = [];
 let captureCooldownUntil = 0;
@@ -61,7 +132,13 @@ function stopListening() {
   if (b) b.style.display = 'none';
   renderRemapGrid();
 }
-
+function openPadModal() {
+  padModalOpen = true;
+  mouseDown = false; mouseAds = false; touchAds = false; touchFiring = false;
+  document.exitPointerLock?.();
+  syncPadSettingsUI();
+  document.getElementById('gamepad-modal').style.display = 'flex';
+}
 function closePadModal() {
   stopListening();
   padModalOpen = false;
@@ -70,37 +147,11 @@ function closePadModal() {
     canvas.requestPointerLock?.();
   }
 }
+
 document.getElementById('btn-pad-guide').addEventListener('click', openPadModal);
 document.getElementById('pad-hud-badge').addEventListener('click', openPadModal);
 document.getElementById('close-pad-modal').addEventListener('click', closePadModal);
-document.getElementById('dismiss-rot-btn').addEventListener('click', () => {
-  document.body.classList.add('hide-rot-bar');
-});
 
-// ==================== CAREER PERSISTENCE ====================
-const STORAGE_KEY = 'echoes_khartoum_career_v2';
-function loadCareer() {
-  try {
-    return JSON.parse(localStorage.getItem(STORAGE_KEY)) || { bestCp: 0, totalKills: 0, wins: 0 };
-  } catch (_) {
-    return { bestCp: 0, totalKills: 0, wins: 0 };
-  }
-}
-function saveCareer(cp, kills, won) {
-  const c = loadCareer();
-  c.bestCp = Math.max(c.bestCp, cp);
-  c.totalKills += kills;
-  if (won) c.wins += 1;
-  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(c)); } catch (_) {}
-  updateCareerBanner(c);
-}
-function updateCareerBanner(c) {
-  const el = document.getElementById('career-strip');
-  if (el) el.textContent = `🏆 أعلى رصيد: ${c.bestCp} CP • الوحوش: ${c.totalKills} • انتصارات: ${c.wins}`;
-}
-updateCareerBanner(loadCareer());
-
-// ==================== PLAYSTATION / GAMEPAD CONTROLLER ====================
 const gamepad = new GamepadManager((connected, label) => {
   const menuSt = document.getElementById('pad-menu-status');
   const hudPill = document.getElementById('pad-hud-badge');
@@ -145,10 +196,7 @@ function renderRemapGrid() {
     btn.type = 'button';
     btn.className = 'remap-btn';
     btn.textContent = isL ? '⏳ اضغط الزر...' : 'تعيين';
-    btn.onclick = () => {
-      wizardQueue = [];
-      startListeningFor(def.key);
-    };
+    btn.onclick = () => { wizardQueue = []; startListeningFor(def.key); };
     row.appendChild(btn);
     grid.appendChild(row);
   }
@@ -161,7 +209,6 @@ function syncPadSettingsUI() {
   document.getElementById('pad-prof-std').classList.toggle('sel', p.profileMode === 'standard');
   document.getElementById('pad-prof-ds4').classList.toggle('sel', p.profileMode === 'ds4_raw');
   document.getElementById('pad-prof-usb').classList.toggle('sel', p.profileMode === 'usb_generic');
-
   document.getElementById('pad-trig-ps4').classList.toggle('sel', p.triggerMode === 'ps4');
   document.getElementById('pad-trig-ps3').classList.toggle('sel', p.triggerMode === 'ps3');
   document.getElementById('pad-ax-auto').classList.toggle('sel', p.axisMode === 'auto');
@@ -172,11 +219,9 @@ function syncPadSettingsUI() {
   const assistBtn = document.getElementById('pad-assist-btn');
   assistBtn.classList.toggle('sel', p.aimAssist);
   assistBtn.textContent = p.aimAssist ? '✅ Lock-On' : '❌ يدوي';
-
   const invBtn = document.getElementById('pad-invert-btn');
   invBtn.classList.toggle('sel', p.invertY);
   invBtn.textContent = p.invertY ? '🔄 معكوس Y' : 'عادي Y';
-
   document.getElementById('pad-sens-slider').value = String(p.sensitivity);
   document.getElementById('pad-sens-val').textContent = p.sensitivity.toFixed(1);
   renderRemapGrid();
@@ -187,13 +232,12 @@ document.getElementById('pad-prof-ps3').onclick  = () => { gamepad.savePrefs({ p
 document.getElementById('pad-prof-std').onclick  = () => { gamepad.savePrefs({ profileMode: 'standard' }); syncPadSettingsUI(); };
 document.getElementById('pad-prof-ds4').onclick  = () => { gamepad.savePrefs({ profileMode: 'ds4_raw' }); syncPadSettingsUI(); };
 document.getElementById('pad-prof-usb').onclick  = () => { gamepad.savePrefs({ profileMode: 'usb_generic' }); syncPadSettingsUI(); };
-
-document.getElementById('pad-trig-ps4').onclick = () => { gamepad.savePrefs({ triggerMode: 'ps4' }); syncPadSettingsUI(); };
-document.getElementById('pad-trig-ps3').onclick = () => { gamepad.savePrefs({ triggerMode: 'ps3' }); syncPadSettingsUI(); };
-document.getElementById('pad-ax-auto').onclick  = () => { gamepad.savePrefs({ axisMode: 'auto' }); syncPadSettingsUI(); };
-document.getElementById('pad-ax-23').onclick    = () => { gamepad.savePrefs({ axisMode: '2_3' }); syncPadSettingsUI(); };
-document.getElementById('pad-ax-25').onclick    = () => { gamepad.savePrefs({ axisMode: '2_5' }); syncPadSettingsUI(); };
-document.getElementById('pad-ax-34').onclick    = () => { gamepad.savePrefs({ axisMode: '3_4' }); syncPadSettingsUI(); };
+document.getElementById('pad-trig-ps4').onclick  = () => { gamepad.savePrefs({ triggerMode: 'ps4' }); syncPadSettingsUI(); };
+document.getElementById('pad-trig-ps3').onclick  = () => { gamepad.savePrefs({ triggerMode: 'ps3' }); syncPadSettingsUI(); };
+document.getElementById('pad-ax-auto').onclick   = () => { gamepad.savePrefs({ axisMode: 'auto' }); syncPadSettingsUI(); };
+document.getElementById('pad-ax-23').onclick     = () => { gamepad.savePrefs({ axisMode: '2_3' }); syncPadSettingsUI(); };
+document.getElementById('pad-ax-25').onclick     = () => { gamepad.savePrefs({ axisMode: '2_5' }); syncPadSettingsUI(); };
+document.getElementById('pad-ax-34').onclick     = () => { gamepad.savePrefs({ axisMode: '3_4' }); syncPadSettingsUI(); };
 document.getElementById('pad-assist-btn').onclick = () => { gamepad.savePrefs({ aimAssist: !gamepad.prefs.aimAssist }); syncPadSettingsUI(); };
 document.getElementById('pad-invert-btn').onclick = () => { gamepad.savePrefs({ invertY: !gamepad.prefs.invertY }); syncPadSettingsUI(); };
 document.getElementById('pad-sens-slider').addEventListener('input', (e) => {
@@ -233,21 +277,20 @@ const renderer = new THREE.WebGLRenderer({
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isTouch ? 1.15 : 1.45));
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.2;
+renderer.toneMappingExposure = 1.22;
 renderer.shadowMap.enabled = false;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
 const NIGHT_BG = new THREE.Color(0x040712);
 const NIGHT_FOG = new THREE.Color(0x060a16);
-const RAGE_FOG = new THREE.Color(0x1f080a);
 const DAWN_BG = new THREE.Color(0x3a2418);
 const DAWN_FOG = new THREE.Color(0x6b3e24);
 
 const scene = new THREE.Scene();
 scene.background = NIGHT_BG.clone();
-scene.fog = new THREE.FogExp2(NIGHT_FOG.getHex(), 0.016);
+scene.fog = new THREE.FogExp2(NIGHT_FOG.getHex(), 0.0135);
 
-const camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, 0.08, 420);
+const camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, 0.08, 480);
 camera.rotation.order = 'YXZ';
 scene.add(camera);
 
@@ -256,7 +299,7 @@ applyKhartoumEnvironment(renderer, scene);
 const hemiLight = new THREE.HemisphereLight(0x3a5282, 0x1d160e, 1.05);
 scene.add(hemiLight);
 const riftDir = new THREE.DirectionalLight(0xffb857, 1.35);
-riftDir.position.set(-46, 78, -185);
+riftDir.position.set(-72, 85, -248);
 scene.add(riftDir);
 
 const flashlight = new THREE.SpotLight(0xfff2d8, 68, 56, Math.PI / 4.0, 0.55, 1.35);
@@ -274,33 +317,75 @@ flashlight.target = fTgt;
 const fxLight = new THREE.PointLight(0xffb84d, 0, 24, 1.4);
 scene.add(fxLight);
 
-// ==================== SYSTEMS ====================
+// ==================== CORE SYSTEMS ====================
 const audio = new AudioManager();
 const textures = loadAllTextures();
 const physics = new PhysicsWorld(scene, textures.glowRed);
 const worldRefs = buildKhartoumWorld(scene, physics, textures);
+const perks = new SudanesePerksManager(scene, physics, textures);
+const playerAvatar = new PlayerAvatar(scene, textures);
+const modelLib = new ModelLibrary();
+
+const timeShift = new TimeShiftManager(scene, audio, (active) => {
+  document.body.classList.toggle('timeshift-on', active);
+  document.getElementById('ts-hud-btn').classList.toggle('ts-active', active);
+  if (active) {
+    showToast('⏳ دخلت بُعد كوش الذهبي — تباطؤ الزمن + كنوز مخفية!', '#fde047');
+    gamepad.rumble(180, 0.4, 0.6);
+  }
+});
+
+// Load real binary GLB Kushite Relic into Museum & Hidden Time-Shift Spots!
+modelLib.spawnKushiteRelics(scene, timeShift, textures.glowGold);
+
+const weather = new WeatherSystem(scene, hemiLight, riftDir, audio, (mode) => {
+  const wb = document.getElementById('weather-badge');
+  if (!wb) return;
+  if (mode === 'haboob') { wb.textContent = '🌪️ عاصفة هبوب'; showToast('🌪️ عاصفة هبوب تضرب الخرطوم!', '#fdba74'); }
+  else if (mode === 'storm') { wb.textContent = '⚡ برق ورعد'; showToast('⚡ عاصفة رعدية فوق المقرن!', '#93c5fd'); }
+  else if (mode === 'apocalypse') { wb.textContent = '🔥 عاصفة الصدع'; }
+  else { wb.textContent = '🌙 ليل هادئ'; }
+});
+
+const voice = new VoiceManager(audio, (st) => {
+  const btn = document.getElementById('mic-hud-btn');
+  if (st === 'active') {
+    btn.classList.add('on-pill');
+    btn.textContent = '🎙️ شغال';
+    showToast('🎙️ المايك المكاني مفعّل — احذر أن يسرق الصدى صوتك!', '#86efac');
+  } else if (st === 'muted') {
+    btn.classList.remove('on-pill');
+    btn.textContent = '🎙️ مايك';
+  } else if (st === 'remote_connected') {
+    showToast('🔊 تم ربط الصوت المكاني واللاسلكي مع صديقك!', '#86efac');
+  } else if (st === 'denied') {
+    showToast('⚠️ لم يتم السماح بالمايكروفون في المتصفح', '#fca5a5');
+  }
+});
+
+const vehicles = new VehicleManager(scene, physics, textures, audio);
 const monsters = new MonsterManager(scene, physics, textures, audio);
 const weapons = createWeaponsCatalog();
 const wpnOrder = ['akm', 'shotgun', 'sniper'];
 let currentWpn = weapons.akm;
-const { rig: weaponRig, meshes: wpnMeshes } = buildWeaponRig(camera, textures);
+const { rig: weaponRig, meshes: wpnMeshes, applyGoldSkin } = buildWeaponRig(camera, textures);
 
 // ==================== PICKUPS & LORE CASSETTES ====================
 const pickups = [worldRefs.beacon];
 
-function spawnPickup(type, pos, extraIdx = 0) {
+function spawnPickup(type, pos, { idx = 0, chapterReq = 1, customLabel = '' } = {}) {
   const g = new THREE.Group();
   g.position.copy(pos);
-  let label = '';
+  let label = customLabel;
   if (type === 'cell') {
     const core = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.17, 0.17, 0.54, 12),
-      new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0ea5e9, emissiveIntensity: 1.4, metalness: 0.5, roughness: 0.2 })
+      new THREE.CylinderGeometry(0.18, 0.18, 0.56, 12),
+      new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0ea5e9, emissiveIntensity: 1.5, metalness: 0.5, roughness: 0.2 })
     );
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.26, 0.028, 8, 20), new THREE.MeshBasicMaterial({ color: 0xbae6fd }));
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.28, 0.03, 8, 20), new THREE.MeshBasicMaterial({ color: 0xbae6fd }));
     g.add(core, ring);
-    addGlowSprite(g, textures.glowCyan, 3.2, 0, 0, 0);
-    label = 'التقاط خلية طاقة (+150 CP) ⚡';
+    addGlowSprite(g, textures.glowCyan, 3.6, 0, 0, 0);
+    if (!label) label = `التقاط خلية طاقة #${idx + 1} (+150 CP) ⚡`;
   } else if (type === 'note') {
     const tape = new THREE.Mesh(
       new THREE.BoxGeometry(0.44, 0.08, 0.28),
@@ -308,58 +393,53 @@ function spawnPickup(type, pos, extraIdx = 0) {
     );
     g.add(tape);
     addGlowSprite(g, textures.glowGold, 2.5, 0, 0.1, 0);
-    label = `تشغيل شريط قصة #${extraIdx + 1} 📼`;
+    label = `تشغيل شريط قصة #${idx + 1} 📼`;
   } else if (type === 'ammo') {
-    const box = new THREE.Mesh(
-      new THREE.BoxGeometry(0.46, 0.28, 0.32),
-      new THREE.MeshStandardMaterial({ color: 0x4d5d2b, roughness: 0.7, metalness: 0.25 })
-    );
+    const box = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.28, 0.32), new THREE.MeshStandardMaterial({ color: 0x4d5d2b, roughness: 0.7, metalness: 0.25 }));
     const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.47, 0.06, 0.33), new THREE.MeshBasicMaterial({ color: 0xfacc15 }));
     g.add(box, stripe);
     addGlowSprite(g, textures.glowGold, 2.2, 0, 0.1, 0);
     label = 'صندوق ذخيرة 🔫';
   } else if (type === 'med') {
-    const box = new THREE.Mesh(
-      new THREE.BoxGeometry(0.38, 0.24, 0.38),
-      new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.45 })
-    );
+    const box = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.24, 0.38), new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.45 }));
     const cross1 = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.26, 0.07), new THREE.MeshBasicMaterial({ color: 0xef4444 }));
     const cross2 = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.26, 0.22), new THREE.MeshBasicMaterial({ color: 0xef4444 }));
     g.add(box, cross1, cross2);
     addGlowSprite(g, textures.glowGreen, 2.2, 0, 0.1, 0);
     label = 'حقيبة إسعاف ➕';
   }
+  g.visible = (type !== 'cell' || chapterReq <= 1);
   scene.add(g);
-  pickups.push({ type, mesh: g, pos: pos.clone(), label, collected: false, idx: extraIdx });
+  pickups.push({ type, mesh: g, pos: pos.clone(), label, collected: false, idx, chapterReq });
 }
 
-function initWorldItemsAndMonsters() {
-  // 3 Energy Cells (Chapter 1)
-  spawnPickup('cell', new THREE.Vector3(6.2, 0.85, -28), 0);
-  spawnPickup('cell', new THREE.Vector3(36, 0.85, -84), 1);
-  spawnPickup('cell', new THREE.Vector3(5.8, 0.85, -134), 2);
-  // 3 Story Lore Cassettes
-  spawnPickup('note', new THREE.Vector3(-6.0, 0.65, -8), 0);
-  spawnPickup('note', new THREE.Vector3(24.0, 0.65, -84), 1);
-  spawnPickup('note', new THREE.Vector3(-6.2, 0.65, -124), 2);
-  // Supplies
-  spawnPickup('ammo', new THREE.Vector3(-6, 0.42, -18));
-  spawnPickup('ammo', new THREE.Vector3(24, 0.42, -62));
-  spawnPickup('ammo', new THREE.Vector3(-5, 0.42, -104));
-  spawnPickup('med', new THREE.Vector3(28, 0.42, -106));
-  spawnPickup('med', new THREE.Vector3(-6, 0.42, -142));
+function initWorldEntities() {
+  spawnPickup('cell', new THREE.Vector3(5.6, 0.88, -32),   { idx: 0, chapterReq: 1, customLabel: 'خلية الطاقة #1 + جهاز التشفير (+150 CP) ⚡' });
+  spawnPickup('cell', new THREE.Vector3(44.0, 0.88, -86),  { idx: 1, chapterReq: 2, customLabel: 'خلية الطاقة #2 — السوق العربي (+180 CP) ⚡' });
+  spawnPickup('cell', new THREE.Vector3(36.0, 0.88, -163), { idx: 2, chapterReq: 3, customLabel: 'خلية #3 + مفتاح كبري توتي (+220 CP) 🗝️' });
 
-  // Initial Chapter 1 Monster Patrols
-  monsters.spawn('stalker', -2.5, -36);
-  monsters.spawn('stalker', 5.2, -58);
+  spawnPickup('note', new THREE.Vector3(-6.0, 0.65, -8),    { idx: 0 });
+  spawnPickup('note', new THREE.Vector3(24.0, 0.65, -88),   { idx: 1 });
+  spawnPickup('note', new THREE.Vector3(22.0, 0.65, -168),  { idx: 2 });
+  spawnPickup('note', new THREE.Vector3(-124.0, 0.65, -148),{ idx: 3 });
+
+  spawnPickup('ammo', new THREE.Vector3(-6, 0.42, -16));
+  spawnPickup('ammo', new THREE.Vector3(26, 0.42, -62));
+  spawnPickup('ammo', new THREE.Vector3(26, 0.42, -154));
+  spawnPickup('ammo', new THREE.Vector3(-130, 0.42, -138));
+  spawnPickup('med',  new THREE.Vector3(32, 0.42, -108));
+  spawnPickup('med',  new THREE.Vector3(42, 0.42, -182));
+  spawnPickup('med',  new THREE.Vector3(-130, 0.42, -162));
+
+  monsters.spawn('stalker', -2.5, -24);
+  monsters.spawn('stalker', 5.2, -40);
   monsters.spawn('mimic', 24, -76);
-  monsters.spawn('stalker', 35, -96);
-  monsters.spawn('mimic', -3.5, -118);
-  monsters.spawn('stalker', 4.5, -138);
+  monsters.spawn('stalker', 38, -94);
 }
 
-// ==================== GAME & STORY STATE ====================
+// ==================== GAME STATE (STORY & ENDLESS MODES + FPS/TPS + PERKS) ====================
 let phase = 'menu'; // 'menu' | 'play' | 'cutscene' | 'end'
+let gameMode = 'story'; // 'story' | 'endless'
 let shopOpen = false;
 let noteOpen = false;
 let shopFocusIdx = 0;
@@ -367,13 +447,15 @@ let shopCatalogActions = [];
 let lastScoped = false;
 
 const state = {
-  pos: new THREE.Vector3(0, 1.72, 12),
+  pos: new THREE.Vector3(0, 1.72, 14),
   velY: 0,
   onGround: true,
   eyeH: 1.72,
   crouch: false,
   yaw: 0,
   pitch: 0,
+  thirdPerson: false,    // FPS ⇄ TPS Camera Mode!
+  goldSkin: false,       // Kushite Gold Weapon Skin (+15% fire rate!)
   hp: 100,
   maxHp: 100,
   armor: 50,
@@ -387,8 +469,11 @@ const state = {
   notes: 0,
   kills: 0,
   chapter: 1,
-  beaconCharging: false,
-  beaconCharge: 0, // 0..100
+  endlessWave: 1,
+  endlessSpawnLeft: 0,
+  endlessTimer: 0,
+  siegeStarted: false,
+  beaconCharge: 0,
   waveTimer: 0,
   impostorSpawned: false,
   bossActive: false,
@@ -407,7 +492,8 @@ const state = {
   recoil: 0,
   swayX: 0,
   swayY: 0,
-  shake: 0
+  shake: 0,
+  driveCamOffset: 0
 };
 
 const keys = {};
@@ -416,10 +502,13 @@ let mouseAds = false;
 let touchAds = false;
 let touchFiring = false;
 const joy = { x: 0, y: 0 };
+const driveTouch = { left: false, right: false, gas: false, brake: false };
 
-// ==================== SYNCHRONIZED ONLINE CO-OP ====================
+// ==================== ONLINE CO-OP + WEBRTC VOICE ====================
+let lastVehNet = 0;
 const coop = new CoopManager(scene, textures, {
   onShot: (wpnId) => audio.play(wpnId, { volume: 0.45 }),
+  onVehicleSync: (id, x, z, ry) => vehicles.applyRemoteTransform(id, x, z, ry),
   onStatus: (status, code) => {
     const msg = document.getElementById('coop-msg');
     const tag = document.getElementById('room-tag');
@@ -427,45 +516,29 @@ const coop = new CoopManager(scene, textures, {
     else if (status === 'hosting') {
       tag.style.display = 'inline';
       tag.textContent = `🌐 ${code}`;
-      showSub('🌐 غرفة قصة أونلاين جاهزة', `أرسل الكود (${code}) لصديقك ليدخل معك قصة الـ 3 فصول في الخرطوم!`, 6800);
+      showSub('🌐 غرفة أونلاين جاهزة', `أرسل الكود (${code}) لصديقك وفعّلوا زر المايك 🎙️ للدردشة المكانية!`, 6800);
     } else if (status === 'connected') {
       tag.style.display = 'inline';
       tag.textContent = `🌐 ${code} (متصل)`;
       updateChapterHUD();
       showSub('🌐 انضم صديقك للمعركة!', STORY_CHAPTERS[state.chapter].introCoop, 6500);
-      // Host syncs current chapter & collected cells to late joiner
-      if (coop.isHost) {
-        for (const p of pickups) {
-          if (p.type === 'cell' && p.collected) coop.sendCellCollected(p.idx);
-        }
-        if (state.chapter > 1) coop.sendStage(state.chapter, state.beaconCharge);
+      if (coop.isHost && gameMode === 'story') {
+        coop.sendChapter(state.chapter, state.beaconCharge, state.siegeStarted);
       }
     } else if (status === 'disconnected') {
       tag.textContent = `🌐 ${code} (منفصل)`;
-      showSub('🌐 تنبيه', 'انفصل صديقك عن الغرفة — يمكنك إكمال القصة وحدك.', 3500);
+      showSub('🌐 تنبيه', 'انفصل صديقك — يمكنك إكمال اللعب وحدك.', 3500);
     } else if (status === 'error') {
       msg.textContent = 'تعذر الاتصال بالغرفة — تأكد من الكود أو العب فردياً.';
     }
   },
-  onCellSync: (cellIdx) => {
-    const item = pickups.find((p) => p.type === 'cell' && p.idx === cellIdx);
-    if (item && !item.collected) {
-      item.collected = true;
-      item.mesh.visible = false;
-      state.cells++;
-      audio.play('cash', { volume: 0.8 });
-      addCash(100, '🤝 صديقك التقط خلية طاقة!');
-      checkAllCellsReady();
-    }
-  },
-  onStageSync: (ch, charge) => {
-    if (ch === 2 && state.chapter < 2) {
-      beginChapter2Siege(false);
-    } else if (ch === 2 && state.chapter === 2) {
+  onChapterSync: (ch, charge, siegeStarted) => {
+    if (gameMode !== 'story') return;
+    if (ch > state.chapter) advanceToChapter(ch, false);
+    if (ch === 4 && siegeStarted && !state.siegeStarted) startTutiSiege(false);
+    if (ch === 4 && siegeStarted) {
       state.beaconCharge = Math.max(state.beaconCharge, charge || 0);
       updateChargeBarUI();
-    } else if (ch === 3 && state.chapter < 3) {
-      beginChapter3Boss(false);
     }
   },
   onBossDmg: (dmg) => {
@@ -481,12 +554,103 @@ const coop = new CoopManager(scene, textures, {
     document.getElementById('boss-fill').style.width = `${Math.max(0, (hp / maxHp) * 100)}%`;
   },
   onVictory: () => {
-    if (phase === 'play') startDawnCutscene(false);
+    if (phase === 'play' && gameMode === 'story') startDawnCutscene(false);
   }
 });
+coop.attachVoice(voice);
 
-// ==================== STORY CHAPTER PROGRESSION ====================
+// ==================== ENDLESS SURVIVAL MODE (موجات المقرن اللانهائية) ====================
+function startEndlessWave(waveNum) {
+  state.endlessWave = waveNum;
+  state.endlessSpawnLeft = 4 + waveNum * 2;
+  state.endlessTimer = 1.5;
+  audio.play('wave_horn', { volume: 0.9 });
+  gamepad.rumble(260, 0.5, 0.8);
+
+  // Cycle Khartoum Dynamic Weather every 2 waves!
+  const modes = ['clear', 'haboob', 'storm', 'apocalypse'];
+  weather.setMode(modes[Math.floor((waveNum - 1) / 2) % modes.length], true);
+
+  document.getElementById('chapter-badge').textContent = `♾️ موجة المقرن #${waveNum}`;
+  document.getElementById('obj-text').textContent = waveNum % 5 === 0
+    ? `موجة الزعيم #${waveNum}! اقضِ على ملِك الصدع وأتباعه عبر الخرطوم وتوتي!`
+    : `اصمد واقضِ على وحوش الموجة #${waveNum} — استخدم البوكس وأكشاك القهوة والشاي!`;
+
+  showSub(`♾️ بدأت الموجة #${waveNum}`, `استعد! وحوش جديدة تندفع في شارع النيل والسوق وجزيرة توتي. مكافأة البقاء +${waveNum * 75} CP!`, 4800);
+
+  if (waveNum > 1) {
+    addCash(waveNum * 75, `🏆 نجوت من الموجة #${waveNum - 1}!`);
+  }
+  // Spawn a Boss every 5th wave!
+  if (waveNum % 5 === 0) {
+    document.getElementById('boss-wrap').style.display = 'block';
+    document.getElementById('boss-fill').style.width = '100%';
+    monsters.spawn('boss', state.pos.x, Math.max(-165, state.pos.z - 28));
+  }
+}
+
+function updateEndlessMode(dt) {
+  if (gameMode !== 'endless') return;
+  const alive = monsters.monsters.filter((m) => !m.dead).length;
+
+  if (state.endlessSpawnLeft > 0) {
+    state.endlessTimer -= dt;
+    if (state.endlessTimer <= 0 && alive < 9) {
+      state.endlessTimer = Math.max(1.2, 3.2 - state.endlessWave * 0.15);
+      state.endlessSpawnLeft--;
+      const angle = Math.random() * Math.PI * 2;
+      const dist = 20 + Math.random() * 14;
+      const focus = vehicles.activeVehicle ? vehicles.activeVehicle.mesh.position : state.pos;
+      const spot = physics.resolveHorizontal(focus.x + Math.cos(angle) * dist, focus.z + Math.sin(angle) * dist, 0.6);
+      const roll = Math.random();
+      const kind = roll < 0.22 && state.endlessWave >= 2 ? 'impostor' : (roll < 0.55 ? 'mimic' : 'stalker');
+      monsters.spawn(kind, spot.x, spot.z);
+    }
+  } else if (alive === 0) {
+    document.getElementById('boss-wrap').style.display = 'none';
+    startEndlessWave(state.endlessWave + 1);
+  }
+}
+
+// ==================== SEQUENTIAL 5-CHAPTER STORY ENGINE & 3D WAYPOINT ====================
+function getActiveObjectivePosition() {
+  if (gameMode === 'endless') {
+    const alive = monsters.monsters.find((m) => !m.dead);
+    return alive ? alive.mesh.position : null;
+  }
+  if (state.chapter === 1) return pickups.find((p) => p.type === 'cell' && p.idx === 0)?.pos || null;
+  if (state.chapter === 2) return pickups.find((p) => p.type === 'cell' && p.idx === 1)?.pos || null;
+  if (state.chapter === 3) return pickups.find((p) => p.type === 'cell' && p.idx === 2)?.pos || null;
+  if (state.chapter === 4) return worldRefs.beacon.pos;
+  if (state.chapter === 5) {
+    const b = monsters.getBoss();
+    return b ? b.mesh.position : worldRefs.beacon.pos;
+  }
+  return null;
+}
+
+function updateWaypointAndLocation() {
+  const focusPos = vehicles.activeVehicle ? vehicles.activeVehicle.mesh.position : state.pos;
+  const distName = physics.getDistrictName(focusPos.x, focusPos.z);
+  document.getElementById('loc-badge').textContent = `📍 ${distName}`;
+
+  const wp = getActiveObjectivePosition();
+  if (wp && worldRefs.waypointBeam) {
+    const showBeam = gameMode === 'story' && state.chapter <= 4 && !state.siegeStarted;
+    worldRefs.waypointBeam.visible = showBeam;
+    if (showBeam) {
+      worldRefs.waypointBeam.position.set(wp.x, 21, wp.z);
+      worldRefs.waypointBeam.material.color.setHex(state.chapter === 4 ? 0x4ade80 : 0x38bdf8);
+    }
+    const distM = Math.round(Math.hypot(wp.x - focusPos.x, wp.z - focusPos.z));
+    document.getElementById('dist-badge').textContent = gameMode === 'endless'
+      ? `👹 أقرب وحش: ${distM}م`
+      : (state.chapter === 5 ? `👹 الزعيم: ${distM}م` : `🎯 الهدف: ${distM}م`);
+  }
+}
+
 function updateChapterHUD() {
+  if (gameMode === 'endless') return;
   const ch = STORY_CHAPTERS[state.chapter];
   if (!ch) return;
   document.getElementById('chapter-badge').textContent = `⚡ ${ch.badge}`;
@@ -500,88 +664,111 @@ function updateChargeBarUI() {
   document.getElementById('charge-fill').style.width = `${pct}%`;
 }
 
-function checkAllCellsReady() {
+function advanceToChapter(newChapter, broadcast = true) {
+  if (gameMode !== 'story' || newChapter <= state.chapter) return;
+  state.chapter = newChapter;
+  const ch = STORY_CHAPTERS[newChapter];
+  const isCoop = coop.isOnline && coop.connected;
+
+  for (const p of pickups) {
+    if (p.type === 'cell') {
+      if (p.chapterReq < newChapter && !p.collected) { p.collected = true; p.mesh.visible = false; }
+      else if (p.chapterReq === newChapter && !p.collected) { p.mesh.visible = true; }
+    }
+  }
+  state.cells = Math.min(3, newChapter - 1);
+  weather.setMode(ch.weather, true);
+  updateChapterHUD();
   updateHUD();
-  if (state.cells >= 3 && state.chapter === 1) {
+
+  if (newChapter === 2) {
+    audio.play('siren', { volume: 0.65 });
+    monsters.spawn('mimic', 32, -72);
+    monsters.spawn('stalker', 42, -96);
+    monsters.spawn('stalker', 22, -98);
+  } else if (newChapter === 3) {
+    monsters.spawn('mimic', 28, -160);
+    monsters.spawn('stalker', 40, -176);
+    monsters.spawn('stalker', 22, -178);
+  } else if (newChapter === 4) {
+    physics.setBridgeUnlocked(true);
+    if (worldRefs.bridgeGate) worldRefs.bridgeGate.visible = false;
     worldRefs.beacon.orb.material.color.setHex(0x4ade80);
     worldRefs.beacon.orbGlow.material.map = textures.glowGreen;
-    document.getElementById('obj-text').textContent = 'اذهب لمنارة كبري توتي في شمال الشارع واضغط [E / □] لبدء الفصل الثاني!';
-    showSub('📡 د. سلمى — برج الفاتح', 'الخلايا الثلاث اكتملت! جهّز أسلحتك من المتجر وتوجّه لمنارة كبري توتي لتشغيل الشعاع!');
+    audio.play('thunder', { volume: 0.9 });
+    gamepad.rumble(300, 0.6, 0.8);
+    monsters.spawn('stalker', -34, -150);
+    monsters.spawn('mimic', -64, -148);
+    monsters.spawn('stalker', -90, -152);
+    monsters.spawn('stalker', -126, -146);
+  } else if (newChapter === 5) {
+    state.siegeStarted = false;
+    state.beaconCharge = 100;
+    state.bossActive = true;
+    worldRefs.skyBeam.visible = true;
+    document.getElementById('charge-wrap').style.display = 'none';
+    document.getElementById('boss-wrap').style.display = 'block';
+    document.getElementById('boss-fill').style.width = '100%';
+    audio.play('boss_roar', { volume: 1.0 });
+    gamepad.rumble(450, 0.85, 1.0);
+    state.shake = 0.11;
+    monsters.spawn('boss', -122, -150);
+    monsters.spawn('stalker', -128, -138);
+    monsters.spawn('mimic', -128, -162);
   }
+
+  const line = isCoop ? ch.introCoop : ch.introSolo;
+  showSub(ch.introSpeaker, line, 7200, true);
+  if (broadcast) coop.sendChapter(newChapter, state.beaconCharge, state.siegeStarted);
 }
 
-function beginChapter2Siege(broadcast = true) {
-  if (state.chapter >= 2) return;
-  state.chapter = 2;
-  state.beaconCharging = true;
+function startTutiSiege(broadcast = true) {
+  if (gameMode !== 'story' || state.siegeStarted || state.chapter !== 4) return;
+  state.siegeStarted = true;
   state.beaconCharge = 0;
-  state.waveTimer = 1.5;
+  state.waveTimer = 2.0;
   worldRefs.beacon.collected = true;
   worldRefs.beacon.orb.material.color.setHex(0x38bdf8);
   worldRefs.beacon.orbGlow.material.map = textures.glowCyan;
 
   document.getElementById('charge-wrap').style.display = 'block';
   updateChargeBarUI();
-  updateChapterHUD();
-  audio.play('growl', { volume: 0.9 });
-  gamepad.rumble(240, 0.5, 0.7);
+  audio.play('siren', { volume: 0.72 });
+  gamepad.rumble(250, 0.5, 0.75);
 
-  const ch2 = STORY_CHAPTERS[2];
   const isCoop = coop.isOnline && coop.connected;
-  showSub(ch2.introSpeaker, isCoop ? ch2.introCoop : ch2.introSolo, 6800);
+  showSub(
+    '📡 حصار جزيرة توتي!',
+    isCoop
+      ? 'المحطة بدأت تشحن! تحذير: رصدنا «صدى مقلّد» نسخ لبس وصوت صديقك على الجزيرة — دافعوا عن المحطة!'
+      : 'المحطة بدأت تشحن (0% → 100%)! الأصداء بتهجم من كبري توتي — اصمد 35 ثانية!',
+    6500,
+    true
+  );
 
-  // Spawn initial siege wave around Tuti Checkpoint
-  monsters.spawn('stalker', -5, -130);
-  monsters.spawn('stalker', 5, -128);
+  monsters.spawn('stalker', -120, -144);
+  monsters.spawn('stalker', -120, -156);
   if (isCoop && !state.impostorSpawned) {
     state.impostorSpawned = true;
-    monsters.spawn('impostor', 2.5, -118);
+    monsters.spawn('impostor', -116, -150);
   } else {
-    monsters.spawn('mimic', 0, -122);
+    monsters.spawn('mimic', -116, -150);
   }
-
-  if (broadcast) coop.sendStage(2, 0);
-}
-
-function beginChapter3Boss(broadcast = true) {
-  if (state.chapter >= 3) return;
-  state.chapter = 3;
-  state.beaconCharging = false;
-  state.beaconCharge = 100;
-  state.bossActive = true;
-  worldRefs.skyBeam.visible = true;
-
-  document.getElementById('charge-wrap').style.display = 'none';
-  document.getElementById('boss-wrap').style.display = 'block';
-  document.getElementById('boss-fill').style.width = '100%';
-  updateChapterHUD();
-
-  audio.play('boss_roar', { volume: 1.0 });
-  gamepad.rumble(450, 0.85, 1.0);
-  state.shake = 0.11;
-
-  const ch3 = STORY_CHAPTERS[3];
-  const isCoop = coop.isOnline && coop.connected;
-  showSub(ch3.introSpeaker, isCoop ? ch3.introCoop : ch3.introSolo, 7200);
-
-  monsters.spawn('boss', 0, -124);
-  monsters.spawn('stalker', -7, -118);
-  monsters.spawn('mimic', 7, -118);
-
-  if (broadcast) coop.sendStage(3, 100);
+  if (broadcast) coop.sendChapter(4, 0, true);
 }
 
 function startDawnCutscene(broadcast = true) {
   if (phase === 'cutscene' || phase === 'end') return;
+  if (vehicles.activeVehicle) exitActiveVehicle();
+  if (timeShift.active) timeShift.toggle();
   phase = 'cutscene';
   state.cutsceneTimer = 0;
-  mouseDown = false;
-  touchFiring = false;
-  state.ads = false;
-  shopOpen = false;
-  noteOpen = false;
+  mouseDown = false; mouseAds = false; touchAds = false; touchFiring = false; state.ads = false;
+  shopOpen = false; noteOpen = false;
   document.exitPointerLock?.();
 
+  weather.setMode('clear', false);
+  audio.setHaboobVolume(0);
   document.body.classList.add('cutscene');
   document.getElementById('boss-wrap').style.display = 'none';
   document.getElementById('charge-wrap').style.display = 'none';
@@ -591,30 +778,84 @@ function startDawnCutscene(broadcast = true) {
   document.getElementById('interact-prompt').style.display = 'none';
   document.getElementById('shop-modal').style.display = 'none';
   weaponRig.visible = false;
+  playerAvatar.root.visible = false;
 
   audio.play('cash', { volume: 1.0 });
   gamepad.rumble(500, 0.5, 0.8);
-  showSub(
-    '🌅 فجر الخرطوم — 05:30',
-    'انغلق الصدع فوق برج الفاتح! تحركت الساعة بعد 00:00 وعاد النيل للجريان… انتهت الليلة السوداء!',
-    5500
-  );
-
+  showSub('🌅 فجر الخرطوم وتوتي — 05:30', 'انغلق الصدع فوق برج الفاتح! تحركت الساعة بعد 00:00 وعاد النيل يجري من جديد!', 5600, true);
   if (broadcast) coop.sendVictory();
 }
 
+// ==================== PERSPECTIVE TOGGLE (1ST PERSON ⇄ 3RD PERSON) ====================
+function toggleCameraPerspective() {
+  if (vehicles.activeVehicle) return;
+  state.thirdPerson = !state.thirdPerson;
+  audio.playClick();
+  const btn = document.getElementById('cam-hud-btn');
+  btn.textContent = state.thirdPerson ? '🎥 منظور 3rd' : '🎥 منظور 1st';
+  btn.classList.toggle('on-pill', state.thirdPerson);
+  showToast(state.thirdPerson ? '🎥 منظور الشخص الثالث (GTA V)' : '🎥 منظور الشخص الأول (FPS)', '#93c5fd');
+}
+
+// ==================== VEHICLE ENTER / EXIT ====================
+function enterVehicle(v) {
+  if (!v || vehicles.activeVehicle) return;
+  vehicles.enter(v);
+  state.ads = false; mouseAds = false; touchAds = false;
+  state.driveCamOffset = 0;
+  weaponRig.visible = false;
+  playerAvatar.root.visible = false;
+  flashlight.intensity = 0;
+  document.getElementById('crosshair-wrap').style.display = 'none';
+  document.getElementById('scope-overlay').style.display = 'none';
+  document.getElementById('veh-hud').style.display = 'block';
+  document.getElementById('veh-name').textContent = v.kind === 'hilux' ? `🛻 ${v.name}` : `🛺 ${v.name}`;
+  if (isTouch) {
+    document.getElementById('touch-controls').style.display = 'none';
+    document.getElementById('drive-touch').style.display = 'block';
+  }
+  showToast(`🔑 ركبت ${v.name} — ادهس الوحوش!`, '#ffcf6e');
+}
+
+function exitActiveVehicle() {
+  if (!vehicles.activeVehicle) return;
+  const v = vehicles.exit(state.pos);
+  state.yaw = v.mesh.rotation.y + Math.PI;
+  state.pitch = 0;
+  weaponRig.visible = !state.thirdPerson;
+  document.getElementById('veh-hud').style.display = 'none';
+  document.getElementById('crosshair-wrap').style.display = 'block';
+  if (isTouch) {
+    document.getElementById('drive-touch').style.display = 'none';
+    document.getElementById('touch-controls').style.display = 'block';
+  }
+  showToast('🚶 نزلت من المركبة', '#93c5fd');
+}
+
 // ==================== UI HELPERS ====================
+function updatePerkBadgesUI() {
+  const el = document.getElementById('perk-pills');
+  if (!el) return;
+  let htmlStr = '';
+  if (perks.hasJabana) htmlStr += '<span class="perk-tag">☕ قهوة جبنة</span>';
+  if (perks.hasShai) htmlStr += '<span class="perk-tag shai">🍵 شاي مقنّن</span>';
+  if (state.goldSkin) htmlStr += '<span class="perk-tag">✨ سكن كوش</span>';
+  el.innerHTML = htmlStr;
+}
+
 function updateHUD() {
   document.getElementById('cash-val').textContent = state.cash;
   document.getElementById('c-cells').textContent = `${state.cells}/3`;
-  document.getElementById('c-notes').textContent = `${state.notes}/3`;
+  document.getElementById('c-notes').textContent = `${state.notes}/4`;
   document.getElementById('c-kills').textContent = state.kills;
   document.getElementById('c-nades').textContent = state.nades;
   document.getElementById('c-meds').textContent = state.meds;
   document.getElementById('hp-bar').style.width = `${(state.hp / state.maxHp) * 100}%`;
   document.getElementById('arm-bar').style.width = `${(state.armor / state.maxArmor) * 100}%`;
+  document.getElementById('ts-bar').style.width = `${timeShift.energy}%`;
   document.getElementById('ammo-txt').textContent = `${currentWpn.mag} / ${currentWpn.reserve}`;
   if (!state.reloading) document.getElementById('wpn-name').textContent = currentWpn.name;
+  updatePerkBadgesUI();
 }
 
 let toastTimer = null;
@@ -625,10 +866,7 @@ function showToast(txt, col = '#fde047') {
   el.style.opacity = '1';
   el.style.transform = 'translate(-50%, -8px)';
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => {
-    el.style.opacity = '0';
-    el.style.transform = 'translate(-50%, 0)';
-  }, 1050);
+  toastTimer = setTimeout(() => { el.style.opacity = '0'; el.style.transform = 'translate(-50%, 0)'; }, 1100);
 }
 
 function flashScreen(rgba) {
@@ -646,13 +884,17 @@ function showHitmarker(crit) {
 }
 
 let subTimer = null;
-function showSub(speaker, text, dur = 4800) {
+function showSub(speaker, text, dur = 5200, speakRadio = false) {
   const box = document.getElementById('subtitle-box');
   document.getElementById('sub-sp').textContent = speaker;
   document.getElementById('sub-tx').textContent = text;
   box.style.opacity = '1';
   clearTimeout(subTimer);
   subTimer = setTimeout(() => { box.style.opacity = '0'; }, dur);
+  if (speakRadio) {
+    audio.play('radio_beep', { volume: 0.45 });
+    voice.speakArabicRadio(text);
+  }
 }
 
 function addCash(amount, reason = '') {
@@ -661,7 +903,7 @@ function addCash(amount, reason = '') {
   if (reason) showToast(`${reason}  +${amount} CP 💰`, '#fde047');
 }
 
-// ==================== WEAPON ACTIONS & COMBAT ====================
+// ==================== WEAPONS & COMBAT ====================
 const raycaster = new THREE.Raycaster();
 
 function selectWeapon(id) {
@@ -681,46 +923,47 @@ function cycleWeapon() {
 }
 
 function startReload() {
-  if (state.reloading || currentWpn.mag === currentWpn.magSize || currentWpn.reserve <= 0) return;
+  if (vehicles.activeVehicle || state.reloading || currentWpn.mag === currentWpn.magSize || currentWpn.reserve <= 0) return;
   state.reloading = true;
-  state.reloadTimer = 1.22;
+  // Sudanese Jabana Coffee Perk makes reload 50% faster!
+  state.reloadTimer = perks.hasJabana ? 0.62 : 1.22;
   state.ads = false;
-  audio.play('reload', { volume: 0.85, pitchVar: 0.02 });
-  document.getElementById('wpn-name').textContent = 'جاري التعمير...';
+  audio.play('reload', { volume: 0.85, rate: perks.hasJabana ? 1.45 : 1.0 });
+  document.getElementById('wpn-name').textContent = perks.hasJabana ? '☕ تعمير فائق...' : 'جاري التعمير...';
 }
 
 function useMedkit() {
   if (state.meds <= 0 || state.hp >= state.maxHp) return;
   state.meds--;
-  state.hp = Math.min(state.maxHp, state.hp + 55);
+  state.hp = Math.min(state.maxHp, state.hp + (perks.hasShai ? 90 : 55));
   audio.play('cash', { volume: 0.7 });
   flashScreen('rgba(34, 197, 94, 0.45)');
-  showToast('➕ إسعاف (+55 صحة)', '#4ade80');
+  showToast('➕ تم استخدام الإسعاف!', '#4ade80');
   updateHUD();
 }
 
 function triggerJump() {
-  if (!state.onGround) return;
-  state.velY = 6.4;
+  if (vehicles.activeVehicle || !state.onGround) return;
+  state.velY = 6.5;
   state.onGround = false;
   state.crouch = false;
   audio.playFootstep(true, false);
 }
 
 function triggerDash() {
-  if (state.dashCd > 0) return;
-  state.dashCd = 1.2;
+  if (vehicles.activeVehicle || state.dashCd > 0) return;
+  state.dashCd = perks.hasJabana ? 0.85 : 1.2;
   const dir = new THREE.Vector3();
   camera.getWorldDirection(dir);
   dir.y = 0;
   dir.normalize();
-  state.dashVel.copy(dir).multiplyScalar(18);
+  state.dashVel.copy(dir).multiplyScalar(18.5);
   audio.play('dash', { volume: 0.75 });
   gamepad.rumble(70, 0.25, 0.3);
 }
 
 function throwGrenade() {
-  if (phase !== 'play' || shopOpen || noteOpen || state.downed || state.nades <= 0) return;
+  if (phase !== 'play' || shopOpen || noteOpen || state.downed || vehicles.activeVehicle || state.nades <= 0) return;
   state.nades--;
   updateHUD();
   audio.play('dash', { volume: 0.65 });
@@ -754,52 +997,51 @@ function throwGrenade() {
 
 function syncBossHealth(boss, dmgDealt) {
   if (!coop.connected) return;
-  if (coop.isHost) {
-    coop.sendBossHp(Math.max(0, boss.hp), boss.maxHp);
-  } else {
-    coop.sendBossDamage(dmgDealt);
-  }
+  if (coop.isHost) coop.sendBossHp(Math.max(0, boss.hp), boss.maxHp);
+  else coop.sendBossDamage(dmgDealt);
 }
 
-function handleMonsterDamageUI(monster, killed, isHead, enragedNow = false) {
+function handleMonsterDamageUI(monster, killed, isHead, enragedNow = false, wasRoadkill = false) {
   if (monster.kind === 'boss') {
     document.getElementById('boss-fill').style.width = `${Math.max(0, (monster.hp / monster.maxHp) * 100)}%`;
     if (enragedNow && !state.bossEnraged) {
       state.bossEnraged = true;
+      weather.setMode('apocalypse', true);
+      weather.triggerLightning(state.pos);
       audio.play('boss_roar', { volume: 1.0 });
-      gamepad.rumble(400, 0.8, 1.0);
+      gamepad.rumble(420, 0.8, 1.0);
       state.shake = 0.1;
-      showSub('🔥 المرحلة الثانية للزعيم!', 'غضب «ملِك الصدع الكوشي»! تضاعفت سرعته واستدعى الأصداء من الظلام!', 5500);
-      monsters.spawn('mimic', -6, -134);
-      monsters.spawn('mimic', 6, -134);
+      showSub('🔥 غضب ملِك الصدع!', 'استعرّت عاصفة الصدع الحمراء وتضاعفت سرعة الزعيم!', 5500, true);
+      monsters.spawn('mimic', -128, -138);
+      monsters.spawn('mimic', -128, -162);
     }
   }
   if (!killed) return;
 
   state.kills++;
-  const bonus = isHead ? 40 : 0;
+  const bonus = isHead ? 40 : (wasRoadkill ? 30 : 0);
   audio.play('cash', { volume: 0.72 });
-  const msg = monster.kind === 'impostor' ? '👤 كشفت ودمّرت الصدى المقلّد!' : (isHead ? '💀 إصابة رأس قاتلة!' : '👹 سقط الوحش!');
+  const msg = wasRoadkill
+    ? '🛻 دهس أسطوري بالمركبة!'
+    : (monster.kind === 'impostor' ? '👤 كشفت ودمّرت الصدى المقلّد!' : (isHead ? '💀 إصابة رأس قاتلة!' : '👹 سقط الوحش!'));
   addCash(monster.cashReward + bonus, msg);
 
-  if (monster.kind !== 'boss' && Math.random() < 0.52) {
+  if (monster.kind !== 'boss' && Math.random() < 0.5) {
     spawnPickup(Math.random() < 0.72 ? 'ammo' : 'med', new THREE.Vector3(monster.mesh.position.x, 0.42, monster.mesh.position.z));
   }
   if (monster.kind === 'boss') {
-    startDawnCutscene(true);
+    document.getElementById('boss-wrap').style.display = 'none';
+    if (gameMode === 'story') startDawnCutscene(true);
+    else showToast('🏆 تم إسقاط زعيم الموجة! (+500 CP)', '#4ade80');
   }
 }
 
 function fireWeapon() {
-  if (phase !== 'play' || shopOpen || noteOpen || state.downed || state.reloading || state.fireCd > 0) return;
-  if (currentWpn.mag <= 0) {
-    audio.playClick();
-    startReload();
-    return;
-  }
+  if (phase !== 'play' || shopOpen || noteOpen || state.downed || vehicles.activeVehicle || state.reloading || state.fireCd > 0) return;
+  if (currentWpn.mag <= 0) { audio.playClick(); startReload(); return; }
 
   currentWpn.mag--;
-  state.fireCd = currentWpn.rate;
+  state.fireCd = currentWpn.rate * (state.goldSkin ? 0.85 : 1.0);
   state.recoil = currentWpn.recoilAmt;
   state.shake = 0.017 * currentWpn.recoilAmt;
   audio.play(currentWpn.id, { volume: 0.92, pitchVar: 0.035 });
@@ -811,9 +1053,13 @@ function fireWeapon() {
   physics.spawnShell(ejectPos, rightVec);
 
   const mFlash = wpnMeshes[currentWpn.id].userData.flash;
-  mFlash.visible = true;
+  mFlash.visible = !state.thirdPerson;
   const muzzlePos = new THREE.Vector3();
-  mFlash.getWorldPosition(muzzlePos);
+  if (state.thirdPerson) {
+    muzzlePos.copy(state.pos).add(new THREE.Vector3(0, -0.15, 0));
+  } else {
+    mFlash.getWorldPosition(muzzlePos);
+  }
   fxLight.color.setHex(currentWpn.id === 'sniper' ? 0x38bdf8 : 0xffb84d);
   fxLight.position.copy(muzzlePos);
   fxLight.intensity = 32;
@@ -856,7 +1102,6 @@ function fireWeapon() {
       }
     }
 
-    // Gentle aim-assist for Mobile Touch AND PlayStation Controller!
     if (!hitHandled && (isTouch || gamepad.connected) && p === 0) {
       const camDir = new THREE.Vector3();
       camera.getWorldDirection(camDir);
@@ -897,13 +1142,13 @@ function fireWeapon() {
   if (currentWpn.mag === 0 && currentWpn.reserve > 0) startReload();
 }
 
-// ==================== CASHPOINT SHOP (KEYBOARD + TOUCH + PLAYSTATION CONTROLLER!) ====================
+// ==================== CASHPOINT SHOP (WITH KUSHITE GOLD WEAPON SKIN!) ====================
 function renderShop() {
   document.getElementById('shop-cash').textContent = state.cash;
   const grid = document.getElementById('shop-grid');
   const catalog = [
     {
-      name: '🔫 شوتقن المقرن (M870)', desc: '6 شظايا مدمّرة قريبة المدى مع دفع قوي للوحوش',
+      name: '🔫 شوتقن المقرن (M870)', desc: '6 شظايا مدمّرة قريبة المدى ودفع للوحوش',
       cost: weapons.shotgun.cost, owned: weapons.shotgun.owned, active: currentWpn.id === 'shotgun',
       action: () => {
         if (weapons.shotgun.owned) { selectWeapon('shotgun'); renderShop(); return; }
@@ -925,7 +1170,22 @@ function renderShop() {
       }
     },
     {
-      name: `⚡ تطوير الضرر (مستوى ${state.dmgLevel})`, desc: 'يزيد قوة طلقات جميع أسلحتك بنسبة +25%',
+      name: '✨ سكن كوش الذهبي', desc: 'يطلي جميع أسلحتك بذهب كوش المنقوش +15% سرعة إطلاق',
+      cost: 350, owned: state.goldSkin, isUpgrade: true,
+      action: () => {
+        if (!state.goldSkin && state.cash >= 350) {
+          state.cash -= 350;
+          state.goldSkin = true;
+          applyGoldSkin();
+          playerAvatar.setGoldSkin(true, textures.gunKushGold);
+          audio.play('perk_drink');
+          showToast('✨ تم تجهيز سكن كوش الذهبي لجميع الأسلحة!', '#fde047');
+          renderShop();
+        }
+      }
+    },
+    {
+      name: `⚡ تطوير الضرر (م${state.dmgLevel})`, desc: 'يزيد قوة طلقات جميع أسلحتك +25%',
       cost: 180 * state.dmgLevel, owned: state.dmgLevel >= 4, isUpgrade: true,
       action: () => {
         const c = 180 * state.dmgLevel;
@@ -946,23 +1206,14 @@ function renderShop() {
       }
     },
     {
-      name: '📦 ذخيرة كاملة للكل', desc: 'تعبئة احتياطي جميع أسلحتك فوراً',
-      cost: 75, owned: false,
+      name: '📦 ذخيرة + قنابل + علاج', desc: 'تعبئة كاملة للذخيرة + 2 قنبلة + 1 إسعاف',
+      cost: 120, owned: false,
       action: () => {
-        if (state.cash >= 75) {
-          state.cash -= 75;
+        if (state.cash >= 120) {
+          state.cash -= 120;
           weapons.akm.reserve += 90; weapons.shotgun.reserve += 24; weapons.sniper.reserve += 15;
+          state.nades += 2; state.meds += 1;
           audio.play('reload'); renderShop();
-        }
-      }
-    },
-    {
-      name: '💣 حزمة قتال (+2 قنبلة +1 علاج)', desc: 'قنابل شظايا للتجمعات وحقيبة إسعاف',
-      cost: 95, owned: false,
-      action: () => {
-        if (state.cash >= 95) {
-          state.cash -= 95; state.nades += 2; state.meds += 1;
-          audio.play('cash'); renderShop();
         }
       }
     }
@@ -1010,16 +1261,30 @@ function closeLoreNote() {
 }
 document.getElementById('close-note-btn').onclick = closeLoreNote;
 
-// ==================== PICKUPS & INTERACTIONS ====================
+// ==================== INTERACTIONS (PICKUPS, PERK KIOSKS, CASSETTES, BEACON & VEHICLES) ====================
 let activePickup = null;
+let nearPerk = null;
+let nearVehicle = null;
 let lastPromptText = '';
 
-function checkPickups() {
+function checkInteractables() {
+  if (vehicles.activeVehicle) {
+    activePickup = null; nearPerk = null; nearVehicle = null;
+    if (lastPromptText !== '') {
+      lastPromptText = '';
+      document.getElementById('interact-prompt').style.display = 'none';
+      document.getElementById('t-interact').style.display = 'none';
+    }
+    return;
+  }
+
   activePickup = null;
-  let best = 4.0;
+  let best = 4.2;
   for (let i = 0; i < pickups.length; i++) {
     const p = pickups[i];
     if (p.collected) continue;
+    if (p.type === 'cell' && (gameMode === 'endless' || p.chapterReq > state.chapter)) continue;
+    if (p.type === 'beacon' && gameMode === 'endless') continue;
     const d = Math.hypot(state.pos.x - p.pos.x, state.pos.z - p.pos.z);
     if ((p.type === 'ammo' || p.type === 'med') && d < 2.2) {
       collectPickup(p);
@@ -1027,15 +1292,57 @@ function checkPickups() {
     }
     if (d < best) { best = d; activePickup = p; }
   }
+
+  nearPerk = !activePickup ? perks.findNearby(state.pos, 4.2) : null;
+  nearVehicle = (!activePickup && !nearPerk) ? vehicles.findNearest(state.pos, 4.6) : null;
+
   const keyHint = isTouch ? '' : (gamepad.connected ? '[△] ' : '[E] ');
-  const txt = activePickup ? `${keyHint}${activePickup.label}` : '';
+  let txt = '';
+  if (activePickup) txt = `${keyHint}${activePickup.label}`;
+  else if (nearPerk) txt = `${keyHint}${nearPerk.label}`;
+  else if (nearVehicle) txt = `${keyHint}قيادة ${nearVehicle.name} 🛻`;
+
   if (txt !== lastPromptText) {
     lastPromptText = txt;
     const pr = document.getElementById('interact-prompt');
     const ti = document.getElementById('t-interact');
-    if (txt) { pr.textContent = txt; pr.style.display = 'block'; ti.style.display = 'flex'; }
-    else { pr.style.display = 'none'; ti.style.display = 'none'; }
+    if (txt) {
+      pr.textContent = txt;
+      pr.style.display = 'block';
+      ti.textContent = nearVehicle ? 'قيادة 🛻' : (nearPerk ? 'شراء ☕' : 'التقاط');
+      ti.style.display = 'flex';
+    } else {
+      pr.style.display = 'none';
+      ti.style.display = 'none';
+    }
   }
+}
+
+function handleContextInteract() {
+  if (vehicles.activeVehicle) { exitActiveVehicle(); return; }
+  if (activePickup) { collectPickup(activePickup); return; }
+  if (nearPerk) {
+    if (state.cash < nearPerk.cost) {
+      audio.playClick();
+      showToast(`⚠️ تحتاج ${nearPerk.cost} CP لشراء هذه التقوية!`, '#fca5a5');
+      return;
+    }
+    state.cash -= nearPerk.cost;
+    audio.play('perk_drink', { volume: 0.95 });
+    gamepad.rumble(140, 0.3, 0.5);
+    if (nearPerk.perkId === 'jabana') {
+      perks.hasJabana = true;
+      showSub('☕ قهوة جبنة سودانية أصيلة!', 'نشاط خارق! زادت سرعتك +25% وسرعة التعمير +50% طوال المعركة!', 4800);
+    } else {
+      perks.hasShai = true;
+      state.maxHp = 200;
+      state.hp = 200;
+      showSub('🍵 شاي مقنّن بالنعناع!', 'تضاعفت صحتك القصوى إلى 200 مع تجدد ذاتي مستمر للصحة!', 4800);
+    }
+    updateHUD();
+    return;
+  }
+  if (nearVehicle) enterVehicle(nearVehicle);
 }
 
 function collectPickup(p) {
@@ -1066,36 +1373,31 @@ function collectPickup(p) {
       document.exitPointerLock?.();
     }
   } else if (p.type === 'cell') {
+    if (gameMode !== 'story' || p.chapterReq > state.chapter) return;
     p.collected = true; p.mesh.visible = false;
-    state.cells++;
-    audio.play('cash', { volume: 0.85 });
-    addCash(150, '⚡ خلية طاقة!');
-    coop.sendCellCollected(p.idx);
-    if (state.cells < 3) {
-      showSub('📡 د. سلمى — برج الفاتح', `رائع! باقي ${3 - state.cells} خلية طاقة. افتح المتجر [B / Options] لتطوير أسلحتك!`);
-      monsters.spawn('mimic', state.pos.x + (Math.random() > 0.5 ? 9 : -8), Math.max(-150, state.pos.z - 22));
-      monsters.spawn('stalker', state.pos.x - 4, Math.max(-150, state.pos.z - 18));
-    } else {
-      checkAllCellsReady();
-    }
+    audio.play('cash', { volume: 0.9 });
+    const reward = p.idx === 0 ? 150 : (p.idx === 1 ? 180 : 220);
+    addCash(reward, p.idx === 2 ? '🗝️ مفتاح كبري توتي + خلية #3!' : `⚡ خلية طاقة #${p.idx + 1}!`);
+    advanceToChapter(state.chapter + 1, true);
   } else if (p.type === 'beacon') {
-    if (state.cells < 3) {
+    if (gameMode !== 'story') return;
+    if (state.chapter < 4) {
       audio.playClick();
-      showSub('📡 منارة كبري توتي', `المنارة لا تعمل! تحتاج 3 خلايا طاقة (معك الآن ${state.cells}/3).`, 3400);
-    } else if (state.chapter === 1) {
-      beginChapter2Siege(true);
+      showSub('📡 محطة إرسال توتي', 'أكمل فصول القصة أولاً لتشغيل المحطة!', 3200);
+    } else if (state.chapter === 4 && !state.siegeStarted) {
+      startTutiSiege(true);
     }
   }
 }
 
-// ==================== CHAPTER 2 SIEGE WAVE UPDATER ====================
+// ==================== CHAPTER 4 TUTI ISLAND SIEGE UPDATER ====================
 let lastChargeNet = 0;
-function updateChapter2Siege(dt, elapsed) {
-  if (state.chapter !== 2 || !state.beaconCharging) return;
+function updateChapter4Siege(dt, elapsed) {
+  if (gameMode !== 'story' || state.chapter !== 4 || !state.siegeStarted) return;
 
-  // Charge speed: 38 seconds total (faster if staying close to Tuti Beacon!)
-  const distToBeacon = Math.hypot(state.pos.x - worldRefs.beacon.pos.x, state.pos.z - worldRefs.beacon.pos.z);
-  const chargeRate = distToBeacon < 28 ? (100 / 36) : (100 / 48);
+  const focusPos = vehicles.activeVehicle ? vehicles.activeVehicle.mesh.position : state.pos;
+  const distToBeacon = Math.hypot(focusPos.x - worldRefs.beacon.pos.x, focusPos.z - worldRefs.beacon.pos.z);
+  const chargeRate = distToBeacon < 34 ? (100 / 35) : (100 / 48);
 
   if (!coop.connected || coop.isHost) {
     state.beaconCharge = Math.min(100, state.beaconCharge + chargeRate * dt);
@@ -1103,34 +1405,107 @@ function updateChapter2Siege(dt, elapsed) {
 
     if (coop.connected && elapsed - lastChargeNet > 0.35) {
       lastChargeNet = elapsed;
-      coop.sendStage(2, state.beaconCharge);
+      coop.sendChapter(4, state.beaconCharge, true);
     }
 
-    // Spawn defense wave monsters every 9.5 seconds
     state.waveTimer -= dt;
     if (state.waveTimer <= 0 && monsters.monsters.length < 7) {
-      state.waveTimer = 9.5;
-      const sx = (Math.random() > 0.5 ? 1 : -1) * (3 + Math.random() * 5);
-      monsters.spawn(Math.random() < 0.45 ? 'mimic' : 'stalker', sx, -124 - Math.random() * 14);
-      if (state.beaconCharge > 55 && Math.random() < 0.5) {
-        monsters.spawn('stalker', 0, -118);
-      }
+      state.waveTimer = 9.0;
+      const sz = -150 + (Math.random() > 0.5 ? 1 : -1) * (8 + Math.random() * 10);
+      monsters.spawn(Math.random() < 0.45 ? 'mimic' : 'stalker', -114, sz);
     }
 
     if (state.beaconCharge >= 100) {
-      beginChapter3Boss(true);
+      advanceToChapter(5, true);
     }
   }
 }
 
-// ==================== PLAYER MOVEMENT + GAMEPAD INTEGRATION ====================
+// ==================== DRIVING & ON-FOOT PLAYER UPDATE (FPS + TPS!) ====================
+function updateDriving(dt, elapsed, pad) {
+  let throttle = (keys['KeyW'] || keys['ArrowUp'] || driveTouch.gas) ? 1 : 0;
+  let brake    = (keys['KeyS'] || keys['ArrowDown'] || driveTouch.brake) ? 1 : 0;
+  let steer    = 0;
+  if (keys['KeyA'] || keys['ArrowLeft'] || driveTouch.left) steer -= 1;
+  if (keys['KeyD'] || keys['ArrowRight'] || driveTouch.right) steer += 1;
+  let handbrake = !!keys['Space'];
+
+  if (pad) {
+    if (pad.fire) throttle = 1;
+    if (pad.ads) brake = 1;
+    if (Math.abs(pad.moveX) > 0.05) steer = pad.moveX;
+    if (pad.jump) handbrake = true;
+    if (pad.crouch) vehicles.honk();
+    if (pad.timeshift) timeShift.toggle();
+    if (pad.lookX !== 0) state.driveCamOffset -= pad.lookX * 1.9 * dt;
+    else state.driveCamOffset = THREE.MathUtils.lerp(state.driveCamOffset, 0, dt * 3.5);
+    if (pad.interact) { exitActiveVehicle(); return; }
+  } else {
+    state.driveCamOffset = THREE.MathUtils.lerp(state.driveCamOffset, 0, dt * 3.5);
+  }
+
+  const vehState = vehicles.update(
+    dt,
+    { throttle, brake, steer, handbrake, camYawOffset: state.driveCamOffset },
+    camera,
+    monsters,
+    (m, ramDmg, vehPos) => {
+      gamepad.rumble(220, 0.75, 0.95);
+      showHitmarker(true);
+      const res = monsters.damage(m, ramDmg, false, m.mesh.position.clone().add(new THREE.Vector3(0, 1.1, 0)), vehPos, 3.2);
+      if (m.kind === 'boss') syncBossHealth(m, ramDmg);
+      handleMonsterDamageUI(m, res.killed, false, res.enragedNow, true);
+    },
+    (impactSpd) => {
+      gamepad.rumble(180, 0.5, Math.min(1, impactSpd / 18));
+      state.shake = 0.06;
+    }
+  );
+
+  if (vehState) {
+    state.pos.set(vehState.pos.x, 1.72, vehState.pos.z);
+    state.yaw = vehState.rotY + Math.PI;
+    document.getElementById('veh-kmh').textContent = String(vehState.kmh);
+
+    for (const p of pickups) {
+      if (p.collected) continue;
+      if (p.type === 'cell' && (gameMode === 'endless' || p.chapterReq > state.chapter)) continue;
+      const d = Math.hypot(vehState.pos.x - p.pos.x, vehState.pos.z - p.pos.z);
+      if (d < 3.6 && p.type !== 'note') {
+        if (p.type === 'beacon') {
+          if (gameMode === 'story' && state.chapter === 4 && !state.siegeStarted) startTutiSiege(true);
+        } else {
+          collectPickup(p);
+        }
+      }
+    }
+
+    if (coop.connected && elapsed - lastVehNet > 0.05) {
+      lastVehNet = elapsed;
+      coop.sendVehicle(vehState.id, vehState.pos.x, vehState.pos.z, vehState.rotY);
+    }
+    coop.sendTransform(elapsed, state.pos, state.yaw, true, state.hp, state.kills, state.cash, false, true);
+  }
+}
+
 function updatePlayer(dt, elapsed, pad) {
-  // Handle Co-op Emergency Respawn timer if downed
+  // Shai Muqannan Perk passive HP regeneration (+3.5 HP/sec!)
+  if (perks.hasShai && !state.downed && state.hp > 0 && state.hp < state.maxHp) {
+    state.hp = Math.min(state.maxHp, state.hp + 3.5 * dt);
+    document.getElementById('hp-bar').style.width = `${(state.hp / state.maxHp) * 100}%`;
+  }
+
+  if (vehicles.activeVehicle) {
+    playerAvatar.root.visible = false;
+    updateDriving(dt, elapsed, pad);
+    return;
+  }
+
   if (state.downed) {
     state.respawnTimer -= dt;
     if (state.respawnTimer <= 0) {
       state.downed = false;
-      state.hp = 75;
+      state.hp = Math.round(state.maxHp * 0.75);
       state.armor = 30;
       const fPos = coop.getFriendPos();
       if (fPos) {
@@ -1141,7 +1516,7 @@ function updatePlayer(dt, elapsed, pad) {
       showToast('⚡ عُدت إلى المعركة بجانب صديقك!', '#4ade80');
       updateHUD();
     }
-    coop.sendTransform(elapsed, state.pos, state.yaw, false, 0, state.kills, state.cash, true);
+    coop.sendTransform(elapsed, state.pos, state.yaw, false, 0, state.kills, state.cash, true, false);
     return;
   }
 
@@ -1154,7 +1529,6 @@ function updatePlayer(dt, elapsed, pad) {
   if (Math.abs(joy.y) > 0.06) fwd -= joy.y;
   if (Math.abs(joy.x) > 0.06) str += joy.x;
 
-  // PlayStation GTA V Controller Processing + Lock-On Aim Assist
   let padFire = false;
   let padAds = false;
   let padSprint = false;
@@ -1170,7 +1544,6 @@ function updatePlayer(dt, elapsed, pad) {
     padAds = pad.ads;
     padSprint = pad.sprint;
 
-    // GTA V Assisted Aim Lock-On when holding L2 (or L1 in PS3 mode)
     if (padAds && gamepad.prefs.aimAssist && Math.abs(pad.lookX) < 0.35 && Math.abs(pad.lookY) < 0.35) {
       const camDir = new THREE.Vector3();
       camera.getWorldDirection(camDir);
@@ -1201,29 +1574,29 @@ function updatePlayer(dt, elapsed, pad) {
       }
     }
 
-    if (pad.jump) triggerJump();                         // □ Jump (GTA V)
-    if (pad.reload) startReload();                       // ○ Reload (GTA V)
-    if (pad.interact && activePickup) collectPickup(activePickup); // △ Interact (GTA V)
-    if (pad.swapWeapon) cycleWeapon();                   // L1 Switch Weapon (GTA V)
-    if (pad.dash) triggerDash();                         // R1 Tactical Dash (GTA V)
-    if (pad.crouch) state.crouch = !state.crouch;        // L3 Stealth / Crouch (GTA V)
-    if (pad.centerCam) {                                 // R3 Center Horizon + Auto-Recenter!
-      state.pitch = 0;
-      gamepad.recenter();
-      showToast('🎯 تم تصفير مستوى النظر للأمام', '#93c5fd');
-    }
-    if (pad.grenade) throwGrenade();                     // D-Pad Left ⬅ Grenade (GTA V)
-    if (pad.flashlight) { state.flashOn = !state.flashOn; audio.playClick(); } // D-Pad Right ➡ Flashlight (GTA V)
-    if (pad.heal) useMedkit();                           // D-Pad Up ⬆ Medkit
+    if (pad.jump) triggerJump();
+    if (pad.reload) startReload();
+    if (pad.interact) handleContextInteract();
+    if (pad.swapWeapon) cycleWeapon();
+    if (pad.dash) triggerDash();
+    if (pad.crouch) state.crouch = !state.crouch;
+    if (pad.centerCam) { state.pitch = 0; gamepad.recenter(); showToast('🎯 تم تصفير مستوى النظر للأمام', '#93c5fd'); }
+    if (pad.grenade) throwGrenade();
+    if (pad.flashlight) { state.flashOn = !state.flashOn; audio.playClick(); }
+    if (pad.heal) useMedkit();
+    if (pad.timeshift) timeShift.toggle();
+    if (pad.camToggle) toggleCameraPerspective();
   }
 
-  // Clean conflict-free ADS combining Mouse Right-Click, Touch ADS, and Controller L2/L1
   state.ads = mouseAds || touchAds || padAds;
 
   const mag = Math.hypot(fwd, str);
   const moving = mag > 0.08;
   const sprinting = !state.ads && !state.crouch && (keys['ShiftLeft'] || keys['ShiftRight'] || padSprint || (isTouch && joy.y < -0.78)) && moving;
-  const spd = state.ads ? 3.4 : (state.crouch ? 2.8 : (sprinting ? 8.3 : 5.5));
+
+  // Apply Sudanese Jabana Coffee (+25%) & Kushite Time-Shift (+24%) speed boosts!
+  const speedMult = (perks.hasJabana ? 1.25 : 1.0) * timeShift.getPlayerSpeedBoost();
+  const spd = (state.ads ? 3.4 : (state.crouch ? 2.8 : (sprinting ? 8.3 : 5.5))) * speedMult;
 
   if (moving) {
     fwd /= mag;
@@ -1262,7 +1635,7 @@ function updatePlayer(dt, elapsed, pad) {
   if (state.fireCd > 0) state.fireCd -= dt;
   if (state.dashCd > 0) state.dashCd -= dt;
 
-  const targetFov = state.ads ? currentWpn.adsFov : (sprinting ? 77 : 72);
+  const targetFov = state.ads ? currentWpn.adsFov : (timeShift.active ? 80 : (sprinting ? 77 : 72));
   if (Math.abs(camera.fov - targetFov) > 0.15) {
     camera.fov = THREE.MathUtils.lerp(camera.fov, targetFov, dt * 14);
     camera.updateProjectionMatrix();
@@ -1272,8 +1645,8 @@ function updatePlayer(dt, elapsed, pad) {
     lastScoped = scoped;
     document.getElementById('scope-overlay').style.display = scoped ? 'block' : 'none';
     document.getElementById('crosshair-wrap').style.display = scoped ? 'none' : 'block';
-    weaponRig.visible = !scoped;
   }
+  weaponRig.visible = !scoped && !state.thirdPerson;
 
   state.swayX = THREE.MathUtils.lerp(state.swayX, 0, dt * 8);
   state.swayY = THREE.MathUtils.lerp(state.swayY, 0, dt * 8);
@@ -1306,18 +1679,45 @@ function updatePlayer(dt, elapsed, pad) {
   if ((mouseDown || touchFiring || padFire) && (currentWpn.auto || state.fireCd <= 0)) fireWeapon();
 
   state.shake = Math.max(0, state.shake - dt * 0.26);
-  camera.position.set(
-    state.pos.x + (Math.random() - 0.5) * state.shake,
-    state.pos.y + (moving && state.onGround ? Math.sin(state.bob) * 0.045 : 0) + (Math.random() - 0.5) * state.shake,
-    state.pos.z
-  );
-  camera.rotation.set(state.pitch + state.recoil * 0.022, state.yaw, 0, 'YXZ');
-  flashlight.intensity = state.flashOn ? 68 : 0;
+  const shX = (Math.random() - 0.5) * state.shake;
+  const shY = (Math.random() - 0.5) * state.shake;
 
-  coop.sendTransform(elapsed, state.pos, state.yaw, state.flashOn, state.hp, state.kills, state.cash, state.downed);
+  // Position Camera in 1st-Person OR Over-the-Shoulder 3rd-Person (TPS)!
+  if (state.thirdPerson && !scoped) {
+    const camBack = state.ads ? 1.85 : 3.1;
+    const camRight = 0.62;
+    const sY = Math.sin(state.yaw);
+    const cY = Math.cos(state.yaw);
+    const rawCamX = state.pos.x + sY * camBack + cY * camRight;
+    const rawCamZ = state.pos.z + cY * camBack - sY * camRight;
+    const safeCam = physics.resolveHorizontal(rawCamX, rawCamZ, 0.45);
+    camera.position.set(safeCam.x + shX, state.pos.y + 0.42 - Math.sin(state.pitch) * 1.1 + shY, safeCam.z);
+    camera.rotation.set(state.pitch + state.recoil * 0.018, state.yaw, 0, 'YXZ');
+  } else {
+    camera.position.set(
+      state.pos.x + shX,
+      state.pos.y + (moving && state.onGround ? Math.sin(state.bob) * 0.045 : 0) + shY,
+      state.pos.z
+    );
+    camera.rotation.set(state.pitch + state.recoil * 0.022, state.yaw, 0, 'YXZ');
+  }
+
+  playerAvatar.update(dt, {
+    visible: state.thirdPerson && !scoped,
+    pos: state.pos,
+    yaw: state.yaw,
+    pitch: state.pitch,
+    moving,
+    sprinting,
+    crouch: state.crouch,
+    ads: state.ads
+  });
+
+  flashlight.intensity = state.flashOn ? 68 : 0;
+  coop.sendTransform(elapsed, state.pos, state.yaw, state.flashOn, state.hp, state.kills, state.cash, state.downed, false);
 }
 
-// ==================== RADAR MINIMAP (10Hz) ====================
+// ==================== RADAR MINIMAP ====================
 const mapC = document.getElementById('minimap');
 const mapCtx = mapC.getContext('2d');
 let lastMap = 0;
@@ -1326,9 +1726,9 @@ function drawMinimap(elapsed) {
   if (elapsed - lastMap < 0.1) return;
   lastMap = elapsed;
   mapCtx.clearRect(0, 0, 96, 96);
-  mapCtx.fillStyle = 'rgba(4, 14, 12, 0.92)';
+  mapCtx.fillStyle = timeShift.active ? 'rgba(32, 22, 4, 0.92)' : 'rgba(4, 14, 12, 0.92)';
   mapCtx.fillRect(0, 0, 96, 96);
-  mapCtx.strokeStyle = 'rgba(245, 185, 66, 0.28)';
+  mapCtx.strokeStyle = 'rgba(245, 185, 66, 0.3)';
   mapCtx.lineWidth = 1;
   mapCtx.beginPath();
   mapCtx.arc(48, 48, 22, 0, Math.PI * 2);
@@ -1337,29 +1737,44 @@ function drawMinimap(elapsed) {
 
   const sY = Math.sin(state.yaw);
   const cY = Math.cos(state.yaw);
-  const sc = 1.05;
-  const dot = (wx, wz, col, r) => {
+  const sc = 0.72;
+  const toRadar = (wx, wz) => {
     const dx = wx - state.pos.x;
     const dz = wz - state.pos.z;
-    const px = 48 + (dx * cY - dz * sY) * sc;
-    const py = 48 + (dx * sY + dz * cY) * sc;
-    if (Math.hypot(px - 48, py - 48) > 43) return;
+    return { x: 48 + (dx * cY - dz * sY) * sc, y: 48 + (dx * sY + dz * cY) * sc };
+  };
+  const dot = (wx, wz, col, r, clampEdge = false) => {
+    const p = toRadar(wx, wz);
+    const d = Math.hypot(p.x - 48, p.y - 48);
+    if (d > 42) {
+      if (!clampEdge) return;
+      p.x = 48 + ((p.x - 48) / d) * 41;
+      p.y = 48 + ((p.y - 48) / d) * 41;
+    }
     mapCtx.fillStyle = col;
     mapCtx.beginPath();
-    mapCtx.arc(px, py, r, 0, Math.PI * 2);
+    mapCtx.arc(p.x, p.y, r, 0, Math.PI * 2);
     mapCtx.fill();
   };
 
-  for (const p of pickups) {
-    if (p.collected) continue;
-    if (p.type === 'cell') dot(p.pos.x, p.pos.z, '#38bdf8', 3.5);
-    else if (p.type === 'note') dot(p.pos.x, p.pos.z, '#fbbf24', 2.8);
-    else if (p.type === 'beacon') dot(p.pos.x, p.pos.z, '#facc15', 4.5);
+  for (const v of vehicles.vehicles) {
+    if (v === vehicles.activeVehicle) continue;
+    const p = toRadar(v.mesh.position.x, v.mesh.position.z);
+    if (Math.hypot(p.x - 48, p.y - 48) <= 42) {
+      mapCtx.fillStyle = '#fde047';
+      mapCtx.fillRect(p.x - 2.5, p.y - 2.5, 5, 5);
+    }
   }
+  for (const k of perks.kiosks) dot(k.pos.x, k.pos.z, '#a855f7', 2.8, false);
+
+  const wp = getActiveObjectivePosition();
+  if (wp) dot(wp.x, wp.z, gameMode === 'endless' ? '#ef4444' : (state.chapter === 4 ? '#4ade80' : '#38bdf8'), 4.6, true);
+
   const fPos = coop.getFriendPos();
-  if (fPos) dot(fPos.x, fPos.z, '#4ade80', 3.8);
+  if (fPos) dot(fPos.x, fPos.z, '#4ade80', 3.8, true);
+
   for (const m of monsters.monsters) {
-    if (!m.dead) dot(m.mesh.position.x, m.mesh.position.z, m.kind === 'boss' ? '#ff0044' : (m.kind === 'impostor' ? '#f59e0b' : '#ef4444'), m.kind === 'boss' ? 4.8 : 2.8);
+    if (!m.dead) dot(m.mesh.position.x, m.mesh.position.z, m.kind === 'boss' ? '#ff0044' : (m.kind === 'impostor' ? '#f59e0b' : '#ef4444'), m.kind === 'boss' ? 4.8 : 2.6, false);
   }
   mapCtx.fillStyle = '#fff';
   mapCtx.beginPath();
@@ -1370,7 +1785,7 @@ function drawMinimap(elapsed) {
   mapCtx.fill();
 }
 
-// ==================== QUALITY PRESETS & LIFECYCLE ====================
+// ==================== QUALITY, START & END ====================
 function setQuality(mode) {
   document.getElementById('q-fast').classList.toggle('sel', mode === 'fast');
   document.getElementById('q-high').classList.toggle('sel', mode === 'high');
@@ -1394,7 +1809,8 @@ document.getElementById('q-fast').onclick = () => setQuality('fast');
 document.getElementById('q-high').onclick = () => setQuality('high');
 document.getElementById('q-ultra').onclick = () => setQuality('ultra');
 
-function startGame() {
+function startGame(mode = 'story') {
+  gameMode = mode;
   audio.init();
   document.getElementById('start-screen').style.display = 'none';
   document.getElementById('hud').style.display = 'block';
@@ -1403,25 +1819,52 @@ function startGame() {
   else if (!gamepad.connected) canvas.requestPointerLock?.();
 
   phase = 'play';
-  weaponRig.visible = true;
-  updateChapterHUD();
-  updateHUD();
+  weaponRig.visible = !state.thirdPerson;
 
-  const ch1 = STORY_CHAPTERS[1];
-  const isCoop = coop.isOnline && coop.connected;
-  showSub(ch1.introSpeaker, isCoop ? ch1.introCoop : ch1.introSolo, 6800);
+  if (gameMode === 'endless') {
+    // Unlock ALL 4 Districts + Tuti Bridge immediately for Endless Survival!
+    physics.setBridgeUnlocked(true);
+    if (worldRefs.bridgeGate) worldRefs.bridgeGate.visible = false;
+    for (const p of pickups) {
+      if (p.type === 'cell') { p.collected = true; p.mesh.visible = false; }
+    }
+    state.cash = 250;
+    startEndlessWave(1);
+  } else {
+    updateChapterHUD();
+    const ch1 = STORY_CHAPTERS[1];
+    const isCoop = coop.isOnline && coop.connected;
+    showSub(ch1.introSpeaker, isCoop ? ch1.introCoop : ch1.introSolo, 7200, true);
+  }
+  updateHUD();
 }
 
 function triggerEnd(win) {
+  if (vehicles.activeVehicle) exitActiveVehicle();
+  if (timeShift.active) timeShift.toggle();
   phase = 'end';
-  mouseDown = false;
-  touchFiring = false;
-  state.ads = false;
+  mouseDown = false; mouseAds = false; touchAds = false; touchFiring = false; state.ads = false;
+  audio.setHaboobVolume(0);
   document.body.classList.remove('cutscene');
   document.exitPointerLock?.();
-  saveCareer(state.cash, state.kills, win);
+
+  const modeLabel = gameMode === 'endless'
+    ? 'موجات لانهائية'
+    : (coop.isOnline ? 'أونلاين Co-op' : 'القصة (5 فصول)');
+  const waveOrCh = gameMode === 'endless' ? state.endlessWave : state.chapter;
+
+  saveCareer(state.cash, state.kills, win, gameMode === 'endless' ? state.endlessWave : 0);
+  leaderboard.submitScore({
+    name: getPlayerName(),
+    mode: modeLabel,
+    score: state.cash,
+    kills: state.kills,
+    wave: waveOrCh
+  });
 
   document.getElementById('hud').style.display = 'none';
+  document.getElementById('veh-hud').style.display = 'none';
+  document.getElementById('drive-touch').style.display = 'none';
   document.getElementById('touch-controls').style.display = 'none';
   document.getElementById('crosshair-wrap').style.display = 'none';
   document.getElementById('scope-overlay').style.display = 'none';
@@ -1430,33 +1873,49 @@ function triggerEnd(win) {
   document.getElementById('note-modal').style.display = 'none';
   document.getElementById('end-screen').style.display = 'flex';
 
-  const ending = buildEndingContent({
-    win,
-    isOnline: coop.isOnline,
-    kills: state.kills,
-    cash: state.cash,
-    friendKills: coop.friendStats.kills,
-    cassettesFound: state.notes
-  });
-  document.getElementById('end-badge').textContent = ending.badge;
-  document.getElementById('end-title').textContent = ending.title;
-  document.getElementById('end-desc').textContent = ending.desc;
+  if (gameMode === 'endless') {
+    document.getElementById('end-badge').textContent = `♾️ وصلت إلى الموجة #${state.endlessWave} • رصيدك: ${state.cash} CP`;
+    document.getElementById('end-title').textContent = 'انتهت ملحمة البقاء!';
+    document.getElementById('end-desc').textContent = `تم تسجيل اسمك (${getPlayerName()}) في لوحة أبطال الخرطوم! قضيت على ${state.kills} وحشاً عبر شوارع الخرطوم وتوتي.`;
+  } else {
+    const ending = buildEndingContent({
+      win,
+      isOnline: coop.isOnline,
+      kills: state.kills,
+      cash: state.cash,
+      friendKills: coop.friendStats.kills,
+      cassettesFound: state.notes
+    });
+    document.getElementById('end-badge').textContent = ending.badge;
+    document.getElementById('end-title').textContent = ending.title;
+    document.getElementById('end-desc').textContent = ending.desc;
+  }
 }
 
-// ==================== BUTTONS & INPUT LISTENERS ====================
-document.getElementById('btn-play').onclick = startGame;
+// ==================== HUD & MENU BUTTON LISTENERS ====================
+document.getElementById('btn-play').onclick = () => startGame('story');
+document.getElementById('btn-endless').onclick = () => startGame('endless');
 document.getElementById('btn-retry').onclick = () => location.reload();
 document.getElementById('open-shop-btn').onclick = () => toggleShop(true);
 document.getElementById('close-shop-btn').onclick = () => toggleShop(false);
+document.getElementById('ts-hud-btn').onclick = () => timeShift.toggle();
+document.getElementById('cam-hud-btn').onclick = toggleCameraPerspective;
+document.getElementById('mic-hud-btn').onclick = () => voice.toggleMic(coop.peer, coop.remotePeerId);
+document.getElementById('vo-hud-btn').onclick = (e) => {
+  voice.voiceOverEnabled = !voice.voiceOverEnabled;
+  e.currentTarget.classList.toggle('on-pill', voice.voiceOverEnabled);
+  if (!voice.voiceOverEnabled && window.speechSynthesis) window.speechSynthesis.cancel();
+  showToast(voice.voiceOverEnabled ? '🗣️ صوت الراديو العربي مفعّل' : '🔇 تم كتم صوت الراديو', '#cbd5e1');
+};
 
-document.getElementById('btn-host').onclick = () => coop.host(() => startGame());
+document.getElementById('btn-host').onclick = () => coop.host(() => startGame('story'));
 document.getElementById('btn-join').onclick = () => {
   const code = document.getElementById('join-code').value.trim();
   if (code.length !== 4) {
     document.getElementById('coop-msg').textContent = 'أدخل كود الغرفة المكوّن من 4 أرقام.';
     return;
   }
-  coop.join(code, () => startGame());
+  coop.join(code, () => startGame('story'));
 };
 
 document.getElementById('fs-btn').onclick = () => {
@@ -1471,18 +1930,22 @@ document.getElementById('fs-btn').onclick = () => {
   } catch (_) {}
 };
 
+// PC Keyboard & Mouse
 window.addEventListener('keydown', (e) => {
   keys[e.code] = true;
-  if (phase !== 'play') return;
+  if (phase !== 'play' || padModalOpen) return;
   if (noteOpen) {
     if (e.code === 'KeyE' || e.code === 'Escape' || e.code === 'Space') closeLoreNote();
     return;
   }
   if (e.code === 'KeyB') { toggleShop(); return; }
-  if (shopOpen) {
-    if (e.code === 'Escape') toggleShop(false);
-    return;
-  }
+  if (shopOpen) { if (e.code === 'Escape') toggleShop(false); return; }
+  if (e.code === 'KeyT') { timeShift.toggle(); return; }
+  if (e.code === 'KeyP') { toggleCameraPerspective(); return; }
+  if (e.code === 'KeyE') { handleContextInteract(); return; }
+  if (e.code === 'KeyH' && vehicles.activeVehicle) { vehicles.honk(); return; }
+  if (vehicles.activeVehicle) return;
+
   if (e.code === 'KeyR') startReload();
   if (e.code === 'KeyQ') useMedkit();
   if (e.code === 'KeyG') throwGrenade();
@@ -1490,7 +1953,6 @@ window.addEventListener('keydown', (e) => {
   if (e.code === 'KeyC') { state.crouch = !state.crouch; }
   if (e.code === 'KeyV') triggerDash();
   if (e.code === 'Space') { e.preventDefault(); triggerJump(); }
-  if (e.code === 'KeyE' && activePickup) collectPickup(activePickup);
   if (e.code === 'Digit1') selectWeapon('akm');
   if (e.code === 'Digit2') selectWeapon('shotgun');
   if (e.code === 'Digit3') selectWeapon('sniper');
@@ -1499,8 +1961,9 @@ window.addEventListener('keyup', (e) => { keys[e.code] = false; });
 
 canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 canvas.addEventListener('mousedown', (e) => {
-  if (phase !== 'play' || shopOpen || noteOpen || isTouch) return;
+  if (phase !== 'play' || shopOpen || noteOpen || padModalOpen || isTouch) return;
   if (document.pointerLockElement !== canvas) canvas.requestPointerLock?.();
+  if (vehicles.activeVehicle) return;
   if (e.button === 0) { mouseDown = true; fireWeapon(); }
   if (e.button === 2) { mouseAds = true; state.ads = true; }
 });
@@ -1509,7 +1972,11 @@ window.addEventListener('mouseup', (e) => {
   if (e.button === 2) { mouseAds = false; state.ads = touchAds; }
 });
 window.addEventListener('mousemove', (e) => {
-  if (document.pointerLockElement === canvas && phase === 'play' && !shopOpen && !noteOpen) {
+  if (document.pointerLockElement === canvas && phase === 'play' && !shopOpen && !noteOpen && !padModalOpen) {
+    if (vehicles.activeVehicle) {
+      state.driveCamOffset = THREE.MathUtils.clamp(state.driveCamOffset - e.movementX * 0.0025, -1.2, 1.2);
+      return;
+    }
     const sens = state.ads ? 0.0011 : 0.0022;
     state.yaw -= e.movementX * sens;
     state.pitch = Math.max(-1.28, Math.min(1.28, state.pitch - e.movementY * sens));
@@ -1546,7 +2013,7 @@ jZ.addEventListener('touchcancel', clrJoy);
 lZ.addEventListener('touchstart', (e) => { const t = e.changedTouches[0]; lId = t.identifier; lx = t.clientX; ly = t.clientY; }, { passive: true });
 lZ.addEventListener('touchmove', (e) => {
   for (const t of e.changedTouches) {
-    if (t.identifier === lId && phase === 'play' && !shopOpen && !noteOpen) {
+    if (t.identifier === lId && phase === 'play' && !shopOpen && !noteOpen && !padModalOpen) {
       const sens = state.ads ? 0.0026 : 0.0052;
       state.yaw -= (t.clientX - lx) * sens;
       state.pitch = Math.max(-1.28, Math.min(1.28, state.pitch - (t.clientY - ly) * (sens * 0.85)));
@@ -1567,10 +2034,27 @@ document.getElementById('t-jump').onclick = triggerJump;
 document.getElementById('t-dash').onclick = triggerDash;
 document.getElementById('t-nade').onclick = throwGrenade;
 document.getElementById('t-swap').onclick = cycleWeapon;
-document.getElementById('t-interact').onclick = () => { if (activePickup) collectPickup(activePickup); };
+document.getElementById('t-ts').onclick = () => timeShift.toggle();
+document.getElementById('t-cam').onclick = toggleCameraPerspective;
+document.getElementById('t-interact').onclick = handleContextInteract;
 
-// ==================== MAIN 60 FPS LOOP ====================
-initWorldItemsAndMonsters();
+function bindHoldBtn(id, prop) {
+  const el = document.getElementById(id);
+  el.addEventListener('touchstart', (e) => { e.preventDefault(); driveTouch[prop] = true; });
+  el.addEventListener('touchend', () => { driveTouch[prop] = false; });
+  el.addEventListener('touchcancel', () => { driveTouch[prop] = false; });
+  el.addEventListener('mousedown', () => { driveTouch[prop] = true; });
+  el.addEventListener('mouseup', () => { driveTouch[prop] = false; });
+}
+bindHoldBtn('dt-left', 'left');
+bindHoldBtn('dt-right', 'right');
+bindHoldBtn('dt-gas', 'gas');
+bindHoldBtn('dt-brake', 'brake');
+document.getElementById('dt-exit').onclick = exitActiveVehicle;
+document.getElementById('dt-horn').onclick = () => vehicles.honk();
+
+// ==================== MAIN 60 FPS ANIMATION LOOP ====================
+initWorldEntities();
 const clock = new THREE.Clock();
 let fpsF = 0;
 let fpsT = performance.now();
@@ -1580,7 +2064,6 @@ function animate() {
   const dt = Math.min(clock.getDelta(), 0.05);
   const elapsed = clock.getElapsedTime();
 
-  // Poll PlayStation / Gamepad every frame (or capture button if remapping!)
   let pad = null;
   if (padModalOpen) {
     const dbg = gamepad.getDebugInfo();
@@ -1597,13 +2080,8 @@ function animate() {
           gamepad.setCustomBinding(listeningKey, cap);
           audio.playClick();
           gamepad.rumble(80, 0.3, 0.4);
-          if (wizardQueue.length > 0) {
-            const nextKey = wizardQueue.shift();
-            startListeningFor(nextKey);
-          } else {
-            stopListening();
-            showToast('✅ تم حفظ وتوظيف أزرار الذراع بنجاح!', '#4ade80');
-          }
+          if (wizardQueue.length > 0) startListeningFor(wizardQueue.shift());
+          else { stopListening(); showToast('✅ تم حفظ وتوظيف أزرار الذراع بنجاح!', '#4ade80'); }
           syncPadSettingsUI();
         }
       }
@@ -1616,25 +2094,20 @@ function animate() {
   }
 
   if (!padModalOpen && pad) {
-    if (phase === 'menu' && pad.confirm) {
-      startGame();
-    } else if (phase === 'end' && pad.confirm) {
-      location.reload();
-    } else if (phase === 'play') {
-      if (noteOpen && (pad.confirm || pad.back)) {
-        closeLoreNote();
-      } else if (pad.shopToggle) {
-        toggleShop();
-      } else if (shopOpen) {
+    if (phase === 'menu' && pad.confirm) startGame('story');
+    else if (phase === 'end' && pad.confirm) location.reload();
+    else if (phase === 'play') {
+      if (noteOpen && (pad.confirm || pad.back)) closeLoreNote();
+      else if (pad.shopToggle) toggleShop();
+      else if (shopOpen) {
         if (pad.back) toggleShop(false);
         else if (pad.dpadRight || pad.dash) { shopFocusIdx = (shopFocusIdx + 1) % 6; renderShop(); }
         else if (pad.dpadLeft || pad.swapWeapon) { shopFocusIdx = (shopFocusIdx + 5) % 6; renderShop(); }
-        else if (pad.confirm && shopCatalogActions[shopFocusIdx]) { shopCatalogActions[shopFocusIdx](); }
+        else if (pad.confirm && shopCatalogActions[shopFocusIdx]) shopCatalogActions[shopFocusIdx]();
       }
     }
   }
 
-  // Live FPS Counter
   fpsF++;
   const now = performance.now();
   if (now - fpsT >= 500) {
@@ -1650,7 +2123,7 @@ function animate() {
 
   for (let i = 0; i < pickups.length; i++) {
     const p = pickups[i];
-    if (!p.collected && p.mesh) {
+    if (!p.collected && p.mesh && p.mesh.visible) {
       p.mesh.rotation.y = elapsed * 2.1;
       p.mesh.position.y = p.pos.y + Math.sin(elapsed * 3.2 + p.pos.z) * 0.1;
     }
@@ -1659,28 +2132,40 @@ function animate() {
   physics.update(dt);
 
   if (phase === 'play' && !shopOpen && !noteOpen && !padModalOpen) {
-    // Boss Enrage subtle crimson atmosphere shift
-    if (state.bossEnraged) {
-      scene.fog.color.lerp(RAGE_FOG, dt * 1.2);
-    }
+    const focusPos = vehicles.activeVehicle ? vehicles.activeVehicle.mesh.position : state.pos;
+    weather.update(dt, elapsed, focusPos, true);
+
+    // Time-Shift Dimension & Hidden Kushite GLB Relics!
+    timeShift.update(dt, elapsed, focusPos, () => {
+      audio.play('perk_drink', { volume: 0.95 });
+      addCash(250, '🏛️ عثرت على أثر كوشي ذهبي مخفي!');
+    });
+    document.getElementById('ts-bar').style.width = `${timeShift.energy}%`;
+
+    // Spatial Proximity Voice Chat + Walkie-Talkie attenuation
+    const friendPos = coop.getFriendPos();
+    if (friendPos) voice.updateSpatial(focusPos, state.yaw, friendPos);
 
     updatePlayer(dt, elapsed, pad);
-    checkPickups();
-    updateChapter2Siege(dt, elapsed);
+    checkInteractables();
+    if (gameMode === 'story') updateChapter4Siege(dt, elapsed);
+    else updateEndlessMode(dt);
+    updateWaypointAndLocation();
 
     monsters.update(
       dt,
       elapsed,
-      state.pos,
+      focusPos,
       camera,
       (dmg, isBoss) => {
         if (state.downed) return;
-        audio.play('hurt', { volume: 0.9 });
+        const finalDmg = vehicles.activeVehicle ? dmg * 0.4 : dmg;
+        audio.play(vehicles.activeVehicle ? 'crash' : 'hurt', { volume: 0.88 });
         if (isBoss) audio.play('boss_roar', { volume: 0.85 });
         gamepad.rumble(isBoss ? 280 : 140, 0.7, 0.95);
-        state.shake = isBoss ? 0.095 : 0.065;
-        flashScreen('rgba(220, 38, 38, 0.75)');
-        let rem = dmg;
+        state.shake = isBoss ? 0.095 : 0.06;
+        flashScreen('rgba(220, 38, 38, 0.72)');
+        let rem = finalDmg;
         if (state.armor > 0) {
           const abs = Math.min(state.armor, rem * 0.65);
           state.armor -= abs;
@@ -1690,50 +2175,51 @@ function animate() {
         updateHUD();
 
         if (state.hp <= 0) {
-          // Online Co-op Tactical Respawn if teammate is still alive!
+          if (vehicles.activeVehicle) exitActiveVehicle();
           if (coop.connected && !coop.friendStats.downed) {
             state.downed = true;
             state.respawnTimer = 5.0;
-            showSub('🤝 إسعاف الفريق الأونلاين', 'سقطت في المعركة! صديقك ما زال صامداً — ستعود للقتال بجانبه خلال 5 ثوانٍ!', 4800);
+            showSub('🤝 إسعاف الفريق الأونلاين', 'سقطت في المعركة! ستعود للقتال بجانب صديقك خلال 5 ثوانٍ!', 4800);
           } else {
             triggerEnd(false);
           }
         }
       },
-      (speaker, whisper) => showSub(speaker, whisper, 3200)
+      (speaker, whisper) => showSub(speaker, whisper, 3200),
+      timeShift.getMonsterTimeScale(),
+      (dist) => voice.playStolenVoiceEcho(dist)
     );
     drawMinimap(elapsed);
   } else if (phase === 'cutscene') {
-    // Live 3D Khartoum Dawn Victory Cutscene (5.4s)!
     state.cutsceneTimer += dt;
-    const p = Math.min(1, state.cutsceneTimer / 5.4);
+    const p = Math.min(1, state.cutsceneTimer / 5.5);
     scene.background.lerpColors(NIGHT_BG, DAWN_BG, p);
     scene.fog.color.lerpColors(NIGHT_FOG, DAWN_FOG, p);
-    hemiLight.intensity = THREE.MathUtils.lerp(1.05, 2.2, p);
-    riftDir.intensity = THREE.MathUtils.lerp(1.35, 2.8, p);
+    scene.fog.density = THREE.MathUtils.lerp(scene.fog.density, 0.0085, dt * 1.5);
+    hemiLight.intensity = THREE.MathUtils.lerp(1.05, 2.3, p);
+    riftDir.intensity = THREE.MathUtils.lerp(1.35, 2.9, p);
     if (worldRefs.riftGroup) {
       const s = Math.max(0.001, 1 - p * 1.15);
       worldRefs.riftGroup.scale.set(s, s, s);
     }
-    // Clock finally breaks free from 00:00 -> 05:30!
     const clk = document.getElementById('hud-clock');
     if (p < 0.35) clk.textContent = '00:01';
     else if (p < 0.7) clk.textContent = '04:15';
     else clk.textContent = '05:30 الفجر';
 
-    // Triumphal camera sweep overlooking Nile & Burj Al-Fateh
     camera.position.set(
-      THREE.MathUtils.lerp(state.pos.x, -10, p * 0.6),
-      THREE.MathUtils.lerp(state.pos.y, 12, p),
-      THREE.MathUtils.lerp(state.pos.z, -110, p * 0.6)
+      THREE.MathUtils.lerp(state.pos.x, -95, p * 0.65),
+      THREE.MathUtils.lerp(state.pos.y, 20, p),
+      THREE.MathUtils.lerp(state.pos.z, -140, p * 0.65)
     );
-    camera.lookAt(-44, 34, -196);
+    camera.lookAt(-72, 38, -248);
     if (p >= 1) triggerEnd(true);
   } else if (phase === 'menu') {
     weaponRig.visible = false;
+    playerAvatar.root.visible = false;
     flashlight.intensity = 0;
-    camera.position.set(-4 + Math.sin(elapsed * 0.18) * 5.5, 5.4, 11);
-    camera.lookAt(-30, 18, -168);
+    camera.position.set(-4 + Math.sin(elapsed * 0.18) * 6, 5.8, 13);
+    camera.lookAt(-48, 22, -210);
   }
 
   renderer.render(scene, camera);

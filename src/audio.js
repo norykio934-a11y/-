@@ -1,4 +1,4 @@
-// Studio WAV Audio Manager with Zero-Lag WebAudio Buffer Playback
+// Studio WAV Audio Manager with Zero-Lag WebAudio Playback + Dynamic Engine RPM & Haboob Loops
 const SOUND_FILES = {
   akm: '/audio/akm.wav',
   shotgun: '/audio/shotgun.wav',
@@ -13,7 +13,17 @@ const SOUND_FILES = {
   step: '/audio/step.wav',
   hurt: '/audio/hurt.wav',
   dash: '/audio/dash.wav',
-  ambient: '/audio/ambient.wav'
+  ambient: '/audio/ambient.wav',
+  engine: '/audio/engine.wav',
+  horn: '/audio/horn.wav',
+  crash: '/audio/crash.wav',
+  thunder: '/audio/thunder.wav',
+  haboob: '/audio/haboob.wav',
+  timeshift: '/audio/timeshift.wav',
+  perk_drink: '/audio/perk_drink.wav',
+  siren: '/audio/siren.wav',
+  radio_beep: '/audio/radio_beep.wav',
+  wave_horn: '/audio/wave_horn.wav'
 };
 
 export class AudioManager {
@@ -22,6 +32,10 @@ export class AudioManager {
     this.buffers = new Map();
     this.master = null;
     this.ambientSrc = null;
+    this.engineSrc = null;
+    this.engineGain = null;
+    this.haboobSrc = null;
+    this.haboobGain = null;
     this.loadingPromise = null;
     this.lastStepTime = 0;
   }
@@ -32,7 +46,7 @@ export class AudioManager {
     if (!this.ctx) {
       this.ctx = new AudioCtx();
       this.master = this.ctx.createGain();
-      this.master.gain.value = 0.85;
+      this.master.gain.value = 0.86;
       this.master.connect(this.ctx.destination);
     }
     if (this.ctx.state === 'suspended') {
@@ -42,7 +56,7 @@ export class AudioManager {
       this.loadingPromise = this._preloadAll();
     }
     await this.loadingPromise;
-    this.startAmbient();
+    this._startLoops();
   }
 
   async _preloadAll() {
@@ -55,28 +69,76 @@ export class AudioManager {
           const arr = await resp.arrayBuffer();
           const buf = await this.ctx.decodeAudioData(arr);
           this.buffers.set(key, buf);
-        } catch (_) {
-          // Graceful fallback if a sound fails to load
-        }
+        } catch (_) {}
       })
     );
   }
 
-  startAmbient() {
-    if (!this.ctx || this.ambientSrc) return;
-    const buf = this.buffers.get('ambient');
-    if (!buf) return;
-    try {
-      const src = this.ctx.createBufferSource();
-      src.buffer = buf;
-      src.loop = true;
-      const g = this.ctx.createGain();
-      g.gain.value = 0.34;
-      src.connect(g);
-      g.connect(this.master);
-      src.start(0);
-      this.ambientSrc = src;
-    } catch (_) {}
+  _startLoops() {
+    if (!this.ctx) return;
+
+    // Night Ambience
+    if (!this.ambientSrc && this.buffers.has('ambient')) {
+      try {
+        const src = this.ctx.createBufferSource();
+        src.buffer = this.buffers.get('ambient');
+        src.loop = true;
+        const g = this.ctx.createGain();
+        g.gain.value = 0.3;
+        src.connect(g);
+        g.connect(this.master);
+        src.start(0);
+        this.ambientSrc = src;
+      } catch (_) {}
+    }
+
+    // Vehicle Engine Loop (starts muted until player enters Hilux/Raksha)
+    if (!this.engineSrc && this.buffers.has('engine')) {
+      try {
+        const src = this.ctx.createBufferSource();
+        src.buffer = this.buffers.get('engine');
+        src.loop = true;
+        const g = this.ctx.createGain();
+        g.gain.value = 0.0001;
+        src.connect(g);
+        g.connect(this.master);
+        src.start(0);
+        this.engineSrc = src;
+        this.engineGain = g;
+      } catch (_) {}
+    }
+
+    // Haboob Dust Storm Roar Loop (volume controlled by WeatherSystem)
+    if (!this.haboobSrc && this.buffers.has('haboob')) {
+      try {
+        const src = this.ctx.createBufferSource();
+        src.buffer = this.buffers.get('haboob');
+        src.loop = true;
+        const g = this.ctx.createGain();
+        g.gain.value = 0.0001;
+        src.connect(g);
+        g.connect(this.master);
+        src.start(0);
+        this.haboobSrc = src;
+        this.haboobGain = g;
+      } catch (_) {}
+    }
+  }
+
+  setEngineState(active, speedRatio = 0, isRaksha = false) {
+    if (!this.ctx || !this.engineGain || !this.engineSrc) return;
+    const t = this.ctx.currentTime;
+    const targetGain = active ? (0.28 + Math.min(1, speedRatio) * 0.22) : 0.0001;
+    const basePitch = isRaksha ? 1.48 : 0.88;
+    const targetRate = basePitch + Math.min(1.2, speedRatio) * (isRaksha ? 1.05 : 0.92);
+    this.engineGain.gain.setTargetAtTime(targetGain, t, 0.08);
+    this.engineSrc.playbackRate.setTargetAtTime(targetRate, t, 0.08);
+  }
+
+  setHaboobVolume(intensity) {
+    if (!this.ctx || !this.haboobGain) return;
+    const target = Math.max(0.0001, Math.min(0.65, intensity * 0.58));
+    this.haboobGain.gain.setTargetAtTime(target, this.ctx.currentTime, 0.25);
   }
 
   play(key, { volume = 0.8, pitchVar = 0.04, rate = 1.0 } = {}) {
@@ -95,7 +157,7 @@ export class AudioManager {
     } catch (_) {}
   }
 
-  playSpatial(key, dist, maxDist = 38, baseVol = 0.85) {
+  playSpatial(key, dist, maxDist = 42, baseVol = 0.85) {
     if (dist > maxDist) return;
     const atten = Math.max(0.08, 1 - dist / maxDist);
     this.play(key, { volume: baseVol * atten * atten, pitchVar: 0.07 });

@@ -125,5 +125,14 @@ export function buildWeaponRig(camera, tex) {
   gunFill.position.set(-0.1, 0.1, -0.2);
   camera.add(gunFill);
 
-  return { rig, meshes };
+  const applyGoldSkin = () => {
+    metalMat.map = tex.gunKushGold;
+    metalMat.color.setHex(0xffdf80);
+    metalMat.metalness = 0.94;
+    metalMat.roughness = 0.18;
+    metalMat.needsUpdate = true;
+    steelMat.color.setHex(0xf5b942);
+    steelMat.needsUpdate = true;
+  };
+  return { rig, meshes, applyGoldSkin };
 }
