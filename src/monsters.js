@@ -1,0 +1,360 @@
+import * as THREE from 'three';
+import { addGlowSprite } from './world.js';
+
+const WHISPERS = [
+  '«يا زول… ما تقدر تهرب من شارع النيل…»',
+  '«الزمن وقف في الخرطوم… انضم لينا في الظل…»',
+  '«أوعى تلتفت وراك…»',
+  '«السوق العربي كلو محاصر…»'
+];
+
+export class MonsterManager {
+  constructor(scene, physics, tex, audio) {
+    this.scene = scene;
+    this.physics = physics;
+    this.tex = tex;
+    this.audio = audio;
+    this.monsters = [];
+    this.hitboxes = [];
+
+    // Shared PBR Organic Monster Materials
+    this.stalkerMat = new THREE.MeshStandardMaterial({
+      map: tex.monsterAlbedo,
+      normalMap: tex.monsterNormal,
+      normalScale: new THREE.Vector2(1.4, 1.4),
+      roughness: 0.52,
+      metalness: 0.15
+    });
+    this.mimicMat = new THREE.MeshStandardMaterial({
+      map: tex.monsterAlbedo,
+      normalMap: tex.monsterNormal,
+      normalScale: new THREE.Vector2(1.2, 1.2),
+      color: 0x7cb8e8,
+      emissive: 0x082238,
+      emissiveIntensity: 0.75,
+      roughness: 0.42,
+      metalness: 0.35
+    });
+    this.bossMat = new THREE.MeshStandardMaterial({
+      map: tex.bossAlbedo,
+      normalMap: tex.monsterNormal,
+      normalScale: new THREE.Vector2(1.6, 1.6),
+      emissiveMap: tex.bossEmissive,
+      emissive: new THREE.Color(0xff6b00),
+      emissiveIntensity: 1.45,
+      roughness: 0.48,
+      metalness: 0.42
+    });
+    this.boneMat = new THREE.MeshStandardMaterial({ color: 0xcbc0ac, roughness: 0.6 });
+    this.clawMat = new THREE.MeshStandardMaterial({ color: 0x16161c, metalness: 0.85, roughness: 0.25 });
+    this.hitboxMat = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false });
+  }
+
+  _rebuildHitboxes() {
+    this.hitboxes = [];
+    for (let i = 0; i < this.monsters.length; i++) {
+      const m = this.monsters[i];
+      if (!m.dead) this.hitboxes.push(m.bodyHit, m.headHit);
+    }
+  }
+
+  spawn(kind, x, z) {
+    const isBoss = kind === 'boss';
+    const isMimic = kind === 'mimic';
+    const s = isBoss ? 1.76 : (isMimic ? 1.08 : 1.0);
+    const skin = isBoss ? this.bossMat : (isMimic ? this.mimicMat : this.stalkerMat);
+    const eyeHex = isBoss ? 0xff2a2a : (isMimic ? 0x38bdf8 : 0xffbe33);
+    const eyeGlow = isBoss ? this.tex.glowRed : (isMimic ? this.tex.glowCyan : this.tex.glowGold);
+
+    const root = new THREE.Group();
+    root.position.set(x, 0, z);
+
+    const bodyPivot = new THREE.Group();
+    bodyPivot.position.y = 0.94 * s;
+    root.add(bodyPivot);
+
+    // Muscular Hunched Torso + Ribcage + Jagged Spine Spikes
+    const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.35 * s, 0.24 * s, 0.84 * s, 10), skin);
+    torso.scale.set(1.15, 1.0, 0.72);
+    torso.position.y = 0.42 * s;
+    torso.rotation.x = 0.22;
+    torso.castShadow = true;
+    bodyPivot.add(torso);
+
+    // Exposed bone ribs on chest
+    for (let r = 0; r < 3; r++) {
+      const rib = new THREE.Mesh(new THREE.TorusGeometry((0.26 - r * 0.025) * s, 0.024 * s, 5, 10, Math.PI), this.boneMat);
+      rib.position.set(0, (0.52 - r * 0.12) * s, 0.1 * s);
+      rib.rotation.x = Math.PI / 2 + 0.2;
+      bodyPivot.add(rib);
+    }
+
+    // Back spine spikes
+    for (let sp = 0; sp < 4; sp++) {
+      const spike = new THREE.Mesh(new THREE.ConeGeometry(0.055 * s, 0.26 * s, 5), this.boneMat);
+      spike.position.set(0, (0.18 + sp * 0.18) * s, -0.24 * s);
+      spike.rotation.x = -1.25;
+      bodyPivot.add(spike);
+    }
+
+    if (isBoss) {
+      const core = new THREE.Mesh(new THREE.OctahedronGeometry(0.24 * s, 0), new THREE.MeshBasicMaterial({ color: 0xff7b00 }));
+      core.position.set(0, 0.46 * s, 0.22 * s);
+      bodyPivot.add(core);
+      addGlowSprite(bodyPivot, this.tex.glowGold, 2.8, 0, 0.46 * s, 0.26 * s);
+      root.userData.core = core;
+    }
+
+    // Articulated Terrifying Head (Skull, Screaming Jaw, Fangs, Curved Horns, Piercing Eyes)
+    const headGroup = new THREE.Group();
+    headGroup.position.set(0, 0.92 * s, 0.18 * s);
+    bodyPivot.add(headGroup);
+
+    const skull = new THREE.Mesh(new THREE.IcosahedronGeometry(0.24 * s, 1), skin);
+    skull.scale.set(0.92, 1.16, 1.05);
+    const jaw = new THREE.Mesh(new THREE.BoxGeometry(0.24 * s, 0.11 * s, 0.22 * s), skin);
+    jaw.position.set(0, -0.19 * s, 0.08 * s);
+    jaw.rotation.x = 0.3;
+    headGroup.add(skull, jaw);
+
+    // Fangs
+    for (let f = -1; f <= 1; f += 2) {
+      const fang = new THREE.Mesh(new THREE.ConeGeometry(0.022 * s, 0.09 * s, 4), this.boneMat);
+      fang.position.set(f * 0.065 * s, -0.12 * s, 0.18 * s);
+      fang.rotation.x = Math.PI;
+      headGroup.add(fang);
+    }
+
+    // Glowing Eyes
+    const eyeMat = new THREE.MeshBasicMaterial({ color: eyeHex });
+    const eL = new THREE.Mesh(new THREE.SphereGeometry(0.042 * s, 8, 8), eyeMat);
+    eL.position.set(-0.085 * s, 0.04 * s, 0.22 * s);
+    const eR = eL.clone(); eR.position.x = 0.085 * s;
+    headGroup.add(eL, eR);
+    addGlowSprite(headGroup, eyeGlow, isBoss ? 2.6 : 1.15, 0, 0.04 * s, 0.25 * s);
+
+    // Horns for Boss & Mimic
+    if (isBoss || isMimic) {
+      [-1, 1].forEach((side) => {
+        const horn = new THREE.Mesh(new THREE.ConeGeometry(0.068 * s, (isBoss ? 0.56 : 0.28) * s, 6), this.boneMat);
+        horn.position.set(side * 0.2 * s, 0.24 * s, -0.02 * s);
+        horn.rotation.z = -side * 0.5;
+        horn.rotation.x = 0.24;
+        headGroup.add(horn);
+      });
+    }
+
+    // Articulated Shoulders + Forearms + 3 Razor Claws per Hand
+    const buildArm = (side) => {
+      const sh = new THREE.Group();
+      sh.position.set(side * 0.44 * s, 0.76 * s, 0.08 * s);
+      const upper = new THREE.Mesh(new THREE.CylinderGeometry(0.11 * s, 0.085 * s, 0.54 * s, 8), skin);
+      upper.position.y = -0.25 * s;
+      const fore = new THREE.Mesh(new THREE.CylinderGeometry(0.085 * s, 0.065 * s, 0.54 * s, 8), skin);
+      fore.position.set(0, -0.66 * s, 0.18 * s);
+      fore.rotation.x = -0.62;
+      sh.add(upper, fore);
+      for (let c = -1; c <= 1; c++) {
+        const claw = new THREE.Mesh(new THREE.ConeGeometry(0.025 * s, 0.28 * s, 5), this.clawMat);
+        claw.position.set(c * 0.042 * s, -0.92 * s, 0.36 * s);
+        claw.rotation.x = 0.92;
+        sh.add(claw);
+      }
+      bodyPivot.add(sh);
+      return sh;
+    };
+    const armL = buildArm(-1);
+    const armR = buildArm(1);
+
+    // Articulated Legs
+    const buildLeg = (side) => {
+      const hip = new THREE.Group();
+      hip.position.set(side * 0.2 * s, 0.94 * s, 0);
+      const thigh = new THREE.Mesh(new THREE.CylinderGeometry(0.13 * s, 0.1 * s, 0.52 * s, 8), skin);
+      thigh.position.y = -0.25 * s;
+      const shin = new THREE.Mesh(new THREE.CylinderGeometry(0.095 * s, 0.075 * s, 0.52 * s, 8), skin);
+      shin.position.set(0, -0.68 * s, -0.05 * s);
+      hip.add(thigh, shin);
+      root.add(hip);
+      return hip;
+    };
+    const legL = buildLeg(-1);
+    const legR = buildLeg(1);
+
+    // Fast 2-Box Precision Hitboxes (Body + Head)
+    const bodyHit = new THREE.Mesh(new THREE.BoxGeometry(0.98 * s, 1.56 * s, 0.8 * s), this.hitboxMat);
+    bodyHit.position.set(0, 0.88 * s, 0);
+    const headHit = new THREE.Mesh(new THREE.BoxGeometry(0.64 * s, 0.64 * s, 0.64 * s), this.hitboxMat);
+    headHit.position.set(0, 1.88 * s, 0.14 * s);
+    root.add(bodyHit, headHit);
+
+    // Floating Health Bar for Regular Monsters
+    let hpBg = null;
+    let hpBar = null;
+    if (!isBoss) {
+      hpBg = new THREE.Mesh(new THREE.PlaneGeometry(0.86, 0.09), new THREE.MeshBasicMaterial({ color: 0x18181b, side: THREE.DoubleSide }));
+      hpBg.position.y = 2.4 * s;
+      hpBar = new THREE.Mesh(new THREE.PlaneGeometry(0.82, 0.06), new THREE.MeshBasicMaterial({ color: 0xef4444, side: THREE.DoubleSide }));
+      hpBar.position.set(0, 2.4 * s, 0.01);
+      hpBg.visible = hpBar.visible = false;
+      root.add(hpBg, hpBar);
+    }
+
+    this.scene.add(root);
+
+    const maxHp = isBoss ? 900 : (isMimic ? 125 : 90);
+    const monster = {
+      kind, mesh: root, bodyPivot, headGroup, armL, armR, legL, legR,
+      hpBg, hpBar, bodyHit, headHit, scale: s,
+      hp: maxHp, maxHp,
+      speed: isBoss ? 4.8 : (isMimic ? 5.6 : 5.0),
+      dmg: isBoss ? 25 : (isMimic ? 15 : 12),
+      cashReward: isBoss ? 500 : (isMimic ? 90 : 60),
+      walkPhase: Math.random() * 6,
+      atkCd: 0, atkAnim: 0, blinkCd: 3.8, growlCd: 3 + Math.random() * 5,
+      flinch: 0, dead: false, deathTimer: 0
+    };
+    bodyHit.userData = { monster, isHead: false };
+    headHit.userData = { monster, isHead: true };
+
+    this.monsters.push(monster);
+    this._rebuildHitboxes();
+    return monster;
+  }
+
+  damage(monster, amount, isHead, hitPt, knockbackFrom, knockStrength = 0) {
+    if (monster.dead) return { killed: false };
+    monster.hp -= amount;
+    monster.flinch = 0.15;
+    this.physics.spawnBurst(hitPt, isHead ? 0xff2e2e : 0xffa62b, isHead ? 9 : 5, 6.0);
+
+    if (knockStrength > 0 && monster.kind !== 'boss') {
+      const push = monster.mesh.position.clone().sub(knockbackFrom).setY(0).normalize().multiplyScalar(knockStrength);
+      const next = this.physics.resolveHorizontal(monster.mesh.position.x + push.x, monster.mesh.position.z + push.z, 0.55);
+      monster.mesh.position.x = next.x;
+      monster.mesh.position.z = next.z;
+    }
+
+    if (monster.hpBar) {
+      monster.hpBg.visible = monster.hpBar.visible = true;
+      monster.hpBar.scale.x = Math.max(0.01, monster.hp / monster.maxHp);
+    }
+
+    if (monster.hp <= 0) {
+      monster.dead = true;
+      monster.deathTimer = 0.72;
+      if (monster.hpBg) monster.hpBg.visible = monster.hpBar.visible = false;
+      this._rebuildHitboxes();
+      this.physics.spawnBurst(
+        monster.mesh.position.clone().add(new THREE.Vector3(0, 1.3 * monster.scale, 0)),
+        0xff6b00,
+        monster.kind === 'boss' ? 24 : 12,
+        7.5
+      );
+      return { killed: true };
+    }
+    return { killed: false };
+  }
+
+  update(dt, elapsed, playerPos, camera, onPlayerHit, onWhisper) {
+    for (let i = this.monsters.length - 1; i >= 0; i--) {
+      const m = this.monsters[i];
+
+      if (m.dead) {
+        m.deathTimer -= dt;
+        m.mesh.rotation.x = THREE.MathUtils.lerp(m.mesh.rotation.x, -Math.PI / 2, dt * 8.5);
+        m.mesh.position.y -= 0.36 * dt;
+        if (m.deathTimer <= 0) {
+          this.scene.remove(m.mesh);
+          this.monsters.splice(i, 1);
+        }
+        continue;
+      }
+
+      const pos = m.mesh.position;
+      const dist = Math.hypot(playerPos.x - pos.x, playerPos.z - pos.z);
+
+      if (m.mesh.userData.core) {
+        m.mesh.userData.core.rotation.y = elapsed * 3.5;
+      }
+      if (m.hpBg && m.hpBg.visible) {
+        m.hpBg.lookAt(camera.position);
+        m.hpBar.lookAt(camera.position);
+      }
+
+      // Hit stagger reaction
+      if (m.flinch > 0) {
+        m.flinch -= dt;
+        m.bodyPivot.rotation.x = -0.35;
+      } else {
+        m.bodyPivot.rotation.x = THREE.MathUtils.lerp(m.bodyPivot.rotation.x, 0, dt * 10);
+      }
+
+      // Eerie head twitch
+      m.headGroup.rotation.z = Math.sin(elapsed * (m.kind === 'mimic' ? 16 : 7.5) + m.walkPhase) * 0.14;
+
+      const aggro = m.kind === 'boss' ? 170 : 46;
+      if (dist < aggro) {
+        // Spatial Growl Audio
+        m.growlCd -= dt;
+        if (m.growlCd <= 0 && dist < 26) {
+          m.growlCd = 5.5 + Math.random() * 5;
+          this.audio.playSpatial(m.kind === 'boss' ? 'boss_roar' : 'growl', dist, 36, 0.9);
+        }
+
+        // Mimic phase-blink + Sudanese Arabic whisper
+        if (m.kind === 'mimic' && dist < 24 && dist > 8) {
+          m.blinkCd -= dt;
+          if (m.blinkCd <= 0) {
+            m.blinkCd = 4.6;
+            const tx = pos.x + (Math.random() > 0.5 ? 5.2 : -5.2);
+            const tz = pos.z + (playerPos.z > pos.z ? 5.2 : -5.2);
+            const res = this.physics.resolveHorizontal(tx, tz, 0.55);
+            pos.x = res.x;
+            pos.z = res.z;
+            this.physics.spawnBurst(pos.clone().add(new THREE.Vector3(0, 1.4, 0)), 0x38bdf8, 8);
+            if (onWhisper && dist < 19) {
+              onWhisper(WHISPERS[Math.floor(Math.random() * WHISPERS.length)]);
+            }
+          }
+        }
+
+        const stopDist = m.kind === 'boss' ? 2.9 : 1.9;
+        if (dist > stopDist) {
+          const dx = playerPos.x - pos.x;
+          const dz = playerPos.z - pos.z;
+          const stepX = (dx / dist) * m.speed * dt;
+          const stepZ = (dz / dist) * m.speed * dt;
+          const resolved = this.physics.resolveHorizontal(pos.x + stepX, pos.z + stepZ, 0.55);
+          pos.x = resolved.x;
+          pos.z = resolved.z;
+          m.mesh.lookAt(playerPos.x, 0, playerPos.z);
+
+          // Full Skeletal Running Animation
+          m.walkPhase += dt * m.speed * 2.35;
+          const sw = Math.sin(m.walkPhase);
+          m.legL.rotation.x = sw * 0.74;
+          m.legR.rotation.x = -sw * 0.74;
+          m.armL.rotation.x = -0.68 - sw * 0.45;
+          m.armR.rotation.x = -0.68 + sw * 0.45;
+          m.bodyPivot.position.y = (0.94 + Math.abs(sw) * 0.08) * m.scale;
+        } else {
+          // Claw Slash Attack
+          m.atkCd -= dt;
+          if (m.atkCd <= 0) {
+            m.atkCd = m.kind === 'boss' ? 1.05 : 0.92;
+            m.atkAnim = 0.34;
+            onPlayerHit(m.dmg, m.kind === 'boss');
+          }
+        }
+      }
+
+      if (m.atkAnim > 0) {
+        m.atkAnim -= dt;
+        const slash = Math.sin((m.atkAnim / 0.34) * Math.PI);
+        m.armL.rotation.x = -2.25 * slash;
+        m.armR.rotation.x = -2.25 * slash;
+      }
+    }
+  }
+}

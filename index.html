@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#04060d" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="الأصداء 3D" />
+  <title>الأصداء: الخرطوم 00:00 — النسخة الكاملة 3D</title>
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png" />
+  <link rel="apple-touch-icon" href="/icons/icon-192.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@600;700;800;900&display=swap" rel="stylesheet" />
+</head>
+<body>
+  <canvas id="game-canvas"></canvas>
+  <div id="fx-overlay"></div>
+  <div id="scope-overlay">
+    <div class="scope-ring"></div>
+    <div class="scope-info">KUSHITE OPTIC • 2.5x</div>
+  </div>
+
+  <!-- Non-blocking Portrait Orientation Tip -->
+  <div id="portrait-bar">
+    <span>🔄 اقلب الهاتف بالعرض (Landscape) لتجربة 3D احترافية</span>
+    <button id="dismiss-rot-btn" type="button">إخفاء</button>
+  </div>
+
+  <!-- Dynamic Shooter Crosshair + Hitmarker -->
+  <div id="crosshair-wrap">
+    <div class="ch-l" id="ch-t"></div>
+    <div class="ch-l" id="ch-b"></div>
+    <div class="ch-l" id="ch-l"></div>
+    <div class="ch-l" id="ch-r"></div>
+    <div id="ch-dot"></div>
+  </div>
+  <div id="hitmarker"></div>
+  <div id="combat-toast"></div>
+  <div id="interact-prompt">[E] تفاعل</div>
+
+  <!-- Pro Landscape HUD -->
+  <div id="hud">
+    <div class="hud-top">
+      <div class="panel mission-box">
+        <div class="m-t">⚡ الخرطوم 00:00 — المهمة الحالية</div>
+        <div class="m-d" id="obj-text">اجمع 3 خلايا طاقة من شارع النيل والسوق العربي</div>
+        <div class="m-c">
+          <span>الخلايا: <b id="c-cells">0/3</b></span>
+          <span>الوحوش: <b id="c-kills">0</b></span>
+          <span>قنابل: <b id="c-nades">2</b></span>
+          <span>علاج: <b id="c-meds">2</b></span>
+        </div>
+      </div>
+
+      <div class="top-center">
+        <div class="panel sys-strip">
+          <span class="cash-pill">💰 <span id="cash-val">150</span> CP</span>
+          <button class="hud-btn" id="open-shop-btn" type="button">🛒 المتجر [B]</button>
+          <button class="hud-btn alt" id="fs-btn" type="button" title="ملء الشاشة">⛶</button>
+          <span id="fps-badge">60 FPS</span>
+          <span id="room-tag"></span>
+        </div>
+        <div id="boss-wrap">
+          <div id="boss-name">👹 ملِك الصدع الكوشي — الزعيم</div>
+          <div class="boss-track"><div id="boss-fill"></div></div>
+        </div>
+      </div>
+
+      <div class="hud-right">
+        <div class="panel bars-box">
+          <div class="b-row"><span>صحة</span><div class="b-tr"><div class="b-fl" id="hp-bar"></div></div></div>
+          <div class="b-row"><span>درع</span><div class="b-tr"><div class="b-fl" id="arm-bar"></div></div></div>
+          <div class="wpn-readout">
+            <span id="ammo-txt">30 / 120</span>
+            <small id="wpn-name">AKM الخرطوم</small>
+          </div>
+        </div>
+        <canvas id="minimap" width="96" height="96"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <!-- Subtitles -->
+  <div id="subtitle-box">
+    <div id="subtitle-inner">
+      <span id="sub-sp">📡 تردد برج الفاتح</span>
+      <span id="sub-tx"></span>
+    </div>
+  </div>
+
+  <!-- Tactical Cashpoint Shop -->
+  <div id="shop-modal">
+    <div class="shop-card">
+      <div class="shop-head">
+        <div>
+          <div class="shop-title">🛒 متجر الأسلحة والكاش بوينت (CP)</div>
+          <div class="shop-sub">اكسب CP من إصابة وقتل الوحوش لشراء الأسلحة وتطوير الضرر</div>
+        </div>
+        <div class="shop-head-r">
+          <span class="cash-pill cash-lg">💰 <span id="shop-cash">150</span> CP</span>
+          <button class="btn-sec btn-auto" id="close-shop-btn" type="button">عودة للقتال</button>
+        </div>
+      </div>
+      <div class="shop-grid" id="shop-grid"></div>
+    </div>
+  </div>
+
+  <!-- Mobile Landscape Touch Controls -->
+  <div id="touch-controls">
+    <div id="look-zone"></div>
+    <div id="joy-zone"><div id="joy-knob"></div></div>
+    <div class="shoot-cluster">
+      <button class="t-btn" id="t-interact" type="button">التقاط</button>
+      <button class="t-btn" id="t-nade" type="button">قنبلة<br>💣</button>
+      <button class="t-btn" id="t-ads" type="button">منظار<br>🎯</button>
+      <button class="t-btn" id="t-reload" type="button">تعمير<br>🔄</button>
+      <button class="t-btn" id="t-swap" type="button">تبديل<br>🔫</button>
+      <button class="t-btn" id="t-heal" type="button">علاج<br>➕</button>
+      <button class="t-btn" id="t-jump" type="button">قفز<br>⬆</button>
+      <button class="t-btn" id="t-dash" type="button">مراوغة<br>⚡</button>
+      <button class="t-btn" id="t-fire" type="button">إطلاق<br>🔥</button>
+    </div>
+  </div>
+
+  <!-- Main Menu Screen -->
+  <div class="overlay-screen" id="start-screen">
+    <div class="menu-grid">
+      <div class="menu-info">
+        <div class="menu-brand">
+          <img src="/icons/icon-192.png" alt="الأصداء" class="brand-icon" />
+          <div>
+            <div class="badge">🔥 الإصدار الكامل • PBR 3D + فيزياء + WAV</div>
+            <h1 class="game-title">الأصداء: الخرطوم 00:00</h1>
+          </div>
+        </div>
+        <p class="game-sub">
+          تجمّد النيل وتوقّف الزمن فوق المقرن بعد كسر الختم الكوشي. قاتل وحوش الصدع ثلاثية الأبعاد عبر <b>شارع النيل</b> و<b>السوق العربي</b>، اسمع صدى طلقات الـ AKM والشوتقن والقناصة، اجمع <b>الكاش بوينت (CP)</b>، وواجه <b>ملِك الصدع الكوشي</b> عند كبري توتي!
+        </p>
+        <div class="career-strip" id="career-strip">🏆 أعلى رصيد: 0 CP • إجمالي الوحوش: 0</div>
+        <div class="hint-box">
+          <b>كمبيوتر:</b> WASD حركة • Space قفز • Shift جري • C تسلل • V مراوغة • كلك يسار إطلاق • كلك يمين منظار • 1/2/3 سلاح • B المتجر • G قنبلة • R تعمير • Q علاج • F كشاف • E تفاعل
+        </div>
+      </div>
+
+      <div class="actions">
+        <div class="row">
+          <button class="q-btn" id="q-fast" type="button">⚡ سريع 60fps</button>
+          <button class="q-btn sel" id="q-high" type="button">✨ عالي PBR</button>
+          <button class="q-btn" id="q-ultra" type="button">🔥 Ultra ظلال</button>
+        </div>
+        <button class="btn-primary" id="btn-play" type="button">▶ ابدأ المعركة الآن</button>
+        <button class="btn-install" id="btn-install" type="button">📲 تثبيت أيقونة اللعبة على الشاشة الرئيسية</button>
+
+        <div class="coop-panel">
+          <button class="btn-sec" id="btn-host" type="button">🌐 إنشاء غرفة أونلاين (العب مع صديق)</button>
+          <div class="row">
+            <input class="coop-in" id="join-code" maxlength="4" placeholder="كود الغرفة (4 أرقام)" />
+            <button class="btn-sec btn-auto" id="btn-join" type="button">انضمام</button>
+          </div>
+          <div id="coop-msg" class="coop-msg">حزمة Vercel مدمجة بالكامل — صفر اعتماد على روابط خارجية</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- End Screen -->
+  <div class="overlay-screen" id="end-screen" style="display:none;">
+    <div class="menu-grid end-grid">
+      <div>
+        <div class="badge" id="end-badge">00:00</div>
+        <h1 class="game-title" id="end-title">انتهت المعركة</h1>
+        <p class="game-sub" id="end-desc"></p>
+        <button class="btn-primary" id="btn-retry" type="button">العب مجدداً</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- iOS / Manual PWA Install Instructions Modal -->
+  <div id="install-modal">
+    <div class="shop-card" style="max-width:440px;text-align:center;">
+      <img src="/icons/icon-192.png" alt="Icon" style="width:74px;height:74px;border-radius:18px;margin-bottom:10px;border:2px solid #f59e0b;" />
+      <h3 style="color:#ffcf6e;margin-bottom:8px;">تثبيت أيقونة «الأصداء: الخرطوم 00:00»</h3>
+      <p id="install-help-text" style="font-size:0.84rem;color:#d6d0c4;line-height:1.7;margin-bottom:14px;">
+        على متصفح <b>Chrome (أندرويد)</b>: اضغط قائمة النقاط الثلاث ⋮ في الأعلى ثم اختر <b>«تثبيت التطبيق»</b> أو <b>«الإضافة إلى الشاشة الرئيسية»</b>.<br>
+        على <b>Safari (آيفون)</b>: اضغط زر المشاركة ثم <b>«إضافة إلى الشاشة الرئيسية»</b>.
+      </p>
+      <button class="btn-primary" id="close-install-modal" type="button">حسناً</button>
+    </div>
+  </div>
+
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>
