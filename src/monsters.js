@@ -294,7 +294,7 @@ export class MonsterManager {
     return { killed: false, enragedNow };
   }
 
-  update(dt, elapsed, playerPos, camera, onPlayerHit, onWhisper, timeScale = 1.0, onStolenVoice = null) {
+  update(dt, elapsed, playerPos, camera, onPlayerHit, onWhisper, timeScale = 1.0, onStolenVoice = null, safeHouse = null) {
     const mdt = dt * timeScale;
     for (let i = this.monsters.length - 1; i >= 0; i--) {
       const m = this.monsters[i];
@@ -353,7 +353,7 @@ export class MonsterManager {
               if (onWhisper) {
                 const pool = m.kind === 'impostor' ? IMPOSTOR_WHISPERS : WHISPERS;
                 onWhisper(
-                  playedRealVoice ? '🎙️ الصدى يناديك بصوت مسروق!' : (m.kind === 'impostor' ? '👤 صدى مقلّد لشكل صديقك!' : '👤 الصدى الخاطف'),
+                  playedRealVoice ? 'الصدى — نداء بصوت مسروق' : (m.kind === 'impostor' ? 'الصدى المقلّد' : 'الصدى الخاطف'),
                   pool[Math.floor(Math.random() * pool.length)]
                 );
               }
@@ -361,13 +361,21 @@ export class MonsterManager {
           }
         }
 
+        // Monsters respect your Safe House sanctuary and cannot enter!
+        if (safeHouse && safeHouse.isInsideSafeZone(playerPos.x, playerPos.z)) {
+          if (pos.x > 10.2 && pos.z > -3 && pos.z < 23) pos.x -= 3.5 * mdt;
+          continue;
+        }
         const stopDist = m.kind === 'boss' ? 2.9 : 1.9;
         if (dist > stopDist) {
           const dx = playerPos.x - pos.x;
           const dz = playerPos.z - pos.z;
           const stepX = (dx / dist) * m.speed * mdt;
           const stepZ = (dz / dist) * m.speed * mdt;
-          const resolved = this.physics.resolveHorizontal(pos.x + stepX, pos.z + stepZ, 0.55);
+          let targetX = pos.x + stepX;
+          let targetZ = pos.z + stepZ;
+          if (safeHouse && safeHouse.isInsideSafeZone(targetX, targetZ)) targetX = 10.6;
+          const resolved = this.physics.resolveHorizontal(targetX, targetZ, 0.55);
           pos.x = resolved.x;
           pos.z = resolved.z;
           m.mesh.lookAt(playerPos.x, 0, playerPos.z);

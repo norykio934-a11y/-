@@ -14,7 +14,7 @@ export class CoopManager {
     this.roomCode = '';
     this.friendMesh = null;
     this.friendFlash = null;
-    this.friendStats = { hp: 100, kills: 0, cash: 0, downed: false };
+    this.friendStats = { hp: 100, kills: 0, cash: 0, downed: false, sleeping: false };
     this.lastSend = 0;
     this.voice = null;
     this.remotePeerId = null;
@@ -88,6 +88,15 @@ export class CoopManager {
         this.handlers.onBossDmg?.(msg.dmg);
       } else if (msg.t === 'boss_hp') {
         this.handlers.onBossHp?.(msg.hp, msg.maxHp);
+      } else if (msg.t === 'sleep') {
+        this.friendStats.sleeping = !!msg.ready;
+        this.handlers.onSleepSync?.(!!msg.ready, msg.wakeMorning || false);
+      } else if (msg.t === 'fuel') {
+        this.handlers.onFuelSync?.(msg.idx);
+      } else if (msg.t === 'gate') {
+        this.handlers.onGateSync?.(!!msg.open);
+      } else if (msg.t === 'time') {
+        this.handlers.onTimeSync?.(msg.hours);
       } else if (msg.t === 'victory') {
         this.handlers.onVictory?.();
       }
@@ -156,6 +165,10 @@ export class CoopManager {
   sendChapter(ch, charge = 0, siegeStarted = false) { this.send({ t: 'chapter', ch, charge, siegeStarted }); }
   sendBossDamage(dmg) { this.send({ t: 'boss_dmg', dmg }); }
   sendBossHp(hp, maxHp) { this.send({ t: 'boss_hp', hp, maxHp }); }
+  sendSleep(ready, wakeMorning = false) { this.send({ t: 'sleep', ready, wakeMorning }); }
+  sendFuel(idx) { this.send({ t: 'fuel', idx }); }
+  sendGate(open) { this.send({ t: 'gate', open }); }
+  sendTime(hours) { this.send({ t: 'time', hours }); }
   sendVictory() { this.send({ t: 'victory' }); }
 
   attachVoice(voiceManager) { this.voice = voiceManager; }

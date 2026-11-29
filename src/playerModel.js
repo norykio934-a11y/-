@@ -6,9 +6,11 @@ export class PlayerAvatar {
     this.root = new THREE.Group();
     this.root.visible = false;
 
-    const jacketMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.72, metalness: 0.15 });
+    this.jacketMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.72, metalness: 0.15 });
+    const jacketMat = this.jacketMat;
     const vestMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.58, metalness: 0.3 });
-    const pantsMat = new THREE.MeshStandardMaterial({ color: 0x262420, roughness: 0.85 });
+    this.pantsMat = new THREE.MeshStandardMaterial({ color: 0x262420, roughness: 0.85 });
+    const pantsMat = this.pantsMat;
     const skinMat = new THREE.MeshStandardMaterial({ color: 0x7b4a26, roughness: 0.75 });
     const trimMat = new THREE.MeshBasicMaterial({ color: 0xf5b942 });
     this.gunMat = new THREE.MeshStandardMaterial({ map: tex.gunMetal, metalness: 0.85, roughness: 0.28 });
@@ -77,6 +79,18 @@ export class PlayerAvatar {
 
     scene.add(this.root);
     this.walkPhase = 0;
+  }
+
+  setOutfit(idx) {
+    const palettes = [
+      { name: 'الزي التكتيكي الكحلي', jacket: 0x1e293b, pants: 0x262420 },
+      { name: 'زي الصحراء الرملي',    jacket: 0x7c6a52, pants: 0x3b352c },
+      { name: 'زي الشارع الأسود',      jacket: 0x18181b, pants: 0x1f242e }
+    ];
+    const p = palettes[idx % palettes.length];
+    this.jacketMat.color.setHex(p.jacket);
+    this.pantsMat.color.setHex(p.pants);
+    return p.name;
   }
 
   setGoldSkin(enabled, goldTex) {

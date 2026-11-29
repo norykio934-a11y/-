@@ -11,15 +11,21 @@ export class PhysicsWorld {
     this.grenades = [];
     this.shockwaves = [];
     this.bridgeUnlocked = false;
+    this.safeGateClosed = false;
 
-    // 4 Connected Khartoum Districts (Union of overlapping rectangles = zero clipping gaps!)
+    // 5 Connected Khartoum Districts with DEEP >= 8m overlaps so even the wide Hilux (r=1.65)
+    // glides across EVERY doorway, district entrance, bridge ramp, and island with ZERO snags!
     this.zones = {
-      nile:   { minX: -11.7, maxX: 11.7,  minZ: -198, maxZ: 22 },
-      souq:   { minX: 9.5,   maxX: 52.5,  minZ: -122, maxZ: -50 },
-      museum: { minX: 9.5,   maxX: 48.0,  minZ: -196, maxZ: -142 },
-      bridge: { minX: -112,  maxX: -9.5,  minZ: -158, maxZ: -142 },
-      tuti:   { minX: -162,  maxX: -108,  minZ: -184, maxZ: -116 }
+      nile:      { minX: -12.0, maxX: 12.0,  minZ: -198, maxZ: 22 },
+      safehouse: { minX: 4.0,   maxX: 37.8,  minZ: -1.6, maxZ: 21.6 },
+      souq:      { minX: 4.0,   maxX: 52.5,  minZ: -122, maxZ: -50 },
+      museum:    { minX: 4.0,   maxX: 48.0,  minZ: -196, maxZ: -142 },
+      bridge:    { minX: -116,  maxX: -4.0,  minZ: -158, maxZ: -142 },
+      tuti:      { minX: -162,  maxX: -102,  minZ: -184, maxZ: -116 }
     };
+
+    // Dynamic collider for the Safe House sliding iron gate when closed
+    this.safeGateBox = { minX: 11.75, maxX: 12.65, minZ: 5.6, maxZ: 14.4 };
 
     this.shellGeo = new THREE.CylinderGeometry(0.009, 0.009, 0.034, 6);
     this.shellMat = new THREE.MeshStandardMaterial({ color: 0xeab308, metalness: 0.92, roughness: 0.22 });
@@ -35,6 +41,10 @@ export class PhysicsWorld {
     this.bridgeUnlocked = !!open;
   }
 
+  setSafeGateClosed(closed) {
+    this.safeGateClosed = !!closed;
+  }
+
   addBox(cx, cz, w, d) {
     this.colliders.push({
       minX: cx - w * 0.5,
@@ -45,19 +55,44 @@ export class PhysicsWorld {
   }
 
   _getActiveZones() {
-    const list = [this.zones.nile, this.zones.souq, this.zones.museum];
+    const list = [this.zones.nile, this.zones.safehouse, this.zones.souq, this.zones.museum];
     if (this.bridgeUnlocked) {
       list.push(this.zones.bridge, this.zones.tuti);
     }
     return list;
   }
 
-  // Smooth Circle-vs-Union-of-Rectangles + Static AABB Obstacle Sliding
+  _pushOutOfBox(rx, rz, b, radius) {
+    const closestX = Math.max(b.minX, Math.min(rx, b.maxX));
+    const closestZ = Math.max(b.minZ, Math.min(rz, b.maxZ));
+    const dx = rx - closestX;
+    const dz = rz - closestZ;
+    const distSq = dx * dx + dz * dz;
+    if (distSq < radius * radius) {
+      const dist = Math.sqrt(distSq);
+      if (dist > 1e-5) {
+        const push = radius - dist;
+        return { x: rx + (dx / dist) * push, z: rz + (dz / dist) * push };
+      }
+      const dl = Math.abs(rx - b.minX);
+      const dr = Math.abs(b.maxX - rx);
+      const dt = Math.abs(rz - b.minZ);
+      const db = Math.abs(b.maxZ - rz);
+      const m = Math.min(dl, dr, dt, db);
+      if (m === dl) return { x: b.minX - radius, z: rz };
+      if (m === dr) return { x: b.maxX + radius, z: rz };
+      if (m === dt) return { x: rx, z: b.minZ - radius };
+      return { x: rx, z: b.maxZ + radius };
+    }
+    return { x: rx, z: rz };
+  }
+
+  // Smooth Circle-vs-Union-of-Districts + Static & Dynamic AABB Obstacle Sliding
   resolveHorizontal(x, z, radius = 0.52, ignoreObstacles = false) {
     let rx = x;
     let rz = z;
 
-    // 1. Keep point inside the union of active Khartoum districts by projecting onto nearest valid zone
+    // 1. Keep point inside the union of active Khartoum districts
     const activeZones = this._getActiveZones();
     let insideAny = false;
     let bestX = rx;
@@ -86,32 +121,19 @@ export class PhysicsWorld {
       rz = bestZ;
     }
 
-    // 2. Push out of static building/pillar/barrier AABB colliders
+    // 2. Push out of static building/pillar/barrier/beacon AABB colliders (2 passes for tight corners)
     if (!ignoreObstacles) {
-      for (let i = 0; i < this.colliders.length; i++) {
-        const b = this.colliders[i];
-        const closestX = Math.max(b.minX, Math.min(rx, b.maxX));
-        const closestZ = Math.max(b.minZ, Math.min(rz, b.maxZ));
-        const dx = rx - closestX;
-        const dz = rz - closestZ;
-        const distSq = dx * dx + dz * dz;
-        if (distSq < radius * radius) {
-          const dist = Math.sqrt(distSq);
-          if (dist > 1e-5) {
-            const push = radius - dist;
-            rx += (dx / dist) * push;
-            rz += (dz / dist) * push;
-          } else {
-            const dl = Math.abs(rx - b.minX);
-            const dr = Math.abs(b.maxX - rx);
-            const dt = Math.abs(rz - b.minZ);
-            const db = Math.abs(b.maxZ - rz);
-            const m = Math.min(dl, dr, dt, db);
-            if (m === dl) rx = b.minX - radius;
-            else if (m === dr) rx = b.maxX + radius;
-            else if (m === dt) rz = b.minZ - radius;
-            else rz = b.maxZ + radius;
-          }
+      for (let pass = 0; pass < 2; pass++) {
+        for (let i = 0; i < this.colliders.length; i++) {
+          const out = this._pushOutOfBox(rx, rz, this.colliders[i], radius);
+          rx = out.x;
+          rz = out.z;
+        }
+        // Dynamic Safe House iron gate collision when closed!
+        if (this.safeGateClosed) {
+          const out = this._pushOutOfBox(rx, rz, this.safeGateBox, radius);
+          rx = out.x;
+          rz = out.z;
         }
       }
     }
@@ -119,6 +141,7 @@ export class PhysicsWorld {
   }
 
   getDistrictName(x, z) {
+    if (x >= 11.8 && z >= -2 && z <= 22) return 'المنزل الآمن • حوش النيل';
     if (x < -108) return 'جزيرة توتي • محطة الإرسال';
     if (x < -12) return 'كبري توتي المعلّق';
     if (x > 11 && z < -138) return 'ساحة المتحف القومي السوداني';

@@ -21,9 +21,12 @@ import { TimeShiftManager } from './timeshift.js';
 import { ModelLibrary } from './modelLoader.js';
 import { SudanesePerksManager } from './perks.js';
 import { LeaderboardManager } from './leaderboard.js';
-import { STORY_CHAPTERS, STORY_CASSETTES, buildEndingContent } from './story.js';
+import { SafeHouseManager } from './safehouse.js';
+import { CitizenManager } from './npcs.js';
+import { MAIN_MISSIONS, SIDE_MISSIONS, HOUSE_UPGRADES } from './missions.js';
+import { STORY_CASSETTES, buildEndingContent } from './story.js';
 
-// ==================== PWA SERVICE WORKER & INSTALL ICON ====================
+// ==================== PWA SERVICE WORKER & INSTALL ====================
 let deferredInstallPrompt = null;
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
@@ -34,7 +37,7 @@ window.addEventListener('beforeinstallprompt', (e) => {
   e.preventDefault();
   deferredInstallPrompt = e;
   const btn = document.getElementById('btn-install');
-  if (btn) btn.textContent = '📲 تثبيت الآن';
+  if (btn) btn.textContent = 'تثبيت الأيقونة الآن';
 });
 
 document.getElementById('btn-install').addEventListener('click', async () => {
@@ -54,7 +57,7 @@ document.getElementById('dismiss-rot-btn').addEventListener('click', () => {
 });
 
 // ==================== CAREER, PLAYER NAME & LEADERBOARD ====================
-const STORAGE_KEY = 'echoes_khartoum_career_v6';
+const STORAGE_KEY = 'echoes_khartoum_career_v7';
 const NAME_KEY = 'echoes_khartoum_player_name';
 const leaderboard = new LeaderboardManager();
 
@@ -73,23 +76,24 @@ function getPlayerName() {
 
 function loadCareer() {
   try {
-    return JSON.parse(localStorage.getItem(STORAGE_KEY)) || { bestCp: 0, totalKills: 0, wins: 0, bestWave: 0 };
+    return JSON.parse(localStorage.getItem(STORAGE_KEY)) || { bestCp: 0, totalKills: 0, wins: 0, bestWave: 0, houseLevel: 1 };
   } catch (_) {
-    return { bestCp: 0, totalKills: 0, wins: 0, bestWave: 0 };
+    return { bestCp: 0, totalKills: 0, wins: 0, bestWave: 0, houseLevel: 1 };
   }
 }
-function saveCareer(cp, kills, won, wave = 0) {
+function saveCareer(cp, kills, won, wave = 0, houseLvl = 1) {
   const c = loadCareer();
   c.bestCp = Math.max(c.bestCp, cp);
   c.totalKills += kills;
   if (won) c.wins += 1;
   c.bestWave = Math.max(c.bestWave || 0, wave);
+  c.houseLevel = Math.max(c.houseLevel || 1, houseLvl);
   try { localStorage.setItem(STORAGE_KEY, JSON.stringify(c)); } catch (_) {}
   updateCareerBanner(c);
 }
 function updateCareerBanner(c) {
   const el = document.getElementById('career-strip');
-  if (el) el.textContent = `🏆 أعلى رصيد: ${c.bestCp} CP • الوحوش: ${c.totalKills} • انتصارات: ${c.wins} • أعلى موجة: ${c.bestWave || 0}`;
+  if (el) el.textContent = `أعلى رصيد: ${c.bestCp} CP • الأصداء: ${c.totalKills} • انتصارات: ${c.wins} • مستوى المنزل: ${c.houseLevel || 1}`;
 }
 updateCareerBanner(loadCareer());
 
@@ -97,19 +101,18 @@ async function openLeaderboard() {
   document.getElementById('leaderboard-modal').style.display = 'flex';
   const listEl = document.getElementById('lb-list');
   const lblEl = document.getElementById('lb-mode-label');
-  listEl.innerHTML = '<div style="text-align:center;color:#9ca3af;padding:18px;">جاري تحميل الأبطال...</div>';
+  listEl.innerHTML = '<div style="text-align:center;color:#9ca3af;padding:18px;">جاري تحميل القائمة...</div>';
   const res = await leaderboard.fetchTopScores();
-  lblEl.textContent = res.isGlobal ? '🌐 لوحة أبطال الخرطوم العالمية (Firebase)' : '🏆 لوحة أبطال الخرطوم (محلية — جاهزة لربط Firebase)';
+  lblEl.textContent = res.isGlobal ? 'لوحة أبطال الخرطوم العالمية (Firebase)' : 'لوحة أبطال الخرطوم (محلية — جاهزة للربط بـ Firebase)';
   listEl.innerHTML = '';
   res.scores.forEach((row, idx) => {
     const div = document.createElement('div');
     div.className = 'lb-row' + (idx === 0 ? ' top1' : '');
-    const medal = idx === 0 ? '🥇' : (idx === 1 ? '🥈' : (idx === 2 ? '🥉' : `#${idx + 1}`));
     div.innerHTML = `
-      <span class="lb-rank">${medal}</span>
-      <div><span class="lb-name">${row.name}</span><span class="lb-meta">${row.mode} • موجة/فصل ${row.wave}</span></div>
-      <span class="lb-kills">👹 ${row.kills}</span>
-      <span class="lb-score">💰 ${row.score} CP</span>
+      <span class="lb-rank">#${idx + 1}</span>
+      <div><span class="lb-name">${row.name}</span><span class="lb-meta">${row.mode} • مرحلة ${row.wave}</span></div>
+      <span class="lb-kills">${row.kills} قتيل</span>
+      <span class="lb-score">${row.score} CP</span>
     `;
     listEl.appendChild(div);
   });
@@ -143,7 +146,7 @@ function closePadModal() {
   stopListening();
   padModalOpen = false;
   document.getElementById('gamepad-modal').style.display = 'none';
-  if (phase === 'play' && !shopOpen && !noteOpen && !isTouch && !gamepad.connected) {
+  if (phase === 'play' && !shopOpen && !noteOpen && !missionModalOpen && !isTouch && !gamepad.connected) {
     canvas.requestPointerLock?.();
   }
 }
@@ -156,13 +159,13 @@ const gamepad = new GamepadManager((connected, label) => {
   const menuSt = document.getElementById('pad-menu-status');
   const hudPill = document.getElementById('pad-hud-badge');
   if (connected) {
-    menuSt.textContent = `✅ ${label} متصل`;
+    menuSt.textContent = `متصل: ${label}`;
     menuSt.classList.add('connected');
     hudPill.style.display = 'inline-block';
-    hudPill.textContent = `🎮 ${label}`;
-    showToast(`🎮 تم توصيل ${label}`, '#93c5fd');
+    hudPill.textContent = label;
+    showToast(`تم توصيل ${label}`, '#93c5fd');
   } else {
-    menuSt.textContent = '🎮 وصّل ذراع سوني واضغط أي زر';
+    menuSt.textContent = 'وصّل ذراع سوني واضغط أي زر';
     menuSt.classList.remove('connected');
     hudPill.style.display = 'none';
   }
@@ -177,7 +180,7 @@ function startListeningFor(actionKey) {
   if (banner && txt && def) {
     banner.style.display = 'flex';
     const stepInfo = wizardQueue.length > 0 ? ` (متبقي ${wizardQueue.length})` : '';
-    txt.textContent = `اضغط الزر المطلوب لـ «${def.label}» في الذراع الآن${stepInfo}...`;
+    txt.textContent = `اضغط الزر المطلوب لوظيفة «${def.label}» في الذراع الآن${stepInfo}...`;
   }
   renderRemapGrid();
 }
@@ -195,7 +198,7 @@ function renderRemapGrid() {
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'remap-btn';
-    btn.textContent = isL ? '⏳ اضغط الزر...' : 'تعيين';
+    btn.textContent = isL ? 'اضغط الزر...' : 'تعيين';
     btn.onclick = () => { wizardQueue = []; startListeningFor(def.key); };
     row.appendChild(btn);
     grid.appendChild(row);
@@ -218,10 +221,10 @@ function syncPadSettingsUI() {
 
   const assistBtn = document.getElementById('pad-assist-btn');
   assistBtn.classList.toggle('sel', p.aimAssist);
-  assistBtn.textContent = p.aimAssist ? '✅ Lock-On' : '❌ يدوي';
+  assistBtn.textContent = p.aimAssist ? 'Lock-On مفعّل' : 'تصويب يدوي';
   const invBtn = document.getElementById('pad-invert-btn');
   invBtn.classList.toggle('sel', p.invertY);
-  invBtn.textContent = p.invertY ? '🔄 معكوس Y' : 'عادي Y';
+  invBtn.textContent = p.invertY ? 'معكوس Y' : 'عادي Y';
   document.getElementById('pad-sens-slider').value = String(p.sensitivity);
   document.getElementById('pad-sens-val').textContent = p.sensitivity.toFixed(1);
   renderRemapGrid();
@@ -247,13 +250,13 @@ document.getElementById('pad-sens-slider').addEventListener('input', (e) => {
 document.getElementById('pad-recenter-btn').onclick = () => {
   const ok = gamepad.recenter();
   state.pitch = 0;
-  showToast(ok ? '✅ تم تصفير ومعايرة العصا بنجاح!' : '⚠️ وصّل الذراع واضغط أي زر أولاً', ok ? '#4ade80' : '#facc15');
+  showToast(ok ? 'تم تصفير ومعايرة العصا بنجاح' : 'وصّل الذراع واضغط أي زر أولاً', ok ? '#4ade80' : '#facc15');
   syncPadSettingsUI();
 };
 document.getElementById('pad-reset-binds').onclick = () => {
   stopListening();
   gamepad.resetCustomBindings();
-  showToast('↺ تم إرجاع أزرار GTA V الافتراضية', '#93c5fd');
+  showToast('تم إرجاع أزرار GTA V الافتراضية', '#93c5fd');
   syncPadSettingsUI();
 };
 document.getElementById('pad-wizard-btn').onclick = () => {
@@ -277,18 +280,18 @@ const renderer = new THREE.WebGLRenderer({
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isTouch ? 1.15 : 1.45));
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.22;
+renderer.toneMappingExposure = 1.18;
 renderer.shadowMap.enabled = false;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
 const NIGHT_BG = new THREE.Color(0x040712);
 const NIGHT_FOG = new THREE.Color(0x060a16);
-const DAWN_BG = new THREE.Color(0x3a2418);
-const DAWN_FOG = new THREE.Color(0x6b3e24);
+const DAWN_BG = new THREE.Color(0x523420);
+const DAWN_FOG = new THREE.Color(0x8a5634);
 
 const scene = new THREE.Scene();
-scene.background = NIGHT_BG.clone();
-scene.fog = new THREE.FogExp2(NIGHT_FOG.getHex(), 0.0135);
+scene.background = new THREE.Color(0x6c96c2);
+scene.fog = new THREE.FogExp2(0x95b2cc, 0.0055);
 
 const camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, 0.08, 480);
 camera.rotation.order = 'YXZ';
@@ -296,13 +299,13 @@ scene.add(camera);
 
 applyKhartoumEnvironment(renderer, scene);
 
-const hemiLight = new THREE.HemisphereLight(0x3a5282, 0x1d160e, 1.05);
+const hemiLight = new THREE.HemisphereLight(0x8cb4e0, 0x3b2e20, 2.0);
 scene.add(hemiLight);
-const riftDir = new THREE.DirectionalLight(0xffb857, 1.35);
-riftDir.position.set(-72, 85, -248);
+const riftDir = new THREE.DirectionalLight(0xfff1d4, 2.4);
+riftDir.position.set(60, 88, -110);
 scene.add(riftDir);
 
-const flashlight = new THREE.SpotLight(0xfff2d8, 68, 56, Math.PI / 4.0, 0.55, 1.35);
+const flashlight = new THREE.SpotLight(0xfff2d8, 0, 56, Math.PI / 4.0, 0.55, 1.35);
 flashlight.position.set(0.2, -0.14, -0.2);
 flashlight.castShadow = false;
 flashlight.shadow.mapSize.set(1024, 1024);
@@ -317,49 +320,53 @@ flashlight.target = fTgt;
 const fxLight = new THREE.PointLight(0xffb84d, 0, 24, 1.4);
 scene.add(fxLight);
 
-// ==================== CORE SYSTEMS ====================
+// ==================== CORE REALISM SYSTEMS ====================
 const audio = new AudioManager();
 const textures = loadAllTextures();
 const physics = new PhysicsWorld(scene, textures.glowRed);
 const worldRefs = buildKhartoumWorld(scene, physics, textures);
+const safeHouse = new SafeHouseManager(scene, physics, textures, audio);
+const citizens = new CitizenManager(scene, physics, audio);
 const perks = new SudanesePerksManager(scene, physics, textures);
 const playerAvatar = new PlayerAvatar(scene, textures);
 const modelLib = new ModelLibrary();
+
+// Restore saved Safe House level
+safeHouse.setHouseLevel(loadCareer().houseLevel || 1);
 
 const timeShift = new TimeShiftManager(scene, audio, (active) => {
   document.body.classList.toggle('timeshift-on', active);
   document.getElementById('ts-hud-btn').classList.toggle('ts-active', active);
   if (active) {
-    showToast('⏳ دخلت بُعد كوش الذهبي — تباطؤ الزمن + كنوز مخفية!', '#fde047');
+    showToast('بُعد كوش الذهبي نشط — تباطؤ الزمن وظهور الآثار المخفية', '#e5c37e');
     gamepad.rumble(180, 0.4, 0.6);
   }
 });
 
-// Load real binary GLB Kushite Relic into Museum & Hidden Time-Shift Spots!
 modelLib.spawnKushiteRelics(scene, timeShift, textures.glowGold);
 
 const weather = new WeatherSystem(scene, hemiLight, riftDir, audio, (mode) => {
   const wb = document.getElementById('weather-badge');
   if (!wb) return;
-  if (mode === 'haboob') { wb.textContent = '🌪️ عاصفة هبوب'; showToast('🌪️ عاصفة هبوب تضرب الخرطوم!', '#fdba74'); }
-  else if (mode === 'storm') { wb.textContent = '⚡ برق ورعد'; showToast('⚡ عاصفة رعدية فوق المقرن!', '#93c5fd'); }
-  else if (mode === 'apocalypse') { wb.textContent = '🔥 عاصفة الصدع'; }
-  else { wb.textContent = '🌙 ليل هادئ'; }
+  if (mode === 'haboob') { wb.textContent = 'عاصفة هبوب'; showToast('عاصفة هبوب كثيفة تضرب الخرطوم', '#fdba74'); }
+  else if (mode === 'storm') { wb.textContent = 'عاصفة رعدية'; showToast('بروق ورعود فوق المقرن', '#93c5fd'); }
+  else if (mode === 'apocalypse') { wb.textContent = 'عاصفة الصدع'; }
+  else { wb.textContent = 'سماء صافية'; }
 });
 
 const voice = new VoiceManager(audio, (st) => {
   const btn = document.getElementById('mic-hud-btn');
   if (st === 'active') {
     btn.classList.add('on-pill');
-    btn.textContent = '🎙️ شغال';
-    showToast('🎙️ المايك المكاني مفعّل — احذر أن يسرق الصدى صوتك!', '#86efac');
+    btn.textContent = 'الصوت: نشط';
+    showToast('الدردشة الصوتية المكانية مفعّلة', '#86efac');
   } else if (st === 'muted') {
     btn.classList.remove('on-pill');
-    btn.textContent = '🎙️ مايك';
+    btn.textContent = 'الصوت';
   } else if (st === 'remote_connected') {
-    showToast('🔊 تم ربط الصوت المكاني واللاسلكي مع صديقك!', '#86efac');
+    showToast('تم ربط الصوت المكاني واللاسلكي مع شريكك', '#86efac');
   } else if (st === 'denied') {
-    showToast('⚠️ لم يتم السماح بالمايكروفون في المتصفح', '#fca5a5');
+    showToast('لم يتم السماح بالمايكروفون في المتصفح', '#fca5a5');
   }
 });
 
@@ -370,59 +377,89 @@ const wpnOrder = ['akm', 'shotgun', 'sniper'];
 let currentWpn = weapons.akm;
 const { rig: weaponRig, meshes: wpnMeshes, applyGoldSkin } = buildWeaponRig(camera, textures);
 
-// ==================== PICKUPS & LORE CASSETTES ====================
+// ==================== MISSION OBJECTS, FUEL CANISTERS & CASSETTES ====================
 const pickups = [worldRefs.beacon];
 
-function spawnPickup(type, pos, { idx = 0, chapterReq = 1, customLabel = '' } = {}) {
+function spawnPickup(type, pos, { idx = 0, visibleInit = true, customLabel = '' } = {}) {
   const g = new THREE.Group();
   g.position.copy(pos);
   let label = customLabel;
-  if (type === 'cell') {
-    const core = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.18, 0.18, 0.56, 12),
-      new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0ea5e9, emissiveIntensity: 1.5, metalness: 0.5, roughness: 0.2 })
+
+  if (type === 'fuel') {
+    // Realistic Red Diesel Jerrycan for Mission 1!
+    const can = new THREE.Mesh(
+      new THREE.BoxGeometry(0.38, 0.52, 0.22),
+      new THREE.MeshStandardMaterial({ color: 0xb91c1c, roughness: 0.42, metalness: 0.35 })
     );
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.28, 0.03, 8, 20), new THREE.MeshBasicMaterial({ color: 0xbae6fd }));
-    g.add(core, ring);
-    addGlowSprite(g, textures.glowCyan, 3.6, 0, 0, 0);
-    if (!label) label = `التقاط خلية طاقة #${idx + 1} (+150 CP) ⚡`;
+    const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.1, 8), new THREE.MeshStandardMaterial({ color: 0x18181b }));
+    cap.position.set(0.1, 0.3, 0);
+    g.add(can, cap);
+    addGlowSprite(g, textures.glowGold, 2.4, 0, 0.1, 0);
+    label = label || 'التقاط جالون وقود للمولّد';
+  } else if (type === 'intel') {
+    // Mission 3 Encrypted Kushite Research Case & Tuti Bridge Key
+    const core = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.18, 0.18, 0.54, 12),
+      new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0ea5e9, emissiveIntensity: 1.4, metalness: 0.5, roughness: 0.2 })
+    );
+    g.add(core);
+    addGlowSprite(g, textures.glowCyan, 3.4, 0, 0, 0);
+    label = label || 'التقاط ملفات كوش ومفتاح كبري توتي';
+  } else if (type === 'med_crate') {
+    // Side Mission Medical Supply Box
+    const box = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.32, 0.38), new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.45 }));
+    const mark = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.34, 0.08), new THREE.MeshBasicMaterial({ color: 0x22c55e }));
+    g.add(box, mark);
+    addGlowSprite(g, textures.glowGreen, 2.6, 0, 0.1, 0);
+    label = 'التقاط صندوق الأدوية الطارئة (توصيل للدكتور طارق)';
   } else if (type === 'note') {
     const tape = new THREE.Mesh(
-      new THREE.BoxGeometry(0.44, 0.08, 0.28),
-      new THREE.MeshStandardMaterial({ color: 0xf59e0b, emissive: 0xd97706, emissiveIntensity: 0.9, roughness: 0.35 })
+      new THREE.BoxGeometry(0.42, 0.08, 0.28),
+      new THREE.MeshStandardMaterial({ color: 0xc89a49, emissive: 0x855c18, emissiveIntensity: 0.7, roughness: 0.35 })
     );
     g.add(tape);
-    addGlowSprite(g, textures.glowGold, 2.5, 0, 0.1, 0);
-    label = `تشغيل شريط قصة #${idx + 1} 📼`;
+    addGlowSprite(g, textures.glowGold, 2.2, 0, 0.1, 0);
+    label = `تشغيل تسجيل صوتي رقم ${idx + 1}`;
   } else if (type === 'ammo') {
     const box = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.28, 0.32), new THREE.MeshStandardMaterial({ color: 0x4d5d2b, roughness: 0.7, metalness: 0.25 }));
-    const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.47, 0.06, 0.33), new THREE.MeshBasicMaterial({ color: 0xfacc15 }));
+    const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.47, 0.06, 0.33), new THREE.MeshBasicMaterial({ color: 0xd4a853 }));
     g.add(box, stripe);
-    addGlowSprite(g, textures.glowGold, 2.2, 0, 0.1, 0);
-    label = 'صندوق ذخيرة 🔫';
+    label = 'صندوق ذخيرة';
   } else if (type === 'med') {
     const box = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.24, 0.38), new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.45 }));
-    const cross1 = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.26, 0.07), new THREE.MeshBasicMaterial({ color: 0xef4444 }));
-    const cross2 = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.26, 0.22), new THREE.MeshBasicMaterial({ color: 0xef4444 }));
+    const cross1 = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.26, 0.07), new THREE.MeshBasicMaterial({ color: 0xdc2626 }));
+    const cross2 = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.26, 0.22), new THREE.MeshBasicMaterial({ color: 0xdc2626 }));
     g.add(box, cross1, cross2);
-    addGlowSprite(g, textures.glowGreen, 2.2, 0, 0.1, 0);
-    label = 'حقيبة إسعاف ➕';
+    label = 'حقيبة إسعاف';
   }
-  g.visible = (type !== 'cell' || chapterReq <= 1);
+
+  g.visible = visibleInit;
   scene.add(g);
-  pickups.push({ type, mesh: g, pos: pos.clone(), label, collected: false, idx, chapterReq });
+  const entry = { type, mesh: g, pos: pos.clone(), label, collected: !visibleInit, idx };
+  pickups.push(entry);
+  return entry;
 }
 
+let medDeliveryCrate = null;
+
 function initWorldEntities() {
-  spawnPickup('cell', new THREE.Vector3(5.6, 0.88, -32),   { idx: 0, chapterReq: 1, customLabel: 'خلية الطاقة #1 + جهاز التشفير (+150 CP) ⚡' });
-  spawnPickup('cell', new THREE.Vector3(44.0, 0.88, -86),  { idx: 1, chapterReq: 2, customLabel: 'خلية الطاقة #2 — السوق العربي (+180 CP) ⚡' });
-  spawnPickup('cell', new THREE.Vector3(36.0, 0.88, -163), { idx: 2, chapterReq: 3, customLabel: 'خلية #3 + مفتاح كبري توتي (+220 CP) 🗝️' });
+  // Mission 1: 2 Fuel Canisters in Souq Al-Arabi
+  spawnPickup('fuel', new THREE.Vector3(24.0, 0.5, -72),  { idx: 0, visibleInit: true, customLabel: 'جالون وقود (1/2) — السوق العربي' });
+  spawnPickup('fuel', new THREE.Vector3(44.0, 0.5, -94),  { idx: 1, visibleInit: true, customLabel: 'جالون وقود (2/2) — السوق العربي' });
 
-  spawnPickup('note', new THREE.Vector3(-6.0, 0.65, -8),    { idx: 0 });
-  spawnPickup('note', new THREE.Vector3(24.0, 0.65, -88),   { idx: 1 });
-  spawnPickup('note', new THREE.Vector3(22.0, 0.65, -168),  { idx: 2 });
-  spawnPickup('note', new THREE.Vector3(-124.0, 0.65, -148),{ idx: 3 });
+  // Mission 3: Kushite Intel & Tuti Bridge Key under Museum Obelisk (appears in Mission 3!)
+  spawnPickup('intel', new THREE.Vector3(36.0, 0.85, -163), { idx: 0, visibleInit: false });
 
+  // Side Mission Crate (appears when accepting Dr. Tariq's delivery mission)
+  medDeliveryCrate = spawnPickup('med_crate', new THREE.Vector3(8.5, 0.45, -15), { idx: 0, visibleInit: false });
+
+  // 4 Story Lore Cassettes
+  spawnPickup('note', new THREE.Vector3(-6.0, 0.65, -8),     { idx: 0 });
+  spawnPickup('note', new THREE.Vector3(24.0, 0.65, -88),    { idx: 1 });
+  spawnPickup('note', new THREE.Vector3(22.0, 0.65, -168),   { idx: 2 });
+  spawnPickup('note', new THREE.Vector3(-124.0, 0.65, -148), { idx: 3 });
+
+  // World Supplies
   spawnPickup('ammo', new THREE.Vector3(-6, 0.42, -16));
   spawnPickup('ammo', new THREE.Vector3(26, 0.42, -62));
   spawnPickup('ammo', new THREE.Vector3(26, 0.42, -154));
@@ -431,31 +468,33 @@ function initWorldEntities() {
   spawnPickup('med',  new THREE.Vector3(42, 0.42, -182));
   spawnPickup('med',  new THREE.Vector3(-130, 0.42, -162));
 
-  monsters.spawn('stalker', -2.5, -24);
-  monsters.spawn('stalker', 5.2, -40);
-  monsters.spawn('mimic', 24, -76);
-  monsters.spawn('stalker', 38, -94);
+  // Initial Outskirt Threats (Souq depths & North Nile — Safe House & South Nile start calm during afternoon!)
+  monsters.spawn('stalker', 34, -84);
+  monsters.spawn('mimic', 46, -102);
+  monsters.spawn('stalker', -3, -120);
 }
 
-// ==================== GAME STATE (STORY & ENDLESS MODES + FPS/TPS + PERKS) ====================
+// ==================== GAME & REAL MISSION STATE ====================
 let phase = 'menu'; // 'menu' | 'play' | 'cutscene' | 'end'
 let gameMode = 'story'; // 'story' | 'endless'
 let shopOpen = false;
 let noteOpen = false;
+let missionModalOpen = false;
 let shopFocusIdx = 0;
 let shopCatalogActions = [];
 let lastScoped = false;
 
 const state = {
-  pos: new THREE.Vector3(0, 1.72, 14),
+  // Spawn right in front of your Sudanese Safe House Gate looking at Nile Street & your Hilux!
+  pos: new THREE.Vector3(8.0, 1.72, 10.0),
   velY: 0,
   onGround: true,
   eyeH: 1.72,
   crouch: false,
-  yaw: 0,
+  yaw: 0.45,
   pitch: 0,
-  thirdPerson: false,    // FPS ⇄ TPS Camera Mode!
-  goldSkin: false,       // Kushite Gold Weapon Skin (+15% fire rate!)
+  thirdPerson: false,
+  goldSkin: false,
   hp: 100,
   maxHp: 100,
   armor: 50,
@@ -465,10 +504,13 @@ const state = {
   dmgLevel: 1,
   nades: 2,
   meds: 2,
-  cells: 0,
+  fuelCans: 0,
   notes: 0,
   kills: 0,
-  chapter: 1,
+  mission: 1,             // Main Story Missions 1..5
+  activeSide: null,       // { id, timer, progress, hasCrate }
+  sleeping: false,
+  sleepAnimTimer: 0,
   endlessWave: 1,
   endlessSpawnLeft: 0,
   endlessTimer: 0,
@@ -487,13 +529,14 @@ const state = {
   dashCd: 0,
   dashVel: new THREE.Vector3(),
   ads: false,
-  flashOn: true,
+  flashOn: false,         // Starts OFF in daytime afternoon! Auto-suggested at night.
   bob: 0,
   recoil: 0,
   swayX: 0,
   swayY: 0,
   shake: 0,
-  driveCamOffset: 0
+  driveCamOffset: 0,
+  wasNight: false
 };
 
 const keys = {};
@@ -504,37 +547,68 @@ let touchFiring = false;
 const joy = { x: 0, y: 0 };
 const driveTouch = { left: false, right: false, gas: false, brake: false };
 
-// ==================== ONLINE CO-OP + WEBRTC VOICE ====================
+// ==================== ONLINE CO-OP (MISSIONS, SLEEP, GATE, VEHICLES & VOICE!) ====================
 let lastVehNet = 0;
+let lastTimeNet = 0;
+
 const coop = new CoopManager(scene, textures, {
   onShot: (wpnId) => audio.play(wpnId, { volume: 0.45 }),
   onVehicleSync: (id, x, z, ry) => vehicles.applyRemoteTransform(id, x, z, ry),
+  onFuelSync: (idx) => {
+    const fItem = pickups.find((p) => p.type === 'fuel' && p.idx === idx);
+    if (fItem && !fItem.collected) {
+      fItem.collected = true;
+      fItem.mesh.visible = false;
+      state.fuelCans++;
+      audio.play('cash', { volume: 0.75 });
+      addCash(75, `شريكك التقط جالون وقود (${state.fuelCans}/2)`);
+      updateMissionHUD();
+    }
+  },
+  onGateSync: (open) => {
+    safeHouse.setGateOpen(open, true);
+  },
+  onTimeSync: (hours) => {
+    if (!coop.isHost) weather.setTime(hours);
+  },
+  onSleepSync: (friendReady, wakeMorning) => {
+    if (wakeMorning) {
+      executeMorningWakeup(false);
+    } else if (friendReady) {
+      if (state.sleeping) {
+        // Both players are in bed inside the Safe House — advance to 07:00 Morning!
+        executeMorningWakeup(true);
+      } else {
+        showSub('المنزل الآمن — النوم الجماعي', 'شريكك مستعد للنوم في المنزل (1/2) — توجه إلى السرير الثاني لتقديم الوقت للصباح.', 5500);
+      }
+    }
+  },
   onStatus: (status, code) => {
     const msg = document.getElementById('coop-msg');
     const tag = document.getElementById('room-tag');
     if (status === 'connecting') msg.textContent = `جاري الاتصال بالغرفة ${code}...`;
     else if (status === 'hosting') {
       tag.style.display = 'inline';
-      tag.textContent = `🌐 ${code}`;
-      showSub('🌐 غرفة أونلاين جاهزة', `أرسل الكود (${code}) لصديقك وفعّلوا زر المايك 🎙️ للدردشة المكانية!`, 6800);
+      tag.textContent = `غرفة ${code}`;
+      showSub('اللعب الجماعي أونلاين', `أرسل الكود (${code}) لصديقك لينضم إليك في منزلك الآمن ومهمات الخرطوم.`, 6800);
     } else if (status === 'connected') {
       tag.style.display = 'inline';
-      tag.textContent = `🌐 ${code} (متصل)`;
-      updateChapterHUD();
-      showSub('🌐 انضم صديقك للمعركة!', STORY_CHAPTERS[state.chapter].introCoop, 6500);
+      tag.textContent = `غرفة ${code} • متصل`;
+      showSub('انضم شريكك', 'يمكنكما التشارك في المنزل الآمن، النوم معاً حتى الصباح، وتنفيذ المهمات!', 6000);
       if (coop.isHost && gameMode === 'story') {
-        coop.sendChapter(state.chapter, state.beaconCharge, state.siegeStarted);
+        coop.sendChapter(state.mission, state.beaconCharge, state.siegeStarted);
+        coop.sendTime(weather.timeHours);
       }
     } else if (status === 'disconnected') {
-      tag.textContent = `🌐 ${code} (منفصل)`;
-      showSub('🌐 تنبيه', 'انفصل صديقك — يمكنك إكمال اللعب وحدك.', 3500);
+      tag.textContent = `غرفة ${code} • منفصل`;
+      showSub('تنبيه الشبكة', 'انفصل شريكك عن الغرفة — يمكنك إكمال اللعب وحدك.', 3500);
     } else if (status === 'error') {
-      msg.textContent = 'تعذر الاتصال بالغرفة — تأكد من الكود أو العب فردياً.';
+      msg.textContent = 'تعذر الاتصال بالغرفة — تأكد من الكود أو ابدأ فردياً.';
     }
   },
   onChapterSync: (ch, charge, siegeStarted) => {
     if (gameMode !== 'story') return;
-    if (ch > state.chapter) advanceToChapter(ch, false);
+    if (ch > state.mission) advanceToMission(ch, false);
     if (ch === 4 && siegeStarted && !state.siegeStarted) startTutiSiege(false);
     if (ch === 4 && siegeStarted) {
       state.beaconCharge = Math.max(state.beaconCharge, charge || 0);
@@ -559,149 +633,154 @@ const coop = new CoopManager(scene, textures, {
 });
 coop.attachVoice(voice);
 
-// ==================== ENDLESS SURVIVAL MODE (موجات المقرن اللانهائية) ====================
-function startEndlessWave(waveNum) {
-  state.endlessWave = waveNum;
-  state.endlessSpawnLeft = 4 + waveNum * 2;
-  state.endlessTimer = 1.5;
-  audio.play('wave_horn', { volume: 0.9 });
-  gamepad.rumble(260, 0.5, 0.8);
+// ==================== SAFE HOUSE SLEEP (SOLO & CO-OP!) ====================
+function beginSleepAttempt() {
+  if (state.sleeping) return;
+  state.sleeping = true;
+  mouseDown = false; mouseAds = false; touchAds = false; touchFiring = false; state.ads = false;
+  document.exitPointerLock?.();
 
-  // Cycle Khartoum Dynamic Weather every 2 waves!
-  const modes = ['clear', 'haboob', 'storm', 'apocalypse'];
-  weather.setMode(modes[Math.floor((waveNum - 1) / 2) % modes.length], true);
+  const overlay = document.getElementById('sleep-overlay');
+  const title = document.getElementById('sleep-title');
+  const sub = document.getElementById('sleep-sub');
+  const cancelBtn = document.getElementById('cancel-sleep-btn');
+  overlay.style.display = 'flex';
 
-  document.getElementById('chapter-badge').textContent = `♾️ موجة المقرن #${waveNum}`;
-  document.getElementById('obj-text').textContent = waveNum % 5 === 0
-    ? `موجة الزعيم #${waveNum}! اقضِ على ملِك الصدع وأتباعه عبر الخرطوم وتوتي!`
-    : `اصمد واقضِ على وحوش الموجة #${waveNum} — استخدم البوكس وأكشاك القهوة والشاي!`;
-
-  showSub(`♾️ بدأت الموجة #${waveNum}`, `استعد! وحوش جديدة تندفع في شارع النيل والسوق وجزيرة توتي. مكافأة البقاء +${waveNum * 75} CP!`, 4800);
-
-  if (waveNum > 1) {
-    addCash(waveNum * 75, `🏆 نجوت من الموجة #${waveNum - 1}!`);
-  }
-  // Spawn a Boss every 5th wave!
-  if (waveNum % 5 === 0) {
-    document.getElementById('boss-wrap').style.display = 'block';
-    document.getElementById('boss-fill').style.width = '100%';
-    monsters.spawn('boss', state.pos.x, Math.max(-165, state.pos.z - 28));
-  }
-}
-
-function updateEndlessMode(dt) {
-  if (gameMode !== 'endless') return;
-  const alive = monsters.monsters.filter((m) => !m.dead).length;
-
-  if (state.endlessSpawnLeft > 0) {
-    state.endlessTimer -= dt;
-    if (state.endlessTimer <= 0 && alive < 9) {
-      state.endlessTimer = Math.max(1.2, 3.2 - state.endlessWave * 0.15);
-      state.endlessSpawnLeft--;
-      const angle = Math.random() * Math.PI * 2;
-      const dist = 20 + Math.random() * 14;
-      const focus = vehicles.activeVehicle ? vehicles.activeVehicle.mesh.position : state.pos;
-      const spot = physics.resolveHorizontal(focus.x + Math.cos(angle) * dist, focus.z + Math.sin(angle) * dist, 0.6);
-      const roll = Math.random();
-      const kind = roll < 0.22 && state.endlessWave >= 2 ? 'impostor' : (roll < 0.55 ? 'mimic' : 'stalker');
-      monsters.spawn(kind, spot.x, spot.z);
+  if (coop.connected) {
+    if (coop.friendStats.sleeping) {
+      executeMorningWakeup(true);
+    } else {
+      title.textContent = 'في انتظار شريكك للنوم في المنزل (1/2)';
+      sub.textContent = 'أخبر صديقك بالتوجه إلى السرير الثاني داخل الغرفة لتقديم الزمن إلى الساعة 07:00 صباحاً.';
+      cancelBtn.style.display = 'inline-block';
+      coop.sendSleep(true, false);
     }
-  } else if (alive === 0) {
-    document.getElementById('boss-wrap').style.display = 'none';
-    startEndlessWave(state.endlessWave + 1);
+  } else {
+    title.textContent = 'جاري الراحة في المنزل الآمن...';
+    sub.textContent = 'استعادة الصحة، حفظ التقدم، وتقديم الزمن إلى 07:00 صباحاً.';
+    cancelBtn.style.display = 'none';
+    audio.play('sleep_chime', { volume: 0.85 });
+    state.sleepAnimTimer = 2.0;
   }
 }
 
-// ==================== SEQUENTIAL 5-CHAPTER STORY ENGINE & 3D WAYPOINT ====================
+function cancelSleep() {
+  state.sleeping = false;
+  state.sleepAnimTimer = 0;
+  document.getElementById('sleep-overlay').style.display = 'none';
+  if (coop.connected) coop.sendSleep(false, false);
+  if (!isTouch && !gamepad.connected) canvas.requestPointerLock?.();
+}
+document.getElementById('cancel-sleep-btn').onclick = cancelSleep;
+
+function executeMorningWakeup(broadcast = false) {
+  state.sleeping = false;
+  state.sleepAnimTimer = 0;
+  coop.friendStats.sleeping = false;
+  if (broadcast) coop.sendSleep(false, true);
+
+  audio.play('sleep_chime', { volume: 0.9 });
+  document.getElementById('sleep-overlay').style.display = 'none';
+
+  // Advance Khartoum Clock to Crisp 07:00 Morning, Heal & Save!
+  weather.setTime(7.0);
+  if (weather.mode === 'haboob') weather.setMode('clear', false);
+  state.hp = state.maxHp;
+  if (safeHouse.houseLevel >= 2) state.armor = Math.min(state.maxArmor, state.armor + 50);
+  state.flashOn = false;
+  saveCareer(state.cash, state.kills, false, gameMode === 'endless' ? state.endlessWave : 0, safeHouse.houseLevel);
+
+  showSub('صباح جديد — 07:00', 'استعدت صحتك بالكامل وحُفظ تقدمك في المنزل الآمن. الشوارع آمنة والمواطنون عادوا لشارع النيل.', 5200);
+  updateHUD();
+  if (!isTouch && !gamepad.connected) canvas.requestPointerLock?.();
+}
+
+// ==================== REAL MISSION SYSTEM (MAIN 1..5 + SIDE MISSIONS + HOUSE UPGRADES) ====================
 function getActiveObjectivePosition() {
   if (gameMode === 'endless') {
     const alive = monsters.monsters.find((m) => !m.dead);
     return alive ? alive.mesh.position : null;
   }
-  if (state.chapter === 1) return pickups.find((p) => p.type === 'cell' && p.idx === 0)?.pos || null;
-  if (state.chapter === 2) return pickups.find((p) => p.type === 'cell' && p.idx === 1)?.pos || null;
-  if (state.chapter === 3) return pickups.find((p) => p.type === 'cell' && p.idx === 2)?.pos || null;
-  if (state.chapter === 4) return worldRefs.beacon.pos;
-  if (state.chapter === 5) {
+  if (state.mission === 1) {
+    if (state.fuelCans < 2) {
+      const nextFuel = pickups.find((p) => p.type === 'fuel' && !p.collected);
+      return nextFuel ? nextFuel.pos : null;
+    }
+    return new THREE.Vector3(15.6, 1.0, 2.0); // Safe House Generator!
+  }
+  if (state.mission === 2) {
+    if (citizens.rescueTarget && citizens.rescueTarget.following) {
+      return new THREE.Vector3(19.0, 1.0, 10.0); // Escort Salem to Safe House Courtyard!
+    }
+    return citizens.rescueTarget ? citizens.rescueTarget.rig.root.position : null;
+  }
+  if (state.mission === 3) {
+    const intel = pickups.find((p) => p.type === 'intel' && !p.collected);
+    return intel ? intel.pos : null;
+  }
+  if (state.mission === 4) return worldRefs.beacon.pos;
+  if (state.mission === 5) {
     const b = monsters.getBoss();
     return b ? b.mesh.position : worldRefs.beacon.pos;
   }
   return null;
 }
 
-function updateWaypointAndLocation() {
-  const focusPos = vehicles.activeVehicle ? vehicles.activeVehicle.mesh.position : state.pos;
-  const distName = physics.getDistrictName(focusPos.x, focusPos.z);
-  document.getElementById('loc-badge').textContent = `📍 ${distName}`;
-
-  const wp = getActiveObjectivePosition();
-  if (wp && worldRefs.waypointBeam) {
-    const showBeam = gameMode === 'story' && state.chapter <= 4 && !state.siegeStarted;
-    worldRefs.waypointBeam.visible = showBeam;
-    if (showBeam) {
-      worldRefs.waypointBeam.position.set(wp.x, 21, wp.z);
-      worldRefs.waypointBeam.material.color.setHex(state.chapter === 4 ? 0x4ade80 : 0x38bdf8);
-    }
-    const distM = Math.round(Math.hypot(wp.x - focusPos.x, wp.z - focusPos.z));
-    document.getElementById('dist-badge').textContent = gameMode === 'endless'
-      ? `👹 أقرب وحش: ${distM}م`
-      : (state.chapter === 5 ? `👹 الزعيم: ${distM}م` : `🎯 الهدف: ${distM}م`);
-  }
-}
-
-function updateChapterHUD() {
+function updateMissionHUD() {
   if (gameMode === 'endless') return;
-  const ch = STORY_CHAPTERS[state.chapter];
-  if (!ch) return;
-  document.getElementById('chapter-badge').textContent = `⚡ ${ch.badge}`;
-  const isCoop = coop.isOnline && coop.connected;
-  document.getElementById('obj-text').textContent = isCoop ? ch.objectiveCoop : ch.objectiveSolo;
-}
+  const m = MAIN_MISSIONS[state.mission];
+  if (!m) return;
+  document.getElementById('chapter-badge').textContent = `${m.code} • ${m.title}`;
 
-function updateChargeBarUI() {
-  const pct = Math.min(100, Math.floor(state.beaconCharge));
-  document.getElementById('charge-pct').textContent = `${pct}%`;
-  document.getElementById('charge-fill').style.width = `${pct}%`;
-}
-
-function advanceToChapter(newChapter, broadcast = true) {
-  if (gameMode !== 'story' || newChapter <= state.chapter) return;
-  state.chapter = newChapter;
-  const ch = STORY_CHAPTERS[newChapter];
-  const isCoop = coop.isOnline && coop.connected;
-
-  for (const p of pickups) {
-    if (p.type === 'cell') {
-      if (p.chapterReq < newChapter && !p.collected) { p.collected = true; p.mesh.visible = false; }
-      else if (p.chapterReq === newChapter && !p.collected) { p.mesh.visible = true; }
-    }
+  if (state.mission === 1) {
+    document.getElementById('obj-text').textContent = state.fuelCans < 2
+      ? `اجمع جوالين الوقود من السوق العربي شرقاً (${state.fuelCans}/2)`
+      : 'عُد إلى حوش منزلك الآمن وشغّل مولّد الكهرباء';
+  } else if (state.mission === 2) {
+    document.getElementById('obj-text').textContent = (citizens.rescueTarget && citizens.rescueTarget.following)
+      ? 'الناجي سالم معك — أوصله داخل بوابة منزلك الآمن في شارع النيل'
+      : 'توجه إلى ساحة المتحف القومي شمال شرق الشارع وأنقذ الناجي سالم';
+  } else {
+    document.getElementById('obj-text').textContent = m.desc;
   }
-  state.cells = Math.min(3, newChapter - 1);
-  weather.setMode(ch.weather, true);
-  updateChapterHUD();
+}
+
+function advanceToMission(newMission, broadcast = true) {
+  if (gameMode !== 'story' || newMission <= state.mission) return;
+  state.mission = newMission;
+  const m = MAIN_MISSIONS[newMission];
+  if (!m) return;
+
+  weather.setMode(m.weather, true);
+  updateMissionHUD();
   updateHUD();
 
-  if (newChapter === 2) {
-    audio.play('siren', { volume: 0.65 });
-    monsters.spawn('mimic', 32, -72);
-    monsters.spawn('stalker', 42, -96);
-    monsters.spawn('stalker', 22, -98);
-  } else if (newChapter === 3) {
-    monsters.spawn('mimic', 28, -160);
-    monsters.spawn('stalker', 40, -176);
-    monsters.spawn('stalker', 22, -178);
-  } else if (newChapter === 4) {
+  if (newMission === 2) {
+    // Activate Rescue Target Salem at National Museum + Ambushers + Haboob!
+    citizens.activateRescueSurvivor(34, -176);
+    monsters.spawn('stalker', 26, -166);
+    monsters.spawn('mimic', 38, -170);
+    monsters.spawn('stalker', 28, -182);
+  } else if (newMission === 3) {
+    // Reveal Kushite Intel & Tuti Bridge Key at Museum Obelisk + Storm!
+    const intel = pickups.find((p) => p.type === 'intel');
+    if (intel) { intel.collected = false; intel.mesh.visible = true; }
+    monsters.spawn('mimic', 32, -158);
+    monsters.spawn('stalker', 40, -170);
+  } else if (newMission === 4) {
+    // Unlock Tuti Suspension Bridge Gate!
     physics.setBridgeUnlocked(true);
     if (worldRefs.bridgeGate) worldRefs.bridgeGate.visible = false;
     worldRefs.beacon.orb.material.color.setHex(0x4ade80);
     worldRefs.beacon.orbGlow.material.map = textures.glowGreen;
+    weather.setTime(21.5); // Dramatic nightfall for the Tuti Bridge Crossing!
     audio.play('thunder', { volume: 0.9 });
     gamepad.rumble(300, 0.6, 0.8);
     monsters.spawn('stalker', -34, -150);
     monsters.spawn('mimic', -64, -148);
     monsters.spawn('stalker', -90, -152);
     monsters.spawn('stalker', -126, -146);
-  } else if (newChapter === 5) {
+  } else if (newMission === 5) {
     state.siegeStarted = false;
     state.beaconCharge = 100;
     state.bossActive = true;
@@ -717,44 +796,205 @@ function advanceToChapter(newChapter, broadcast = true) {
     monsters.spawn('mimic', -128, -162);
   }
 
-  const line = isCoop ? ch.introCoop : ch.introSolo;
-  showSub(ch.introSpeaker, line, 7200, true);
-  if (broadcast) coop.sendChapter(newChapter, state.beaconCharge, state.siegeStarted);
+  showSub(m.speaker, m.brief, 7000, true);
+  if (broadcast) coop.sendChapter(newMission, state.beaconCharge, state.siegeStarted);
+}
+
+// Side Missions Logic
+function startSideMission(sideId) {
+  if (state.activeSide) {
+    showToast('لديك مهمة جانبية نشطة بالفعل', '#facc15');
+    return;
+  }
+  if (sideId === 'side_med_delivery') {
+    state.activeSide = { id: sideId, timer: 75.0, hasCrate: false, progress: 0 };
+    if (medDeliveryCrate) { medDeliveryCrate.collected = false; medDeliveryCrate.mesh.visible = true; }
+    showSub('مهمة جانبية — د. طارق', 'التقط صندوق الأدوية من أمام بقالة النيل وأوصله للدكتور طارق عند الصيدلية خلال 75 ثانية.', 5500);
+  } else if (sideId === 'side_clear_souq') {
+    state.activeSide = { id: sideId, timer: 0, kills: 0, goal: 5 };
+    monsters.spawn('stalker', 26, -70);
+    monsters.spawn('stalker', 36, -86);
+    monsters.spawn('mimic', 44, -98);
+    monsters.spawn('stalker', 30, -108);
+    monsters.spawn('stalker', 42, -74);
+    showSub('مهمة جانبية — السوق العربي', 'اقضِ على 5 من الأصداء داخل ساحة السوق العربي لتأمين طرق الإمداد.', 5500);
+  }
+  updateSideMissionPill();
+  toggleMissionModal(false);
+}
+
+function updateSideMissionPill() {
+  const pill = document.getElementById('side-mission-pill');
+  if (!state.activeSide) { pill.style.display = 'none'; return; }
+  pill.style.display = 'block';
+  if (state.activeSide.id === 'side_med_delivery') {
+    const step = state.activeSide.hasCrate ? 'أوصل الصندوق للدكتور طارق' : 'التقط الصندوق من بقالة النيل';
+    pill.textContent = `مهمة جانبية: ${step} (${Math.ceil(state.activeSide.timer)}ث)`;
+  } else if (state.activeSide.id === 'side_clear_souq') {
+    pill.textContent = `تطهير السوق العربي: ${state.activeSide.kills}/${state.activeSide.goal}`;
+  }
+}
+
+function completeSideMission(rewardCp, title) {
+  state.activeSide = null;
+  updateSideMissionPill();
+  audio.play('mission_complete', { volume: 0.9 });
+  addCash(rewardCp, `اكتملت المهمة: ${title}`);
+}
+
+function renderMissionModal() {
+  document.getElementById('mis-cash').textContent = state.cash;
+  const mainCard = document.getElementById('main-mission-card');
+  const m = MAIN_MISSIONS[state.mission];
+  mainCard.innerHTML = m
+    ? `<div style="font-weight:900;color:#e5c37e;margin-bottom:3px;">${m.code} — ${m.title}</div><div>${m.desc}</div><div style="font-size:0.72rem;color:#86efac;margin-top:4px;">المكافأة: +${m.rewardCp} CP</div>`
+    : 'وضع البقاء اللانهائي نشط.';
+
+  const sideGrid = document.getElementById('side-missions-grid');
+  sideGrid.innerHTML = '';
+  SIDE_MISSIONS.forEach((sm) => {
+    const isAct = state.activeSide && state.activeSide.id === sm.id;
+    const div = document.createElement('div');
+    div.className = 's-item' + (isAct ? ' owned' : '');
+    div.innerHTML = `<div><div class="s-name">${sm.title}</div><div class="s-desc">${sm.desc}</div></div>`;
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 's-buy' + (isAct ? ' equip' : '');
+    btn.textContent = isAct ? 'نشطة حالياً' : `قبول (+${sm.rewardCp} CP)`;
+    btn.disabled = !!state.activeSide;
+    btn.onclick = () => startSideMission(sm.id);
+    div.appendChild(btn);
+    sideGrid.appendChild(div);
+  });
+
+  const houseGrid = document.getElementById('house-upgrades-grid');
+  houseGrid.innerHTML = '';
+  HOUSE_UPGRADES.forEach((up) => {
+    const owned = safeHouse.houseLevel >= up.level;
+    const div = document.createElement('div');
+    div.className = 's-item' + (owned ? ' owned' : '');
+    div.innerHTML = `<div><div class="s-name">${up.title}</div><div class="s-desc">${up.desc}</div></div>`;
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 's-buy' + (owned ? ' equip' : '');
+    btn.textContent = owned ? 'مُثبّت في المنزل' : `تطوير (${up.cost} CP)`;
+    btn.disabled = owned || state.cash < up.cost || safeHouse.houseLevel < up.level - 1;
+    btn.onclick = () => {
+      if (state.cash >= up.cost && safeHouse.houseLevel < up.level) {
+        state.cash -= up.cost;
+        safeHouse.setHouseLevel(up.level);
+        saveCareer(state.cash, state.kills, false, 0, safeHouse.houseLevel);
+        audio.play('mission_complete', { volume: 0.85 });
+        showToast(`تم ترقية المنزل الآمن إلى المستوى ${up.level}`, '#4ade80');
+        updateHUD();
+        renderMissionModal();
+      }
+    };
+    div.appendChild(btn);
+    houseGrid.appendChild(div);
+  });
+}
+
+function toggleMissionModal(force) {
+  if (phase !== 'play' || noteOpen || state.sleeping) return;
+  missionModalOpen = (typeof force === 'boolean') ? force : !missionModalOpen;
+  document.getElementById('mission-modal').style.display = missionModalOpen ? 'flex' : 'none';
+  if (missionModalOpen) {
+    shopOpen = false;
+    document.getElementById('shop-modal').style.display = 'none';
+    mouseDown = false; mouseAds = false; touchAds = false; touchFiring = false; state.ads = false;
+    document.exitPointerLock?.();
+    renderMissionModal();
+  } else if (!isTouch && !gamepad.connected) {
+    canvas.requestPointerLock?.();
+  }
+}
+
+// ==================== ENDLESS MODE & TUTI SIEGE ====================
+function startEndlessWave(waveNum) {
+  state.endlessWave = waveNum;
+  state.endlessSpawnLeft = 4 + waveNum * 2;
+  state.endlessTimer = 1.5;
+  audio.play('wave_horn', { volume: 0.9 });
+  gamepad.rumble(260, 0.5, 0.8);
+  const modes = ['clear', 'haboob', 'storm', 'apocalypse'];
+  weather.setMode(modes[Math.floor((waveNum - 1) / 2) % modes.length], true);
+  document.getElementById('chapter-badge').textContent = `موجة المقرن #${waveNum}`;
+  document.getElementById('obj-text').textContent = `اصمد واقضِ على وحوش الموجة #${waveNum} — منزلك الآمن مفتوح للراحة والتجهيز`;
+  showSub(`الموجة #${waveNum}`, `استعد! وحوش جديدة تندفع في شوارع الخرطوم وتوتي.`, 4600);
+  if (waveNum > 1) addCash(waveNum * 75, `نجوت من الموجة #${waveNum - 1}`);
+  if (waveNum % 5 === 0) {
+    document.getElementById('boss-wrap').style.display = 'block';
+    document.getElementById('boss-fill').style.width = '100%';
+    monsters.spawn('boss', -2, -65);
+  }
+}
+
+function updateEndlessMode(dt) {
+  if (gameMode !== 'endless') return;
+  const alive = monsters.monsters.filter((m) => !m.dead).length;
+  if (state.endlessSpawnLeft > 0) {
+    state.endlessTimer -= dt;
+    if (state.endlessTimer <= 0 && alive < 9) {
+      state.endlessTimer = Math.max(1.2, 3.2 - state.endlessWave * 0.15);
+      state.endlessSpawnLeft--;
+      const spot = physics.resolveHorizontal(-4 + (Math.random() - 0.5) * 20, -35 - Math.random() * 90, 0.6);
+      const roll = Math.random();
+      monsters.spawn(roll < 0.22 && state.endlessWave >= 2 ? 'impostor' : (roll < 0.55 ? 'mimic' : 'stalker'), spot.x, spot.z);
+    }
+  } else if (alive === 0) {
+    document.getElementById('boss-wrap').style.display = 'none';
+    startEndlessWave(state.endlessWave + 1);
+  }
 }
 
 function startTutiSiege(broadcast = true) {
-  if (gameMode !== 'story' || state.siegeStarted || state.chapter !== 4) return;
+  if (gameMode !== 'story' || state.siegeStarted || state.mission !== 4) return;
   state.siegeStarted = true;
   state.beaconCharge = 0;
   state.waveTimer = 2.0;
   worldRefs.beacon.collected = true;
   worldRefs.beacon.orb.material.color.setHex(0x38bdf8);
   worldRefs.beacon.orbGlow.material.map = textures.glowCyan;
-
   document.getElementById('charge-wrap').style.display = 'block';
   updateChargeBarUI();
   audio.play('siren', { volume: 0.72 });
   gamepad.rumble(250, 0.5, 0.75);
-
   const isCoop = coop.isOnline && coop.connected;
-  showSub(
-    '📡 حصار جزيرة توتي!',
-    isCoop
-      ? 'المحطة بدأت تشحن! تحذير: رصدنا «صدى مقلّد» نسخ لبس وصوت صديقك على الجزيرة — دافعوا عن المحطة!'
-      : 'المحطة بدأت تشحن (0% → 100%)! الأصداء بتهجم من كبري توتي — اصمد 35 ثانية!',
-    6500,
-    true
-  );
-
+  showSub('حصار محطة جزيرة توتي', isCoop ? 'المحطة تشحن (0% إلى 100%) — احذر الصدى المقلّد لشكل وصوت شريكك!' : 'المحطة تشحن (0% إلى 100%) — دافع عن البرج لمدة 35 ثانية!', 6500, true);
   monsters.spawn('stalker', -120, -144);
   monsters.spawn('stalker', -120, -156);
-  if (isCoop && !state.impostorSpawned) {
-    state.impostorSpawned = true;
-    monsters.spawn('impostor', -116, -150);
-  } else {
-    monsters.spawn('mimic', -116, -150);
-  }
+  if (isCoop && !state.impostorSpawned) { state.impostorSpawned = true; monsters.spawn('impostor', -116, -150); }
+  else monsters.spawn('mimic', -116, -150);
   if (broadcast) coop.sendChapter(4, 0, true);
+}
+
+let lastChargeNet = 0;
+function updateChapter4Siege(dt, elapsed) {
+  if (gameMode !== 'story' || state.mission !== 4 || !state.siegeStarted) return;
+  const focusPos = vehicles.activeVehicle ? vehicles.activeVehicle.mesh.position : state.pos;
+  const distToBeacon = Math.hypot(focusPos.x - worldRefs.beacon.pos.x, focusPos.z - worldRefs.beacon.pos.z);
+  const chargeRate = distToBeacon < 34 ? (100 / 35) : (100 / 48);
+
+  if (!coop.connected || coop.isHost) {
+    state.beaconCharge = Math.min(100, state.beaconCharge + chargeRate * dt);
+    updateChargeBarUI();
+    if (coop.connected && elapsed - lastChargeNet > 0.35) {
+      lastChargeNet = elapsed;
+      coop.sendChapter(4, state.beaconCharge, true);
+    }
+    state.waveTimer -= dt;
+    if (state.waveTimer <= 0 && monsters.monsters.length < 7) {
+      state.waveTimer = 9.0;
+      const sz = -150 + (Math.random() > 0.5 ? 1 : -1) * (8 + Math.random() * 10);
+      monsters.spawn(Math.random() < 0.45 ? 'mimic' : 'stalker', -114, sz);
+    }
+    if (state.beaconCharge >= 100) {
+      audio.play('mission_complete', { volume: 0.9 });
+      addCash(MAIN_MISSIONS[4].rewardCp, 'اكتمل شحن محطة توتي');
+      advanceToMission(5, true);
+    }
+  }
 }
 
 function startDawnCutscene(broadcast = true) {
@@ -764,7 +1004,7 @@ function startDawnCutscene(broadcast = true) {
   phase = 'cutscene';
   state.cutsceneTimer = 0;
   mouseDown = false; mouseAds = false; touchAds = false; touchFiring = false; state.ads = false;
-  shopOpen = false; noteOpen = false;
+  shopOpen = false; noteOpen = false; missionModalOpen = false;
   document.exitPointerLock?.();
 
   weather.setMode('clear', false);
@@ -777,27 +1017,27 @@ function startDawnCutscene(broadcast = true) {
   document.getElementById('touch-controls').style.display = 'none';
   document.getElementById('interact-prompt').style.display = 'none';
   document.getElementById('shop-modal').style.display = 'none';
+  document.getElementById('mission-modal').style.display = 'none';
   weaponRig.visible = false;
   playerAvatar.root.visible = false;
 
-  audio.play('cash', { volume: 1.0 });
+  audio.play('mission_complete', { volume: 1.0 });
   gamepad.rumble(500, 0.5, 0.8);
-  showSub('🌅 فجر الخرطوم وتوتي — 05:30', 'انغلق الصدع فوق برج الفاتح! تحركت الساعة بعد 00:00 وعاد النيل يجري من جديد!', 5600, true);
+  showSub('فجر الخرطوم — 05:30', 'انغلق الصدع فوق برج الفاتح، وعادت مياه النيل للجريان تحت شمس الصباح.', 5600, true);
   if (broadcast) coop.sendVictory();
 }
 
-// ==================== PERSPECTIVE TOGGLE (1ST PERSON ⇄ 3RD PERSON) ====================
+// ==================== CAMERA PERSPECTIVE & VEHICLES ====================
 function toggleCameraPerspective() {
   if (vehicles.activeVehicle) return;
   state.thirdPerson = !state.thirdPerson;
   audio.playClick();
   const btn = document.getElementById('cam-hud-btn');
-  btn.textContent = state.thirdPerson ? '🎥 منظور 3rd' : '🎥 منظور 1st';
+  btn.textContent = state.thirdPerson ? 'منظور 3rd' : '1st / 3rd';
   btn.classList.toggle('on-pill', state.thirdPerson);
-  showToast(state.thirdPerson ? '🎥 منظور الشخص الثالث (GTA V)' : '🎥 منظور الشخص الأول (FPS)', '#93c5fd');
+  showToast(state.thirdPerson ? 'منظور الشخص الثالث' : 'منظور الشخص الأول', '#93c5fd');
 }
 
-// ==================== VEHICLE ENTER / EXIT ====================
 function enterVehicle(v) {
   if (!v || vehicles.activeVehicle) return;
   vehicles.enter(v);
@@ -809,12 +1049,12 @@ function enterVehicle(v) {
   document.getElementById('crosshair-wrap').style.display = 'none';
   document.getElementById('scope-overlay').style.display = 'none';
   document.getElementById('veh-hud').style.display = 'block';
-  document.getElementById('veh-name').textContent = v.kind === 'hilux' ? `🛻 ${v.name}` : `🛺 ${v.name}`;
+  document.getElementById('veh-name').textContent = v.name;
   if (isTouch) {
     document.getElementById('touch-controls').style.display = 'none';
     document.getElementById('drive-touch').style.display = 'block';
   }
-  showToast(`🔑 ركبت ${v.name} — ادهس الوحوش!`, '#ffcf6e');
+  showToast(`ركبت ${v.name}`, '#e5c37e');
 }
 
 function exitActiveVehicle() {
@@ -829,23 +1069,48 @@ function exitActiveVehicle() {
     document.getElementById('drive-touch').style.display = 'none';
     document.getElementById('touch-controls').style.display = 'block';
   }
-  showToast('🚶 نزلت من المركبة', '#93c5fd');
 }
 
 // ==================== UI HELPERS ====================
+let lastBridgeWarn = 0;
+function updateWaypointAndLocation() {
+  const focusPos = vehicles.activeVehicle ? vehicles.activeVehicle.mesh.position : state.pos;
+  document.getElementById('loc-badge').textContent = physics.getDistrictName(focusPos.x, focusPos.z);
+  if (!physics.bridgeUnlocked && focusPos.x < -8.2 && focusPos.z < -140 && focusPos.z > -160) {
+    const nowMs = performance.now();
+    if (nowMs - lastBridgeWarn > 4200) {
+      lastBridgeWarn = nowMs;
+      showToast('بوابة كبري توتي مغلقة — أكمل المهمة 3 (مفتاح المسلّة) لفتح العبور', '#facc15');
+    }
+  }
+  const inHome = safeHouse.isInsideSafeZone(focusPos.x, focusPos.z);
+  document.getElementById('safezone-tag').style.display = inHome ? 'inline-block' : 'none';
+
+  const wp = getActiveObjectivePosition();
+  if (wp && worldRefs.waypointBeam) {
+    const showBeam = gameMode === 'story' && state.mission <= 4 && !state.siegeStarted;
+    worldRefs.waypointBeam.visible = showBeam;
+    if (showBeam) {
+      worldRefs.waypointBeam.position.set(wp.x, 21, wp.z);
+      worldRefs.waypointBeam.material.color.setHex(state.mission === 4 ? 0x4ade80 : 0x38bdf8);
+    }
+    const distM = Math.round(Math.hypot(wp.x - focusPos.x, wp.z - focusPos.z));
+    document.getElementById('dist-badge').textContent = `الهدف: ${distM}م`;
+  }
+}
+
 function updatePerkBadgesUI() {
   const el = document.getElementById('perk-pills');
   if (!el) return;
   let htmlStr = '';
-  if (perks.hasJabana) htmlStr += '<span class="perk-tag">☕ قهوة جبنة</span>';
-  if (perks.hasShai) htmlStr += '<span class="perk-tag shai">🍵 شاي مقنّن</span>';
-  if (state.goldSkin) htmlStr += '<span class="perk-tag">✨ سكن كوش</span>';
+  if (perks.hasJabana) htmlStr += '<span class="perk-tag">قهوة جبنة</span>';
+  if (perks.hasShai) htmlStr += '<span class="perk-tag shai">شاي مقنّن</span>';
+  if (state.goldSkin) htmlStr += '<span class="perk-tag">سكن كوش</span>';
   el.innerHTML = htmlStr;
 }
 
 function updateHUD() {
   document.getElementById('cash-val').textContent = state.cash;
-  document.getElementById('c-cells').textContent = `${state.cells}/3`;
   document.getElementById('c-notes').textContent = `${state.notes}/4`;
   document.getElementById('c-kills').textContent = state.kills;
   document.getElementById('c-nades').textContent = state.nades;
@@ -859,14 +1124,14 @@ function updateHUD() {
 }
 
 let toastTimer = null;
-function showToast(txt, col = '#fde047') {
+function showToast(txt, col = '#e5c37e') {
   const el = document.getElementById('combat-toast');
   el.textContent = txt;
   el.style.color = col;
   el.style.opacity = '1';
   el.style.transform = 'translate(-50%, -8px)';
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => { el.style.opacity = '0'; el.style.transform = 'translate(-50%, 0)'; }, 1100);
+  toastTimer = setTimeout(() => { el.style.opacity = '0'; el.style.transform = 'translate(-50%, 0)'; }, 1150);
 }
 
 function flashScreen(rgba) {
@@ -900,7 +1165,7 @@ function showSub(speaker, text, dur = 5200, speakRadio = false) {
 function addCash(amount, reason = '') {
   state.cash += amount;
   updateHUD();
-  if (reason) showToast(`${reason}  +${amount} CP 💰`, '#fde047');
+  if (reason) showToast(`${reason}  +${amount} CP`, '#e5c37e');
 }
 
 // ==================== WEAPONS & COMBAT ====================
@@ -919,17 +1184,16 @@ function cycleWeapon() {
   const owned = wpnOrder.filter((k) => weapons[k].owned);
   if (owned.length <= 1) return;
   selectWeapon(owned[(owned.indexOf(currentWpn.id) + 1) % owned.length]);
-  showToast(`🔫 ${currentWpn.name}`, '#ffcf6e');
+  showToast(currentWpn.name, '#e5c37e');
 }
 
 function startReload() {
   if (vehicles.activeVehicle || state.reloading || currentWpn.mag === currentWpn.magSize || currentWpn.reserve <= 0) return;
   state.reloading = true;
-  // Sudanese Jabana Coffee Perk makes reload 50% faster!
   state.reloadTimer = perks.hasJabana ? 0.62 : 1.22;
   state.ads = false;
   audio.play('reload', { volume: 0.85, rate: perks.hasJabana ? 1.45 : 1.0 });
-  document.getElementById('wpn-name').textContent = perks.hasJabana ? '☕ تعمير فائق...' : 'جاري التعمير...';
+  document.getElementById('wpn-name').textContent = 'جاري التعمير...';
 }
 
 function useMedkit() {
@@ -938,7 +1202,7 @@ function useMedkit() {
   state.hp = Math.min(state.maxHp, state.hp + (perks.hasShai ? 90 : 55));
   audio.play('cash', { volume: 0.7 });
   flashScreen('rgba(34, 197, 94, 0.45)');
-  showToast('➕ تم استخدام الإسعاف!', '#4ade80');
+  showToast('تم استخدام حقيبة الإسعاف', '#86efac');
   updateHUD();
 }
 
@@ -963,7 +1227,7 @@ function triggerDash() {
 }
 
 function throwGrenade() {
-  if (phase !== 'play' || shopOpen || noteOpen || state.downed || vehicles.activeVehicle || state.nades <= 0) return;
+  if (phase !== 'play' || shopOpen || noteOpen || missionModalOpen || state.downed || vehicles.activeVehicle || state.nades <= 0) return;
   state.nades--;
   updateHUD();
   audio.play('dash', { volume: 0.65 });
@@ -974,6 +1238,7 @@ function throwGrenade() {
 
   physics.spawnGrenade(origin, dir, (blastPos) => {
     audio.play('explosion', { volume: 1.0, pitchVar: 0.05 });
+    citizens.triggerGunfirePanic(blastPos);
     gamepad.rumble(320, 0.75, 1.0);
     state.shake = 0.11;
     fxLight.color.setHex(0xff5a00);
@@ -1011,7 +1276,7 @@ function handleMonsterDamageUI(monster, killed, isHead, enragedNow = false, wasR
       audio.play('boss_roar', { volume: 1.0 });
       gamepad.rumble(420, 0.8, 1.0);
       state.shake = 0.1;
-      showSub('🔥 غضب ملِك الصدع!', 'استعرّت عاصفة الصدع الحمراء وتضاعفت سرعة الزعيم!', 5500, true);
+      showSub('تحذير المقرن', 'اشتدت عاصفة الصدع وتضاعفت سرعة ملِك الصدع الكوشي!', 5500, true);
       monsters.spawn('mimic', -128, -138);
       monsters.spawn('mimic', -128, -162);
     }
@@ -1021,10 +1286,17 @@ function handleMonsterDamageUI(monster, killed, isHead, enragedNow = false, wasR
   state.kills++;
   const bonus = isHead ? 40 : (wasRoadkill ? 30 : 0);
   audio.play('cash', { volume: 0.72 });
-  const msg = wasRoadkill
-    ? '🛻 دهس أسطوري بالمركبة!'
-    : (monster.kind === 'impostor' ? '👤 كشفت ودمّرت الصدى المقلّد!' : (isHead ? '💀 إصابة رأس قاتلة!' : '👹 سقط الوحش!'));
+  const msg = wasRoadkill ? 'قضاء بالمركبة' : (monster.kind === 'impostor' ? 'تدمير الصدى المقلّد' : (isHead ? 'إصابة رأس قاتلة' : 'تم القضاء على الهدف'));
   addCash(monster.cashReward + bonus, msg);
+
+  // Side Mission: Clear Souq Al-Arabi progress!
+  if (state.activeSide && state.activeSide.id === 'side_clear_souq') {
+    state.activeSide.kills++;
+    updateSideMissionPill();
+    if (state.activeSide.kills >= state.activeSide.goal) {
+      completeSideMission(240, 'تطهير زقاق السوق العربي');
+    }
+  }
 
   if (monster.kind !== 'boss' && Math.random() < 0.5) {
     spawnPickup(Math.random() < 0.72 ? 'ammo' : 'med', new THREE.Vector3(monster.mesh.position.x, 0.42, monster.mesh.position.z));
@@ -1032,12 +1304,12 @@ function handleMonsterDamageUI(monster, killed, isHead, enragedNow = false, wasR
   if (monster.kind === 'boss') {
     document.getElementById('boss-wrap').style.display = 'none';
     if (gameMode === 'story') startDawnCutscene(true);
-    else showToast('🏆 تم إسقاط زعيم الموجة! (+500 CP)', '#4ade80');
+    else showToast('تم إسقاط زعيم الموجة (+500 CP)', '#86efac');
   }
 }
 
 function fireWeapon() {
-  if (phase !== 'play' || shopOpen || noteOpen || state.downed || vehicles.activeVehicle || state.reloading || state.fireCd > 0) return;
+  if (phase !== 'play' || shopOpen || noteOpen || missionModalOpen || state.downed || vehicles.activeVehicle || state.reloading || state.fireCd > 0) return;
   if (currentWpn.mag <= 0) { audio.playClick(); startReload(); return; }
 
   currentWpn.mag--;
@@ -1045,6 +1317,7 @@ function fireWeapon() {
   state.recoil = currentWpn.recoilAmt;
   state.shake = 0.017 * currentWpn.recoilAmt;
   audio.play(currentWpn.id, { volume: 0.92, pitchVar: 0.035 });
+  citizens.triggerGunfirePanic(state.pos);
   gamepad.rumble(currentWpn.id === 'akm' ? 65 : 150, 0.35, currentWpn.id === 'akm' ? 0.4 : 0.85);
   updateHUD();
 
@@ -1055,11 +1328,9 @@ function fireWeapon() {
   const mFlash = wpnMeshes[currentWpn.id].userData.flash;
   mFlash.visible = !state.thirdPerson;
   const muzzlePos = new THREE.Vector3();
-  if (state.thirdPerson) {
-    muzzlePos.copy(state.pos).add(new THREE.Vector3(0, -0.15, 0));
-  } else {
-    mFlash.getWorldPosition(muzzlePos);
-  }
+  if (state.thirdPerson) muzzlePos.copy(state.pos).add(new THREE.Vector3(0, -0.15, 0));
+  else mFlash.getWorldPosition(muzzlePos);
+
   fxLight.color.setHex(currentWpn.id === 'sniper' ? 0x38bdf8 : 0xffb84d);
   fxLight.position.copy(muzzlePos);
   fxLight.intensity = 32;
@@ -1078,10 +1349,13 @@ function fireWeapon() {
     const sy = (Math.random() - 0.5) * currentWpn.spread * spreadScale;
     raycaster.setFromCamera(new THREE.Vector2(sx, sy), camera);
 
-    const hits = raycaster.intersectObjects(monsters.hitboxes, false);
+    const rawHits = raycaster.intersectObjects(monsters.hitboxes, false);
+    // In 3rd-Person, ignore hits behind the player's avatar (between chase camera and player)!
+    const minHitDist = (state.thirdPerson && !(state.ads && currentWpn.id === 'sniper')) ? 2.1 : 0.1;
+    const hits = rawHits.filter((h) => h.distance >= minHitDist && h.distance < 98);
     let hitHandled = false;
 
-    if (hits.length > 0 && hits[0].distance < 98) {
+    if (hits.length > 0) {
       const hitList = currentWpn.pierce ? hits.slice(0, 3) : [hits[0]];
       const seen = new Set();
       for (const h of hitList) {
@@ -1142,13 +1416,13 @@ function fireWeapon() {
   if (currentWpn.mag === 0 && currentWpn.reserve > 0) startReload();
 }
 
-// ==================== CASHPOINT SHOP (WITH KUSHITE GOLD WEAPON SKIN!) ====================
+// ==================== ARMORY SHOP (CLEAN AAA LABELS) ====================
 function renderShop() {
   document.getElementById('shop-cash').textContent = state.cash;
   const grid = document.getElementById('shop-grid');
   const catalog = [
     {
-      name: '🔫 شوتقن المقرن (M870)', desc: '6 شظايا مدمّرة قريبة المدى ودفع للوحوش',
+      name: 'شوتقن المقرن (M870)', desc: '6 شظايا قريبة المدى بضرر مرتفع ودفع قوي للخصم',
       cost: weapons.shotgun.cost, owned: weapons.shotgun.owned, active: currentWpn.id === 'shotgun',
       action: () => {
         if (weapons.shotgun.owned) { selectWeapon('shotgun'); renderShop(); return; }
@@ -1159,7 +1433,7 @@ function renderShop() {
       }
     },
     {
-      name: '🎯 قناصة كوش (منظار x2.5)', desc: 'اختراق الوحوش + ضرر رأس أسطوري على الزعيم',
+      name: 'قناصة كوش (منظار 2.5x)', desc: 'اختراق الأهداف مع ضرر رأس مضاعف للزعيم',
       cost: weapons.sniper.cost, owned: weapons.sniper.owned, active: currentWpn.id === 'sniper',
       action: () => {
         if (weapons.sniper.owned) { selectWeapon('sniper'); renderShop(); return; }
@@ -1170,22 +1444,18 @@ function renderShop() {
       }
     },
     {
-      name: '✨ سكن كوش الذهبي', desc: 'يطلي جميع أسلحتك بذهب كوش المنقوش +15% سرعة إطلاق',
+      name: 'طلاء كوش الذهبي', desc: 'طلاء ذهبي منقوش لجميع الأسلحة مع زيادة +15% في سرعة الإطلاق',
       cost: 350, owned: state.goldSkin, isUpgrade: true,
       action: () => {
         if (!state.goldSkin && state.cash >= 350) {
-          state.cash -= 350;
-          state.goldSkin = true;
-          applyGoldSkin();
-          playerAvatar.setGoldSkin(true, textures.gunKushGold);
-          audio.play('perk_drink');
-          showToast('✨ تم تجهيز سكن كوش الذهبي لجميع الأسلحة!', '#fde047');
-          renderShop();
+          state.cash -= 350; state.goldSkin = true;
+          applyGoldSkin(); playerAvatar.setGoldSkin(true, textures.gunKushGold);
+          audio.play('perk_drink'); showToast('تم تجهيز طلاء كوش الذهبي', '#e5c37e'); renderShop();
         }
       }
     },
     {
-      name: `⚡ تطوير الضرر (م${state.dmgLevel})`, desc: 'يزيد قوة طلقات جميع أسلحتك +25%',
+      name: `تطوير الضرر (المستوى ${state.dmgLevel})`, desc: 'يرفع قوة الطلقات لجميع الأسلحة بنسبة +25%',
       cost: 180 * state.dmgLevel, owned: state.dmgLevel >= 4, isUpgrade: true,
       action: () => {
         const c = 180 * state.dmgLevel;
@@ -1196,7 +1466,7 @@ function renderShop() {
       }
     },
     {
-      name: '🛡️ درع تكتيكي (+50)', desc: 'يمتص 65% من ضربات مخالب الوحوش قبل صحتك',
+      name: 'درع تكتيكي (+50)', desc: 'يمتص 65% من أضرار الهجمات قبل الصحة',
       cost: 90, owned: state.armor >= state.maxArmor, isUpgrade: true,
       action: () => {
         if (state.cash >= 90 && state.armor < state.maxArmor) {
@@ -1206,7 +1476,7 @@ function renderShop() {
       }
     },
     {
-      name: '📦 ذخيرة + قنابل + علاج', desc: 'تعبئة كاملة للذخيرة + 2 قنبلة + 1 إسعاف',
+      name: 'حزمة إمدادات كاملة', desc: 'تعبئة احتياطي الذخيرة + 2 قنبلة شظايا + حقيبة إسعاف',
       cost: 120, owned: false,
       action: () => {
         if (state.cash >= 120) {
@@ -1225,7 +1495,7 @@ function renderShop() {
     const card = document.createElement('div');
     card.className = 's-item' + (it.owned ? ' owned' : '') + (gamepad.connected && idx === shopFocusIdx ? ' pad-focus' : '');
     const done = it.owned && it.isUpgrade;
-    const label = it.active ? 'مُجهّز حالياً ✓' : (it.owned ? (done ? 'مكتمل ✓' : 'تجهيز السلاح') : `شراء (${it.cost} CP)`);
+    const label = it.active ? 'مُجهّز حالياً' : (it.owned ? (done ? 'مكتمل' : 'تجهيز السلاح') : `شراء (${it.cost} CP)`);
     const disabled = it.active || done || (!it.owned && state.cash < it.cost);
     card.innerHTML = `<div><div class="s-name">${it.name}</div><div class="s-desc">${it.desc}</div></div>`;
     const btn = document.createElement('button');
@@ -1242,10 +1512,12 @@ function renderShop() {
 }
 
 function toggleShop(force) {
-  if (phase !== 'play' || noteOpen) return;
+  if (phase !== 'play' || noteOpen || state.sleeping) return;
   shopOpen = (typeof force === 'boolean') ? force : !shopOpen;
   document.getElementById('shop-modal').style.display = shopOpen ? 'flex' : 'none';
   if (shopOpen) {
+    missionModalOpen = false;
+    document.getElementById('mission-modal').style.display = 'none';
     mouseDown = false; mouseAds = false; touchAds = false; touchFiring = false; state.ads = false;
     document.exitPointerLock?.();
     renderShop();
@@ -1261,15 +1533,13 @@ function closeLoreNote() {
 }
 document.getElementById('close-note-btn').onclick = closeLoreNote;
 
-// ==================== INTERACTIONS (PICKUPS, PERK KIOSKS, CASSETTES, BEACON & VEHICLES) ====================
-let activePickup = null;
-let nearPerk = null;
-let nearVehicle = null;
+// ==================== UNIFIED CONTEXT INTERACTION (SAFE HOUSE, NPCs, PICKUPS, PERKS, VEHICLES) ====================
+let activeAction = null;
 let lastPromptText = '';
 
 function checkInteractables() {
   if (vehicles.activeVehicle) {
-    activePickup = null; nearPerk = null; nearVehicle = null;
+    activeAction = null;
     if (lastPromptText !== '') {
       lastPromptText = '';
       document.getElementById('interact-prompt').style.display = 'none';
@@ -1278,71 +1548,146 @@ function checkInteractables() {
     return;
   }
 
-  activePickup = null;
-  let best = 4.2;
+  activeAction = null;
+
+  // 1. Check Pickups & Auto-collect Supplies
+  let bestPickup = null;
+  let bestDist = 4.2;
   for (let i = 0; i < pickups.length; i++) {
     const p = pickups[i];
-    if (p.collected) continue;
-    if (p.type === 'cell' && (gameMode === 'endless' || p.chapterReq > state.chapter)) continue;
+    if (p.collected || (p.mesh && !p.mesh.visible)) continue;
     if (p.type === 'beacon' && gameMode === 'endless') continue;
     const d = Math.hypot(state.pos.x - p.pos.x, state.pos.z - p.pos.z);
     if ((p.type === 'ammo' || p.type === 'med') && d < 2.2) {
       collectPickup(p);
       continue;
     }
-    if (d < best) { best = d; activePickup = p; }
+    if (d < bestDist) { bestDist = d; bestPickup = p; }
   }
 
-  nearPerk = !activePickup ? perks.findNearby(state.pos, 4.2) : null;
-  nearVehicle = (!activePickup && !nearPerk) ? vehicles.findNearest(state.pos, 4.6) : null;
+  if (bestPickup) {
+    activeAction = { kind: 'pickup', ref: bestPickup, label: bestPickup.label };
+  } else {
+    // 2. Check Safe House Interactive Stations (Beds, Gate, Generator, Mission Desk, Wardrobe)
+    const houseAct = safeHouse.findNearbyAction(state.pos);
+    if (houseAct) {
+      let lbl = houseAct.label;
+      if (houseAct.type === 'house_gate') lbl = safeHouse.gateOpen ? 'إغلاق بوابة الحوش الحديدية' : 'فتح بوابة الحوش الحديدية';
+      else if (houseAct.type === 'house_gen') lbl = safeHouse.generatorFueled ? 'مولّد المنزل يعمل بكفاءة' : `تزويد المولّد بالوقود (${state.fuelCans}/2 جالون)`;
+      activeAction = { kind: 'house', ref: houseAct, label: lbl };
+    }
+    // 3. Check Street NPCs & Rescue Target Salem
+    if (!activeAction) {
+      const npcAct = citizens.findNearbyInteractable(state.pos, 4.0);
+      if (npcAct) activeAction = { kind: 'npc', ref: npcAct, label: npcAct.label };
+    }
+    // 4. Check Sudanese Perk Kiosks
+    if (!activeAction) {
+      const perkAct = perks.findNearby(state.pos, 4.2);
+      if (perkAct) activeAction = { kind: 'perk', ref: perkAct, label: perkAct.label };
+    }
+    // 5. Check Drivable Vehicles (Hilux / Raksha)
+    if (!activeAction) {
+      const veh = vehicles.findNearest(state.pos, 4.6);
+      if (veh) activeAction = { kind: 'vehicle', ref: veh, label: `قيادة ${veh.name}` };
+    }
+  }
 
   const keyHint = isTouch ? '' : (gamepad.connected ? '[△] ' : '[E] ');
-  let txt = '';
-  if (activePickup) txt = `${keyHint}${activePickup.label}`;
-  else if (nearPerk) txt = `${keyHint}${nearPerk.label}`;
-  else if (nearVehicle) txt = `${keyHint}قيادة ${nearVehicle.name} 🛻`;
-
+  const txt = activeAction ? `${keyHint}${activeAction.label}` : '';
   if (txt !== lastPromptText) {
     lastPromptText = txt;
     const pr = document.getElementById('interact-prompt');
     const ti = document.getElementById('t-interact');
-    if (txt) {
-      pr.textContent = txt;
-      pr.style.display = 'block';
-      ti.textContent = nearVehicle ? 'قيادة 🛻' : (nearPerk ? 'شراء ☕' : 'التقاط');
-      ti.style.display = 'flex';
-    } else {
-      pr.style.display = 'none';
-      ti.style.display = 'none';
-    }
+    if (txt) { pr.textContent = txt; pr.style.display = 'block'; ti.style.display = 'flex'; }
+    else { pr.style.display = 'none'; ti.style.display = 'none'; }
   }
 }
 
 function handleContextInteract() {
   if (vehicles.activeVehicle) { exitActiveVehicle(); return; }
-  if (activePickup) { collectPickup(activePickup); return; }
-  if (nearPerk) {
-    if (state.cash < nearPerk.cost) {
-      audio.playClick();
-      showToast(`⚠️ تحتاج ${nearPerk.cost} CP لشراء هذه التقوية!`, '#fca5a5');
-      return;
+  if (!activeAction) return;
+
+  if (activeAction.kind === 'pickup') {
+    collectPickup(activeAction.ref);
+  } else if (activeAction.kind === 'house') {
+    const h = activeAction.ref;
+    if (h.type === 'house_gate') {
+      const isOpen = safeHouse.toggleGate();
+      if (!isOpen) {
+        const res = physics.resolveHorizontal(state.pos.x, state.pos.z, 0.52);
+        state.pos.x = res.x; state.pos.z = res.z;
+      }
+      coop.sendGate(isOpen);
+      showToast(isOpen ? 'تم فتح بوابة الحوش' : 'تم تأمين وإغلاق بوابة الحوش', '#e5c37e');
+    } else if (h.type === 'house_bed') {
+      beginSleepAttempt();
+    } else if (h.type === 'house_desk') {
+      toggleMissionModal(true);
+    } else if (h.type === 'house_armory') {
+      safeHouse.outfitIndex = (safeHouse.outfitIndex + 1) % 3;
+      const outfitName = playerAvatar.setOutfit(safeHouse.outfitIndex);
+      if (safeHouse.houseLevel >= 3) {
+        weapons.akm.reserve = Math.max(weapons.akm.reserve, 150);
+        weapons.shotgun.reserve = Math.max(weapons.shotgun.reserve, 36);
+        weapons.sniper.reserve = Math.max(weapons.sniper.reserve, 25);
+        audio.play('reload', { volume: 0.75 });
+        showToast(`تم تغيير الزي إلى «${outfitName}» وتعبئة الذخيرة مجاناً`, '#86efac');
+      } else {
+        audio.playClick();
+        showToast(`تم تغيير الزي إلى «${outfitName}» (اضغط P للشخص الثالث)`, '#93c5fd');
+      }
+      updateHUD();
+    } else if (h.type === 'house_gen') {
+      if (safeHouse.generatorFueled) {
+        showToast('المولّد يعمل بالفعل ويضيء الحوش', '#86efac');
+      } else if (state.fuelCans >= 2) {
+        safeHouse.setGeneratorFueled(true);
+        audio.play('mission_complete', { volume: 0.95 });
+        addCash(MAIN_MISSIONS[1].rewardCp, 'تم تشغيل مولّد المنزل الآمن');
+        if (gameMode === 'story' && state.mission === 1) advanceToMission(2, true);
+      } else {
+        audio.playClick();
+        showToast(`تحتاج إلى جالوني وقود من السوق العربي (معك ${state.fuelCans}/2)`, '#facc15');
+      }
     }
-    state.cash -= nearPerk.cost;
+  } else if (activeAction.kind === 'npc') {
+    const act = activeAction.ref;
+    if (act.type === 'npc_rescue') {
+      act.ref.following = true;
+      audio.play('radio_beep', { volume: 0.65 });
+      updateMissionHUD();
+      showSub('الناجي سالم', 'شكراً لوصولك! سأتبعك الآن — أركبني في البوكس أو تحرك أمامي نحو منزلك الآمن في شارع النيل!', 5800);
+    } else if (act.type === 'npc_talk') {
+      const c = act.ref;
+      if (c.id === 'tariq' && state.activeSide && state.activeSide.id === 'side_med_delivery' && state.activeSide.hasCrate) {
+        completeSideMission(260, 'توصيل الأدوية للدكتور طارق');
+        showSub('د. طارق', 'وصلت في الوقت المناسب! هذه مكافأتك بالكاش بوينت.', 4500);
+      } else if (c.id === 'tariq' && !state.activeSide) {
+        startSideMission('side_med_delivery');
+      } else {
+        showSub(c.name, c.dialogue, 5200);
+      }
+    }
+  } else if (activeAction.kind === 'perk') {
+    const pk = activeAction.ref;
+    if (state.cash < pk.cost) { showToast(`تحتاج ${pk.cost} CP لشراء هذه التقوية`, '#fca5a5'); return; }
+    state.cash -= pk.cost;
     audio.play('perk_drink', { volume: 0.95 });
     gamepad.rumble(140, 0.3, 0.5);
-    if (nearPerk.perkId === 'jabana') {
+    if (pk.perkId === 'jabana') {
       perks.hasJabana = true;
-      showSub('☕ قهوة جبنة سودانية أصيلة!', 'نشاط خارق! زادت سرعتك +25% وسرعة التعمير +50% طوال المعركة!', 4800);
+      showSub('قهوة جبنة سودانية', 'زادت سرعتك +25% وسرعة التعمير +50% طوال الجلسة.', 4500);
     } else {
       perks.hasShai = true;
       state.maxHp = 200;
       state.hp = 200;
-      showSub('🍵 شاي مقنّن بالنعناع!', 'تضاعفت صحتك القصوى إلى 200 مع تجدد ذاتي مستمر للصحة!', 4800);
+      showSub('شاي مقنّن بالنعناع', 'تضاعفت صحتك القصوى إلى 200 مع تجدد ذاتي مستمر.', 4500);
     }
     updateHUD();
-    return;
+  } else if (activeAction.kind === 'vehicle') {
+    enterVehicle(activeAction.ref);
   }
-  if (nearVehicle) enterVehicle(nearVehicle);
 }
 
 function collectPickup(p) {
@@ -1350,18 +1695,41 @@ function collectPickup(p) {
     p.collected = true; p.mesh.visible = false;
     weapons.akm.reserve += 36; weapons.shotgun.reserve += 8; weapons.sniper.reserve += 6;
     audio.play('reload', { volume: 0.7 });
-    showToast('🔫 ذخيرة إضافية لجميع الأسلحة', '#ffcf6e');
+    showToast('ذخيرة إضافية لجميع الأسلحة', '#e5c37e');
     updateHUD();
   } else if (p.type === 'med') {
     p.collected = true; p.mesh.visible = false;
     state.meds++;
     audio.play('cash', { volume: 0.7 });
-    showToast('➕ حقيبة إسعاف جديدة', '#4ade80');
+    showToast('حقيبة إسعاف جديدة', '#86efac');
     updateHUD();
+  } else if (p.type === 'fuel') {
+    p.collected = true; p.mesh.visible = false;
+    state.fuelCans++;
+    coop.sendFuel(p.idx);
+    audio.play('cash', { volume: 0.85 });
+    addCash(75, `جالون وقود (${state.fuelCans}/2)`);
+    updateMissionHUD();
+    if (state.fuelCans >= 2) {
+      showSub('الراديو المحلي', 'جمعت جالوني الوقود! عُد الآن إلى حوش منزلك الآمن وشغّل المولّد قبل الغروب.', 5500);
+    }
+  } else if (p.type === 'med_crate') {
+    p.collected = true; p.mesh.visible = false;
+    if (state.activeSide && state.activeSide.id === 'side_med_delivery') {
+      state.activeSide.hasCrate = true;
+      audio.play('cash', { volume: 0.75 });
+      showToast('التقطت صندوق الأدوية — أسرع للدكتور طارق عند الصيدلية!', '#86efac');
+      updateSideMissionPill();
+    }
+  } else if (p.type === 'intel') {
+    p.collected = true; p.mesh.visible = false;
+    audio.play('mission_complete', { volume: 0.95 });
+    addCash(MAIN_MISSIONS[3].rewardCp, 'تم استرجاع ملفات كوش ومفتاح كبري توتي');
+    advanceToMission(4, true);
   } else if (p.type === 'note') {
     p.collected = true; p.mesh.visible = false;
     state.notes++;
-    addCash(75, '📼 شريط قصة!');
+    addCash(75, 'تسجيل صوتي');
     const lore = STORY_CASSETTES[p.idx];
     if (lore) {
       document.getElementById('note-tag').textContent = lore.tag;
@@ -1372,56 +1740,14 @@ function collectPickup(p) {
       mouseDown = false; mouseAds = false; touchAds = false; touchFiring = false; state.ads = false;
       document.exitPointerLock?.();
     }
-  } else if (p.type === 'cell') {
-    if (gameMode !== 'story' || p.chapterReq > state.chapter) return;
-    p.collected = true; p.mesh.visible = false;
-    audio.play('cash', { volume: 0.9 });
-    const reward = p.idx === 0 ? 150 : (p.idx === 1 ? 180 : 220);
-    addCash(reward, p.idx === 2 ? '🗝️ مفتاح كبري توتي + خلية #3!' : `⚡ خلية طاقة #${p.idx + 1}!`);
-    advanceToChapter(state.chapter + 1, true);
   } else if (p.type === 'beacon') {
-    if (gameMode !== 'story') return;
-    if (state.chapter < 4) {
-      audio.playClick();
-      showSub('📡 محطة إرسال توتي', 'أكمل فصول القصة أولاً لتشغيل المحطة!', 3200);
-    } else if (state.chapter === 4 && !state.siegeStarted) {
+    if (gameMode === 'story' && state.mission === 4 && !state.siegeStarted) {
       startTutiSiege(true);
     }
   }
 }
 
-// ==================== CHAPTER 4 TUTI ISLAND SIEGE UPDATER ====================
-let lastChargeNet = 0;
-function updateChapter4Siege(dt, elapsed) {
-  if (gameMode !== 'story' || state.chapter !== 4 || !state.siegeStarted) return;
-
-  const focusPos = vehicles.activeVehicle ? vehicles.activeVehicle.mesh.position : state.pos;
-  const distToBeacon = Math.hypot(focusPos.x - worldRefs.beacon.pos.x, focusPos.z - worldRefs.beacon.pos.z);
-  const chargeRate = distToBeacon < 34 ? (100 / 35) : (100 / 48);
-
-  if (!coop.connected || coop.isHost) {
-    state.beaconCharge = Math.min(100, state.beaconCharge + chargeRate * dt);
-    updateChargeBarUI();
-
-    if (coop.connected && elapsed - lastChargeNet > 0.35) {
-      lastChargeNet = elapsed;
-      coop.sendChapter(4, state.beaconCharge, true);
-    }
-
-    state.waveTimer -= dt;
-    if (state.waveTimer <= 0 && monsters.monsters.length < 7) {
-      state.waveTimer = 9.0;
-      const sz = -150 + (Math.random() > 0.5 ? 1 : -1) * (8 + Math.random() * 10);
-      monsters.spawn(Math.random() < 0.45 ? 'mimic' : 'stalker', -114, sz);
-    }
-
-    if (state.beaconCharge >= 100) {
-      advanceToChapter(5, true);
-    }
-  }
-}
-
-// ==================== DRIVING & ON-FOOT PLAYER UPDATE (FPS + TPS!) ====================
+// ==================== DRIVING & ON-FOOT UPDATE ====================
 function updateDriving(dt, elapsed, pad) {
   let throttle = (keys['KeyW'] || keys['ArrowUp'] || driveTouch.gas) ? 1 : 0;
   let brake    = (keys['KeyS'] || keys['ArrowDown'] || driveTouch.brake) ? 1 : 0;
@@ -1434,7 +1760,7 @@ function updateDriving(dt, elapsed, pad) {
     if (pad.fire) throttle = 1;
     if (pad.ads) brake = 1;
     if (Math.abs(pad.moveX) > 0.05) steer = pad.moveX;
-    if (pad.jump) handbrake = true;
+    if (pad.handbrakeHeld) handbrake = true;
     if (pad.crouch) vehicles.honk();
     if (pad.timeshift) timeShift.toggle();
     if (pad.lookX !== 0) state.driveCamOffset -= pad.lookX * 1.9 * dt;
@@ -1467,13 +1793,38 @@ function updateDriving(dt, elapsed, pad) {
     state.yaw = vehState.rotY + Math.PI;
     document.getElementById('veh-kmh').textContent = String(vehState.kmh);
 
+    // Safe House Garage Auto-Repair when parked in courtyard at Level >= 2!
+    if (safeHouse.houseLevel >= 2 && safeHouse.isInsideSafeZone(vehState.pos.x, vehState.pos.z) && state.hp < state.maxHp) {
+      state.hp = Math.min(state.maxHp, state.hp + 12 * dt);
+      document.getElementById('hp-bar').style.width = `${(state.hp / state.maxHp) * 100}%`;
+    }
+
+    // Auto-board Rescue Target Salem when pulling up beside him in Mission 2!
+    if (citizens.rescueTarget && citizens.rescueTarget.active && !citizens.rescueTarget.following && !citizens.rescueTarget.rescued) {
+      const ds = Math.hypot(vehState.pos.x - citizens.rescueTarget.rig.root.position.x, vehState.pos.z - citizens.rescueTarget.rig.root.position.z);
+      if (ds < 6.5) {
+        citizens.rescueTarget.following = true;
+        audio.play('radio_beep', { volume: 0.65 });
+        updateMissionHUD();
+        showSub('الناجي سالم', 'ركبت معك في المركبة — انطلق سريعاً نحو بوابة منزلك الآمن في شارع النيل!', 5800);
+      }
+    }
+    // Auto-deliver Dr. Tariq medical crate when pulling up to Pharmacy!
+    if (state.activeSide && state.activeSide.id === 'side_med_delivery' && state.activeSide.hasCrate) {
+      const dtariq = Math.hypot(vehState.pos.x - 9.8, vehState.pos.z - (-130));
+      if (dtariq < 6.5) {
+        completeSideMission(260, 'توصيل الأدوية للدكتور طارق');
+        showSub('د. طارق', 'وصلت الإمدادات الطبية في الوقت المناسب — تم تحويل مكافأتك.', 4500);
+      }
+    }
+
+    // Auto-collect mission items when driving close
     for (const p of pickups) {
-      if (p.collected) continue;
-      if (p.type === 'cell' && (gameMode === 'endless' || p.chapterReq > state.chapter)) continue;
+      if (p.collected || (p.mesh && !p.mesh.visible)) continue;
       const d = Math.hypot(vehState.pos.x - p.pos.x, vehState.pos.z - p.pos.z);
-      if (d < 3.6 && p.type !== 'note') {
+      if (d < 3.8 && p.type !== 'note') {
         if (p.type === 'beacon') {
-          if (gameMode === 'story' && state.chapter === 4 && !state.siegeStarted) startTutiSiege(true);
+          if (gameMode === 'story' && state.mission === 4 && !state.siegeStarted) startTutiSiege(true);
         } else {
           collectPickup(p);
         }
@@ -1489,7 +1840,6 @@ function updateDriving(dt, elapsed, pad) {
 }
 
 function updatePlayer(dt, elapsed, pad) {
-  // Shai Muqannan Perk passive HP regeneration (+3.5 HP/sec!)
   if (perks.hasShai && !state.downed && state.hp > 0 && state.hp < state.maxHp) {
     state.hp = Math.min(state.maxHp, state.hp + 3.5 * dt);
     document.getElementById('hp-bar').style.width = `${(state.hp / state.maxHp) * 100}%`;
@@ -1513,7 +1863,7 @@ function updatePlayer(dt, elapsed, pad) {
         state.pos.set(res.x, 1.72, res.z);
       }
       flashScreen('rgba(34, 197, 94, 0.55)');
-      showToast('⚡ عُدت إلى المعركة بجانب صديقك!', '#4ade80');
+      showToast('عدت إلى المعركة بجانب شريكك', '#86efac');
       updateHUD();
     }
     coop.sendTransform(elapsed, state.pos, state.yaw, false, 0, state.kills, state.cash, true, false);
@@ -1535,11 +1885,9 @@ function updatePlayer(dt, elapsed, pad) {
   if (pad) {
     if (Math.abs(pad.moveY) > 0.05) fwd -= pad.moveY;
     if (Math.abs(pad.moveX) > 0.05) str += pad.moveX;
-
     const lookSens = state.ads ? 1.55 : 2.85;
     if (pad.lookX !== 0) state.yaw -= pad.lookX * lookSens * dt;
     if (pad.lookY !== 0) state.pitch = Math.max(-1.18, Math.min(1.18, state.pitch - pad.lookY * lookSens * 0.72 * dt));
-
     padFire = pad.fire;
     padAds = pad.ads;
     padSprint = pad.sprint;
@@ -1580,7 +1928,7 @@ function updatePlayer(dt, elapsed, pad) {
     if (pad.swapWeapon) cycleWeapon();
     if (pad.dash) triggerDash();
     if (pad.crouch) state.crouch = !state.crouch;
-    if (pad.centerCam) { state.pitch = 0; gamepad.recenter(); showToast('🎯 تم تصفير مستوى النظر للأمام', '#93c5fd'); }
+    if (pad.centerCam) { state.pitch = 0; gamepad.recenter(); showToast('تم تصفير مستوى النظر للأمام', '#93c5fd'); }
     if (pad.grenade) throwGrenade();
     if (pad.flashlight) { state.flashOn = !state.flashOn; audio.playClick(); }
     if (pad.heal) useMedkit();
@@ -1593,14 +1941,11 @@ function updatePlayer(dt, elapsed, pad) {
   const mag = Math.hypot(fwd, str);
   const moving = mag > 0.08;
   const sprinting = !state.ads && !state.crouch && (keys['ShiftLeft'] || keys['ShiftRight'] || padSprint || (isTouch && joy.y < -0.78)) && moving;
-
-  // Apply Sudanese Jabana Coffee (+25%) & Kushite Time-Shift (+24%) speed boosts!
   const speedMult = (perks.hasJabana ? 1.25 : 1.0) * timeShift.getPlayerSpeedBoost();
   const spd = (state.ads ? 3.4 : (state.crouch ? 2.8 : (sprinting ? 8.3 : 5.5))) * speedMult;
 
   if (moving) {
-    fwd /= mag;
-    str /= mag;
+    fwd /= mag; str /= mag;
     const sY = Math.sin(state.yaw);
     const cY = Math.cos(state.yaw);
     const nx = state.pos.x + (-sY * fwd + cY * str) * spd * dt;
@@ -1682,7 +2027,6 @@ function updatePlayer(dt, elapsed, pad) {
   const shX = (Math.random() - 0.5) * state.shake;
   const shY = (Math.random() - 0.5) * state.shake;
 
-  // Position Camera in 1st-Person OR Over-the-Shoulder 3rd-Person (TPS)!
   if (state.thirdPerson && !scoped) {
     const camBack = state.ads ? 1.85 : 3.1;
     const camRight = 0.62;
@@ -1726,9 +2070,9 @@ function drawMinimap(elapsed) {
   if (elapsed - lastMap < 0.1) return;
   lastMap = elapsed;
   mapCtx.clearRect(0, 0, 96, 96);
-  mapCtx.fillStyle = timeShift.active ? 'rgba(32, 22, 4, 0.92)' : 'rgba(4, 14, 12, 0.92)';
+  mapCtx.fillStyle = timeShift.active ? 'rgba(32, 22, 4, 0.92)' : 'rgba(8, 12, 16, 0.92)';
   mapCtx.fillRect(0, 0, 96, 96);
-  mapCtx.strokeStyle = 'rgba(245, 185, 66, 0.3)';
+  mapCtx.strokeStyle = 'rgba(200, 154, 73, 0.3)';
   mapCtx.lineWidth = 1;
   mapCtx.beginPath();
   mapCtx.arc(48, 48, 22, 0, Math.PI * 2);
@@ -1757,24 +2101,30 @@ function drawMinimap(elapsed) {
     mapCtx.fill();
   };
 
+  // Safe House Marker (Green Home Square)
+  const hp = toRadar(24, 10);
+  if (Math.hypot(hp.x - 48, hp.y - 48) <= 42) {
+    mapCtx.fillStyle = '#22c55e';
+    mapCtx.fillRect(hp.x - 3.5, hp.y - 3.5, 7, 7);
+  }
+
   for (const v of vehicles.vehicles) {
     if (v === vehicles.activeVehicle) continue;
     const p = toRadar(v.mesh.position.x, v.mesh.position.z);
     if (Math.hypot(p.x - 48, p.y - 48) <= 42) {
-      mapCtx.fillStyle = '#fde047';
+      mapCtx.fillStyle = '#e5c37e';
       mapCtx.fillRect(p.x - 2.5, p.y - 2.5, 5, 5);
     }
   }
-  for (const k of perks.kiosks) dot(k.pos.x, k.pos.z, '#a855f7', 2.8, false);
 
   const wp = getActiveObjectivePosition();
-  if (wp) dot(wp.x, wp.z, gameMode === 'endless' ? '#ef4444' : (state.chapter === 4 ? '#4ade80' : '#38bdf8'), 4.6, true);
+  if (wp) dot(wp.x, wp.z, '#38bdf8', 4.6, true);
 
   const fPos = coop.getFriendPos();
   if (fPos) dot(fPos.x, fPos.z, '#4ade80', 3.8, true);
 
   for (const m of monsters.monsters) {
-    if (!m.dead) dot(m.mesh.position.x, m.mesh.position.z, m.kind === 'boss' ? '#ff0044' : (m.kind === 'impostor' ? '#f59e0b' : '#ef4444'), m.kind === 'boss' ? 4.8 : 2.6, false);
+    if (!m.dead) dot(m.mesh.position.x, m.mesh.position.z, m.kind === 'boss' ? '#ff0044' : '#ef4444', m.kind === 'boss' ? 4.8 : 2.5, false);
   }
   mapCtx.fillStyle = '#fff';
   mapCtx.beginPath();
@@ -1822,19 +2172,20 @@ function startGame(mode = 'story') {
   weaponRig.visible = !state.thirdPerson;
 
   if (gameMode === 'endless') {
-    // Unlock ALL 4 Districts + Tuti Bridge immediately for Endless Survival!
+    weather.setTime(22.0);
     physics.setBridgeUnlocked(true);
     if (worldRefs.bridgeGate) worldRefs.bridgeGate.visible = false;
+    safeHouse.setGeneratorFueled(true);
     for (const p of pickups) {
-      if (p.type === 'cell') { p.collected = true; p.mesh.visible = false; }
+      if (p.type === 'fuel' || p.type === 'intel') { p.collected = true; p.mesh.visible = false; }
     }
     state.cash = 250;
     startEndlessWave(1);
   } else {
-    updateChapterHUD();
-    const ch1 = STORY_CHAPTERS[1];
-    const isCoop = coop.isOnline && coop.connected;
-    showSub(ch1.introSpeaker, isCoop ? ch1.introCoop : ch1.introSolo, 7200, true);
+    weather.setTime(15.5); // Start at Golden Khartoum Afternoon (15:30)!
+    updateMissionHUD();
+    const m1 = MAIN_MISSIONS[1];
+    showSub(m1.speaker, m1.brief, 7200, true);
   }
   updateHUD();
 }
@@ -1848,19 +2199,11 @@ function triggerEnd(win) {
   document.body.classList.remove('cutscene');
   document.exitPointerLock?.();
 
-  const modeLabel = gameMode === 'endless'
-    ? 'موجات لانهائية'
-    : (coop.isOnline ? 'أونلاين Co-op' : 'القصة (5 فصول)');
-  const waveOrCh = gameMode === 'endless' ? state.endlessWave : state.chapter;
+  const modeLabel = gameMode === 'endless' ? 'موجات لانهائية' : (coop.isOnline ? 'أونلاين Co-op' : 'الحملة الواقعية');
+  const waveOrCh = gameMode === 'endless' ? state.endlessWave : state.mission;
 
-  saveCareer(state.cash, state.kills, win, gameMode === 'endless' ? state.endlessWave : 0);
-  leaderboard.submitScore({
-    name: getPlayerName(),
-    mode: modeLabel,
-    score: state.cash,
-    kills: state.kills,
-    wave: waveOrCh
-  });
+  saveCareer(state.cash, state.kills, win, gameMode === 'endless' ? state.endlessWave : 0, safeHouse.houseLevel);
+  leaderboard.submitScore({ name: getPlayerName(), mode: modeLabel, score: state.cash, kills: state.kills, wave: waveOrCh });
 
   document.getElementById('hud').style.display = 'none';
   document.getElementById('veh-hud').style.display = 'none';
@@ -1870,21 +2213,18 @@ function triggerEnd(win) {
   document.getElementById('scope-overlay').style.display = 'none';
   document.getElementById('interact-prompt').style.display = 'none';
   document.getElementById('shop-modal').style.display = 'none';
+  document.getElementById('mission-modal').style.display = 'none';
   document.getElementById('note-modal').style.display = 'none';
   document.getElementById('end-screen').style.display = 'flex';
 
   if (gameMode === 'endless') {
-    document.getElementById('end-badge').textContent = `♾️ وصلت إلى الموجة #${state.endlessWave} • رصيدك: ${state.cash} CP`;
-    document.getElementById('end-title').textContent = 'انتهت ملحمة البقاء!';
-    document.getElementById('end-desc').textContent = `تم تسجيل اسمك (${getPlayerName()}) في لوحة أبطال الخرطوم! قضيت على ${state.kills} وحشاً عبر شوارع الخرطوم وتوتي.`;
+    document.getElementById('end-badge').textContent = `وصلت إلى الموجة #${state.endlessWave} • رصيدك: ${state.cash} CP`;
+    document.getElementById('end-title').textContent = 'انتهت جولة البقاء';
+    document.getElementById('end-desc').textContent = `تم تسجيل اسمك (${getPlayerName()}) في لوحة أبطال الخرطوم. قضيت على ${state.kills} هدفاً.`;
   } else {
     const ending = buildEndingContent({
-      win,
-      isOnline: coop.isOnline,
-      kills: state.kills,
-      cash: state.cash,
-      friendKills: coop.friendStats.kills,
-      cassettesFound: state.notes
+      win, isOnline: coop.isOnline, kills: state.kills, cash: state.cash,
+      friendKills: coop.friendStats.kills, cassettesFound: state.notes
     });
     document.getElementById('end-badge').textContent = ending.badge;
     document.getElementById('end-title').textContent = ending.title;
@@ -1892,12 +2232,14 @@ function triggerEnd(win) {
   }
 }
 
-// ==================== HUD & MENU BUTTON LISTENERS ====================
+// ==================== BUTTON LISTENERS ====================
 document.getElementById('btn-play').onclick = () => startGame('story');
 document.getElementById('btn-endless').onclick = () => startGame('endless');
 document.getElementById('btn-retry').onclick = () => location.reload();
 document.getElementById('open-shop-btn').onclick = () => toggleShop(true);
 document.getElementById('close-shop-btn').onclick = () => toggleShop(false);
+document.getElementById('open-missions-btn').onclick = () => toggleMissionModal(true);
+document.getElementById('close-mission-modal').onclick = () => toggleMissionModal(false);
 document.getElementById('ts-hud-btn').onclick = () => timeShift.toggle();
 document.getElementById('cam-hud-btn').onclick = toggleCameraPerspective;
 document.getElementById('mic-hud-btn').onclick = () => voice.toggleMic(coop.peer, coop.remotePeerId);
@@ -1905,16 +2247,13 @@ document.getElementById('vo-hud-btn').onclick = (e) => {
   voice.voiceOverEnabled = !voice.voiceOverEnabled;
   e.currentTarget.classList.toggle('on-pill', voice.voiceOverEnabled);
   if (!voice.voiceOverEnabled && window.speechSynthesis) window.speechSynthesis.cancel();
-  showToast(voice.voiceOverEnabled ? '🗣️ صوت الراديو العربي مفعّل' : '🔇 تم كتم صوت الراديو', '#cbd5e1');
+  showToast(voice.voiceOverEnabled ? 'صوت الراديو العربي مفعّل' : 'تم كتم صوت الراديو', '#cbd5e1');
 };
 
 document.getElementById('btn-host').onclick = () => coop.host(() => startGame('story'));
 document.getElementById('btn-join').onclick = () => {
   const code = document.getElementById('join-code').value.trim();
-  if (code.length !== 4) {
-    document.getElementById('coop-msg').textContent = 'أدخل كود الغرفة المكوّن من 4 أرقام.';
-    return;
-  }
+  if (code.length !== 4) { document.getElementById('coop-msg').textContent = 'أدخل كود الغرفة المكوّن من 4 أرقام.'; return; }
   coop.join(code, () => startGame('story'));
 };
 
@@ -1924,20 +2263,17 @@ document.getElementById('fs-btn').onclick = () => {
       document.documentElement.requestFullscreen().then(() => {
         screen.orientation?.lock?.('landscape').catch(() => {});
       }).catch(() => {});
-    } else if (document.exitFullscreen) {
-      document.exitFullscreen();
-    }
+    } else if (document.exitFullscreen) document.exitFullscreen();
   } catch (_) {}
 };
 
 // PC Keyboard & Mouse
 window.addEventListener('keydown', (e) => {
   keys[e.code] = true;
-  if (phase !== 'play' || padModalOpen) return;
-  if (noteOpen) {
-    if (e.code === 'KeyE' || e.code === 'Escape' || e.code === 'Space') closeLoreNote();
-    return;
-  }
+  if (phase !== 'play' || padModalOpen || state.sleeping) return;
+  if (noteOpen) { if (e.code === 'KeyE' || e.code === 'Escape' || e.code === 'Space') closeLoreNote(); return; }
+  if (e.code === 'KeyM') { toggleMissionModal(); return; }
+  if (missionModalOpen) { if (e.code === 'Escape') toggleMissionModal(false); return; }
   if (e.code === 'KeyB') { toggleShop(); return; }
   if (shopOpen) { if (e.code === 'Escape') toggleShop(false); return; }
   if (e.code === 'KeyT') { timeShift.toggle(); return; }
@@ -1961,7 +2297,7 @@ window.addEventListener('keyup', (e) => { keys[e.code] = false; });
 
 canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 canvas.addEventListener('mousedown', (e) => {
-  if (phase !== 'play' || shopOpen || noteOpen || padModalOpen || isTouch) return;
+  if (phase !== 'play' || shopOpen || noteOpen || missionModalOpen || padModalOpen || state.sleeping || isTouch) return;
   if (document.pointerLockElement !== canvas) canvas.requestPointerLock?.();
   if (vehicles.activeVehicle) return;
   if (e.button === 0) { mouseDown = true; fireWeapon(); }
@@ -1972,7 +2308,7 @@ window.addEventListener('mouseup', (e) => {
   if (e.button === 2) { mouseAds = false; state.ads = touchAds; }
 });
 window.addEventListener('mousemove', (e) => {
-  if (document.pointerLockElement === canvas && phase === 'play' && !shopOpen && !noteOpen && !padModalOpen) {
+  if (document.pointerLockElement === canvas && phase === 'play' && !shopOpen && !noteOpen && !missionModalOpen && !padModalOpen && !state.sleeping) {
     if (vehicles.activeVehicle) {
       state.driveCamOffset = THREE.MathUtils.clamp(state.driveCamOffset - e.movementX * 0.0025, -1.2, 1.2);
       return;
@@ -2013,7 +2349,7 @@ jZ.addEventListener('touchcancel', clrJoy);
 lZ.addEventListener('touchstart', (e) => { const t = e.changedTouches[0]; lId = t.identifier; lx = t.clientX; ly = t.clientY; }, { passive: true });
 lZ.addEventListener('touchmove', (e) => {
   for (const t of e.changedTouches) {
-    if (t.identifier === lId && phase === 'play' && !shopOpen && !noteOpen && !padModalOpen) {
+    if (t.identifier === lId && phase === 'play' && !shopOpen && !noteOpen && !missionModalOpen && !padModalOpen) {
       const sens = state.ads ? 0.0026 : 0.0052;
       state.yaw -= (t.clientX - lx) * sens;
       state.pitch = Math.max(-1.28, Math.min(1.28, state.pitch - (t.clientY - ly) * (sens * 0.85)));
@@ -2064,14 +2400,15 @@ function animate() {
   const dt = Math.min(clock.getDelta(), 0.05);
   const elapsed = clock.getElapsedTime();
 
+  // Gamepad polling & remapper
   let pad = null;
   if (padModalOpen) {
     const dbg = gamepad.getDebugInfo();
     const dbgEl = document.getElementById('pad-debug-line');
     if (dbgEl) {
       dbgEl.textContent = dbg
-        ? `✅ ${dbg.name} • النمط: ${dbg.profileLabel} | الأزرار المضغوطة: [${dbg.pressedBtns.join(', ')}] | محور النظر: [${dbg.rightAxes.join(', ')}]`
-        : '⚠️ لم يتم رصد ذراع بعد — وصّل الذراع واضغط أي زر';
+        ? `${dbg.name} • النمط: ${dbg.profileLabel} | الأزرار المضغوطة: [${dbg.pressedBtns.join(', ')}] | محور النظر: [${dbg.rightAxes.join(', ')}]`
+        : 'لم يتم رصد ذراع بعد — وصّل الذراع واضغط أي زر';
     }
     if (listeningKey) {
       if (performance.now() >= captureCooldownUntil) {
@@ -2081,7 +2418,7 @@ function animate() {
           audio.playClick();
           gamepad.rumble(80, 0.3, 0.4);
           if (wizardQueue.length > 0) startListeningFor(wizardQueue.shift());
-          else { stopListening(); showToast('✅ تم حفظ وتوظيف أزرار الذراع بنجاح!', '#4ade80'); }
+          else { stopListening(); showToast('تم حفظ وتوظيف أزرار الذراع بنجاح', '#86efac'); }
           syncPadSettingsUI();
         }
       }
@@ -2097,7 +2434,9 @@ function animate() {
     if (phase === 'menu' && pad.confirm) startGame('story');
     else if (phase === 'end' && pad.confirm) location.reload();
     else if (phase === 'play') {
-      if (noteOpen && (pad.confirm || pad.back)) closeLoreNote();
+      if (state.sleeping && pad.back) cancelSleep();
+      else if (noteOpen && (pad.confirm || pad.back)) closeLoreNote();
+      else if (missionModalOpen && pad.back) toggleMissionModal(false);
       else if (pad.shopToggle) toggleShop();
       else if (shopOpen) {
         if (pad.back) toggleShop(false);
@@ -2108,6 +2447,7 @@ function animate() {
     }
   }
 
+  // FPS & Live 24h Clock display
   fpsF++;
   const now = performance.now();
   if (now - fpsT >= 500) {
@@ -2117,46 +2457,92 @@ function animate() {
     el.style.color = fps >= 48 ? '#4ade80' : (fps >= 30 ? '#facc15' : '#ef4444');
     fpsF = 0;
     fpsT = now;
+    if (phase === 'play') {
+      document.getElementById('hud-clock').textContent = weather.getFormattedClock();
+    }
   }
 
-  updateWorldAmbience(worldRefs, elapsed);
+  const isNightNow = weather.isNight();
+  updateWorldAmbience(worldRefs, elapsed, isNightNow);
+  safeHouse.update(dt);
 
   for (let i = 0; i < pickups.length; i++) {
     const p = pickups[i];
     if (!p.collected && p.mesh && p.mesh.visible) {
-      p.mesh.rotation.y = elapsed * 2.1;
-      p.mesh.position.y = p.pos.y + Math.sin(elapsed * 3.2 + p.pos.z) * 0.1;
+      p.mesh.rotation.y = elapsed * 2.0;
+      p.mesh.position.y = p.pos.y + Math.sin(elapsed * 3.0 + p.pos.z) * 0.08;
     }
   }
 
   physics.update(dt);
 
-  if (phase === 'play' && !shopOpen && !noteOpen && !padModalOpen) {
+  // Solo sleep countdown transition
+  if (phase === 'play' && state.sleeping && !coop.connected) {
+    state.sleepAnimTimer -= dt;
+    if (state.sleepAnimTimer <= 0) executeMorningWakeup(false);
+  }
+
+  if (phase === 'play' && !shopOpen && !noteOpen && !missionModalOpen && !padModalOpen && !state.sleeping) {
     const focusPos = vehicles.activeVehicle ? vehicles.activeVehicle.mesh.position : state.pos;
     weather.update(dt, elapsed, focusPos, true);
 
-    // Time-Shift Dimension & Hidden Kushite GLB Relics!
+    // Nightfall Alert Transition (Citizens shelter + flashlight auto-on!)
+    if (isNightNow && !state.wasNight) {
+      state.wasNight = true;
+      state.flashOn = true;
+      audio.play('siren', { volume: 0.55 });
+      showSub('إنذار الغروب — 19:00', 'حلّ الليل فوق الخرطوم! اختبأ المواطنون وبدأت الأصداء تنتشر في الشوارع. يمكنك النوم في منزلك الآمن لتقديم الوقت للصباح.', 6500);
+    } else if (!isNightNow && state.wasNight) {
+      state.wasNight = false;
+    }
+
+    // Host periodically syncs 24h Day/Night clock to Co-op partner
+    if (coop.connected && coop.isHost && elapsed - lastTimeNet > 3.0) {
+      lastTimeNet = elapsed;
+      coop.sendTime(weather.timeHours);
+    }
+
+    // Side Mission Timed Delivery Countdown
+    if (state.activeSide && state.activeSide.id === 'side_med_delivery') {
+      state.activeSide.timer -= dt;
+      updateSideMissionPill();
+      if (state.activeSide.timer <= 0) {
+        state.activeSide = null;
+        if (medDeliveryCrate) { medDeliveryCrate.collected = true; medDeliveryCrate.mesh.visible = false; }
+        updateSideMissionPill();
+        showToast('انتهى وقت مهمة التوصيل — يمكنك إعادتها من لوحة المهمات', '#fca5a5');
+      }
+    }
+
+    // Time-Shift Dimension & Hidden GLB Relics
     timeShift.update(dt, elapsed, focusPos, () => {
       audio.play('perk_drink', { volume: 0.95 });
-      addCash(250, '🏛️ عثرت على أثر كوشي ذهبي مخفي!');
+      addCash(250, 'عثرت على أثر كوشي مخفي');
     });
     document.getElementById('ts-bar').style.width = `${timeShift.energy}%`;
 
-    // Spatial Proximity Voice Chat + Walkie-Talkie attenuation
     const friendPos = coop.getFriendPos();
     if (friendPos) voice.updateSpatial(focusPos, state.yaw, friendPos);
 
     updatePlayer(dt, elapsed, pad);
     checkInteractables();
+
+    // Update Living Street Citizens + Mission 2 Rescue Escort (Salem)!
+    citizens.update(
+      dt, elapsed, focusPos, isNightNow, !!vehicles.activeVehicle, safeHouse,
+      () => {
+        audio.play('mission_complete', { volume: 0.95 });
+        addCash(MAIN_MISSIONS[2].rewardCp, 'تم إنقاذ الناجي سالم وإيصاله للمنزل الآمن');
+        if (gameMode === 'story' && state.mission === 2) advanceToMission(3, true);
+      }
+    );
+
     if (gameMode === 'story') updateChapter4Siege(dt, elapsed);
     else updateEndlessMode(dt);
     updateWaypointAndLocation();
 
     monsters.update(
-      dt,
-      elapsed,
-      focusPos,
-      camera,
+      dt, elapsed, focusPos, camera,
       (dmg, isBoss) => {
         if (state.downed) return;
         const finalDmg = vehicles.activeVehicle ? dmg * 0.4 : dmg;
@@ -2179,7 +2565,7 @@ function animate() {
           if (coop.connected && !coop.friendStats.downed) {
             state.downed = true;
             state.respawnTimer = 5.0;
-            showSub('🤝 إسعاف الفريق الأونلاين', 'سقطت في المعركة! ستعود للقتال بجانب صديقك خلال 5 ثوانٍ!', 4800);
+            showSub('إسعاف الفريق', 'سقطت في المعركة — ستعود للقتال بجانب شريكك خلال 5 ثوانٍ.', 4800);
           } else {
             triggerEnd(false);
           }
@@ -2187,7 +2573,8 @@ function animate() {
       },
       (speaker, whisper) => showSub(speaker, whisper, 3200),
       timeShift.getMonsterTimeScale(),
-      (dist) => voice.playStolenVoiceEcho(dist)
+      (dist) => voice.playStolenVoiceEcho(dist),
+      safeHouse
     );
     drawMinimap(elapsed);
   } else if (phase === 'cutscene') {
@@ -2218,8 +2605,8 @@ function animate() {
     weaponRig.visible = false;
     playerAvatar.root.visible = false;
     flashlight.intensity = 0;
-    camera.position.set(-4 + Math.sin(elapsed * 0.18) * 6, 5.8, 13);
-    camera.lookAt(-48, 22, -210);
+    camera.position.set(-4 + Math.sin(elapsed * 0.16) * 5, 5.5, 16);
+    camera.lookAt(14, 3.2, 4);
   }
 
   renderer.render(scene, camera);

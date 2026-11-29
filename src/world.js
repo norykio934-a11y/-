@@ -46,6 +46,10 @@ export function loadAllTextures() {
     gunKushGold:   loadTex(loader, '/textures/gun_kush_gold.jpg', { srgb: true }),
     signJabana:    loadTex(loader, '/textures/sign_jabana.jpg', { srgb: true }),
     signShai:      loadTex(loader, '/textures/sign_shai.jpg', { srgb: true }),
+    courtyardTile: loadTex(loader, '/textures/courtyard_tile.jpg', { repeatX: 6, repeatY: 6, srgb: true }),
+    housePlaster:  loadTex(loader, '/textures/house_plaster.jpg', { repeatX: 2, repeatY: 1, srgb: true }),
+    rugSudan:      loadTex(loader, '/textures/rug_sudan.jpg', { srgb: true }),
+    signSafehouse: loadTex(loader, '/textures/sign_safehouse.jpg', { srgb: true }),
     glowGold:      loadTex(loader, '/textures/glow_gold.png', { srgb: true }),
     glowRed:       loadTex(loader, '/textures/glow_red.png', { srgb: true }),
     glowCyan:      loadTex(loader, '/textures/glow_cyan.png', { srgb: true }),
@@ -102,6 +106,8 @@ export function buildKhartoumWorld(scene, physics, tex) {
     riftGroup: null,
     dustPoints: null,
     nileNormal: tex.nileNormal,
+    starsPoints: null,
+    allLamps: [],
     flickerLamps: [],
     bridgeGate: null,
     waypointBeam: null,
@@ -118,7 +124,9 @@ export function buildKhartoumWorld(scene, physics, tex) {
     starArr[i * 3 + 2] = -90 + (Math.random() - 0.5) * 560;
   }
   starGeo.setAttribute('position', new THREE.BufferAttribute(starArr, 3));
-  scene.add(new THREE.Points(starGeo, new THREE.PointsMaterial({ color: 0xffebd0, size: 0.9, transparent: true, opacity: 0.85 })));
+  const starsPts = new THREE.Points(starGeo, new THREE.PointsMaterial({ color: 0xffebd0, size: 0.9, transparent: true, opacity: 0.85 }));
+  scene.add(starsPts);
+  animRefs.starsPoints = starsPts;
 
   // Positioned prominently over Burj Al-Fateh visible from Nile St, Bridge, AND Tuti Island!
   const rift = new THREE.Group();
@@ -237,7 +245,7 @@ export function buildKhartoumWorld(scene, physics, tex) {
   // Wide Driveable Bridge Road Deck spanning x: -12 to -108 at z: -150
   const bridgeMat = new THREE.MeshStandardMaterial({ map: tex.bridgeAlbedo, roughness: 0.55, metalness: 0.22 });
   const bridgeDeck = new THREE.Mesh(new THREE.BoxGeometry(102, 0.4, 16.6), bridgeMat);
-  bridgeDeck.position.set(-60, -0.08, -150);
+  bridgeDeck.position.set(-60, -0.19, -150);
   bridgeDeck.receiveShadow = true;
   scene.add(bridgeDeck);
 
@@ -363,13 +371,12 @@ export function buildKhartoumWorld(scene, physics, tex) {
   const signTextures = [tex.signBaqala, tex.signMugran, tex.signSouq, tex.signPharmacy];
   const bldgSlots = [
     // East Side of South Nile Street
-    [17.5, 10, 10, 18, 0, 0],
-    [17.5, -12, 10, 18, 1, 1],
+    [17.5, -12, 10, 18, 1, 0],
     [17.5, -36, 10, 22, 0, 2],
     // Souq Al-Arabi Outer Walls (x: 10..53, z: -50..-122)
     [35, -45, 38, 10, 1, -1],
     [57, -86, 10, 82, 0, -1],
-    [35, -132, 38, 18, 1, 3], // Divides Souq (-122) from Museum (-142)!
+    [34, -132, 43, 18, 1, 3], // Divides Souq (-122) from Museum (-142) — West face flush at x=12.5!
     // National Museum Outer Walls (x: 10..48, z: -142..-196)
     [53, -170, 10, 62, 0, -1],
     [30, -201, 44, 10, 1, -1]
@@ -444,6 +451,7 @@ export function buildKhartoumWorld(scene, physics, tex) {
     pool.rotation.x = -Math.PI / 2;
     pool.position.set(lx, 0.05, lz);
     scene.add(pool);
+    animRefs.allLamps.push({ bulb, pool });
     if (i % 4 === 1) animRefs.flickerLamps.push({ bulb, pool, phase: i * 2.1 });
   });
   poleInst.instanceMatrix.needsUpdate = true;
@@ -499,13 +507,14 @@ export function buildKhartoumWorld(scene, physics, tex) {
   skyBeam.visible = false;
   bg.add(base, mast, orb, skyBeam);
   scene.add(bg);
+  physics.addBox(bPos.x, bPos.z, 3.2, 3.2);
 
   animRefs.beacon = {
     type: 'beacon',
     pos: new THREE.Vector3(bPos.x, 1.5, bPos.z),
     orb,
     orbGlow,
-    label: 'تفعيل محطة إرسال جزيرة توتي 📡',
+    label: 'تفعيل محطة إرسال جزيرة توتي',
     collected: false
   };
   animRefs.skyBeam = skyBeam;
@@ -542,13 +551,17 @@ export function buildKhartoumWorld(scene, physics, tex) {
   return animRefs;
 }
 
-export function updateWorldAmbience(animRefs, elapsed) {
+export function updateWorldAmbience(animRefs, elapsed, isNight = true) {
   if (animRefs.nileNormal) {
     animRefs.nileNormal.offset.y = elapsed * 0.032;
     animRefs.nileNormal.offset.x = Math.sin(elapsed * 0.35) * 0.03;
   }
+  if (animRefs.starsPoints) {
+    animRefs.starsPoints.visible = isNight;
+  }
   if (animRefs.riftGroup) {
-    animRefs.riftGroup.scale.y = 1 + Math.sin(elapsed * 2.4) * 0.1;
+    animRefs.riftGroup.visible = isNight;
+    if (isNight) animRefs.riftGroup.scale.y = 1 + Math.sin(elapsed * 2.4) * 0.1;
   }
   if (animRefs.dustPoints) {
     animRefs.dustPoints.position.y = Math.sin(elapsed * 0.55) * 0.45;
@@ -557,10 +570,16 @@ export function updateWorldAmbience(animRefs, elapsed) {
     animRefs.waypointBeam.rotation.y = elapsed * 1.4;
     animRefs.waypointBeam.material.opacity = 0.18 + Math.sin(elapsed * 4) * 0.08;
   }
-  for (let i = 0; i < animRefs.flickerLamps.length; i++) {
-    const l = animRefs.flickerLamps[i];
-    const on = Math.sin(elapsed * 14 + l.phase) > -0.82;
-    l.bulb.visible = on;
-    l.pool.visible = on;
+  for (let i = 0; i < animRefs.allLamps.length; i++) {
+    animRefs.allLamps[i].bulb.visible = isNight;
+    animRefs.allLamps[i].pool.visible = isNight;
+  }
+  if (isNight) {
+    for (let i = 0; i < animRefs.flickerLamps.length; i++) {
+      const l = animRefs.flickerLamps[i];
+      const on = Math.sin(elapsed * 14 + l.phase) > -0.82;
+      l.bulb.visible = on;
+      l.pool.visible = on;
+    }
   }
 }

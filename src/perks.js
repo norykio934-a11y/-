@@ -5,12 +5,12 @@ export class SudanesePerksManager {
   constructor(scene, physics, tex) {
     this.scene = scene;
     this.kiosks = [];
-    this.hasJabana = false;   // ☕ Speed +25% & Reload +50% faster!
-    this.hasShai = false;     // 🍵 Max HP 200 + Passive HP Regeneration!
+    this.hasJabana = false;   // Speed +25% & Reload +50% faster!
+    this.hasShai = false;     // Max HP 200 + Passive HP Regeneration!
 
-    this._buildKiosk('jabana', '☕ قهوة جبنة سودانية (سرعة + تعمير)', 160, 8.6, -22, tex.signJabana, tex.glowGold, 0xd97706, physics);
-    this._buildKiosk('shai',   '🍵 شاي مقنّن بالنعناع (صحة 200 + تجدد)', 200, 18.0, -152, tex.signShai, tex.glowGreen, 0x16a34a, physics);
-    this._buildKiosk('shai',   '🍵 شاي مقنّن — جزيرة توتي (صحة 200)', 200, -138, -172, tex.signShai, tex.glowGreen, 0x16a34a, physics);
+    this._buildKiosk('jabana', 'قهوة جبنة سودانية (سرعة + تعمير)', 160, 8.6, -22, tex.signJabana, tex.glowGold, 0xd97706, physics);
+    this._buildKiosk('shai',   'شاي مقنّن بالنعناع (صحة 200 + تجدد)', 200, 16.2, -162, tex.signShai, tex.glowGreen, 0x16a34a, physics);
+    this._buildKiosk('shai',   'شاي مقنّن — جزيرة توتي (صحة 200)', 200, -138, -172, tex.signShai, tex.glowGreen, 0x16a34a, physics);
   }
 
   _buildKiosk(perkId, label, cost, x, z, signTex, glowTex, accentHex, physics) {

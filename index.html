@@ -3,37 +3,44 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="theme-color" content="#04060d" />
+  <meta name="theme-color" content="#07090e" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="الأصداء 3D" />
-  <title>الأصداء: الخرطوم 00:00 — V6.0 الإصدار الأسطوري الكامل</title>
+  <title>الأصداء: الخرطوم 00:00 — النسخة الواقعية V7.0</title>
   <link rel="manifest" href="/manifest.json" />
   <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png" />
   <link rel="apple-touch-icon" href="/icons/icon-192.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@600;700;800;900&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@500;600;700;800;900&display=swap" rel="stylesheet" />
 </head>
 <body>
   <canvas id="game-canvas"></canvas>
   <div id="fx-overlay"></div>
   <div id="timeshift-overlay"></div>
+  <div id="sleep-overlay">
+    <div class="sleep-content">
+      <div class="sleep-title" id="sleep-title">جاري الراحة في المنزل الآمن...</div>
+      <div class="sleep-sub" id="sleep-sub">يتقدم الزمن نحو الصباح — 07:00</div>
+      <button class="btn-sec btn-auto" id="cancel-sleep-btn" type="button" style="display:none;margin-top:14px;">النهوض وإلغاء الانتظار</button>
+    </div>
+  </div>
   <div id="cinema-top" class="cinema-bar"></div>
   <div id="cinema-bottom" class="cinema-bar"></div>
 
   <div id="scope-overlay">
     <div class="scope-ring"></div>
-    <div class="scope-info">KUSHITE OPTIC • 2.5x</div>
+    <div class="scope-info">OPTIC 2.5X • KHARTOUM</div>
   </div>
 
   <!-- Non-blocking Portrait Orientation Tip -->
   <div id="portrait-bar">
-    <span>🔄 اقلب الهاتف بالعرض (Landscape) لتجربة 3D احترافية</span>
+    <span>اقلب الهاتف بالوضع الأفقي (Landscape) لتجربة 3D احترافية</span>
     <button id="dismiss-rot-btn" type="button">إخفاء</button>
   </div>
 
-  <!-- Dynamic Shooter Crosshair + Hitmarker -->
+  <!-- Minimalist AAA Crosshair + Hitmarker -->
   <div id="crosshair-wrap">
     <div class="ch-l" id="ch-t"></div>
     <div class="ch-l" id="ch-b"></div>
@@ -45,59 +52,67 @@
   <div id="combat-toast"></div>
   <div id="interact-prompt">[E] تفاعل</div>
 
-  <!-- Pro Landscape HUD -->
+  <!-- Clean AAA Realistic HUD (SVG Icons — Zero Emojis) -->
   <div id="hud">
     <div class="hud-top">
       <div class="panel mission-box">
-        <div class="m-t" id="chapter-badge">⚡ الفصل 1/5 • انقطاع النيل</div>
-        <div class="m-d" id="obj-text">التقط خلية الطاقة الأولى في شارع النيل</div>
+        <div class="m-header">
+          <span class="m-t" id="chapter-badge">المهمة 1/5</span>
+          <span class="safe-tag" id="safezone-tag" style="display:none;">منطقة آمنة</span>
+        </div>
+        <div class="m-d" id="obj-text">أحضر جالون الوقود من السوق العربي لتشغيل مولّد منزلك</div>
         <div class="m-loc-row">
-          <span id="loc-badge">📍 شارع النيل</span>
-          <span id="dist-badge">🎯 الهدف: 0م</span>
-          <span id="weather-badge">🌙 ليل هادئ</span>
+          <span id="loc-badge">شارع النيل</span>
+          <span id="dist-badge">الهدف: 0م</span>
+          <span id="weather-badge">سماء صافية</span>
         </div>
         <div class="m-c">
-          <span>الخلايا: <b id="c-cells">0/3</b></span>
-          <span>الشرائط: <b id="c-notes">0/4</b></span>
-          <span>الوحوش: <b id="c-kills">0</b></span>
-          <span>قنابل: <b id="c-nades">2</b></span>
-          <span>علاج: <b id="c-meds">2</b></span>
+          <span>الشرائط <b id="c-notes">0/4</b></span>
+          <span>الأصداء <b id="c-kills">0</b></span>
+          <span>قنابل <b id="c-nades">2</b></span>
+          <span>إسعاف <b id="c-meds">2</b></span>
         </div>
       </div>
 
       <div class="top-center">
         <div class="panel sys-strip">
-          <span class="clock-pill" id="hud-clock">00:00</span>
-          <span class="cash-pill">💰 <span id="cash-val">150</span> CP</span>
-          <button class="hud-btn" id="open-shop-btn" type="button">🛒 المتجر [B]</button>
-          <button class="hud-btn alt" id="ts-hud-btn" type="button" title="شِقّ الزمن [T]">⏳ زمن [T]</button>
-          <button class="hud-btn alt" id="cam-hud-btn" type="button" title="تبديل المنظور [P]">🎥 1st/3rd</button>
-          <button class="hud-btn alt" id="mic-hud-btn" type="button" title="الدردشة الصوتية المكانية">🎙️ مايك</button>
-          <button class="hud-btn alt on-pill" id="vo-hud-btn" type="button" title="صوت الراديو العربي">🗣️</button>
-          <button class="hud-btn alt" id="fs-btn" type="button" title="ملء الشاشة">⛶</button>
+          <span class="clock-pill" id="hud-clock">15:30 عصراً</span>
+          <span class="cash-pill"><b id="cash-val">150</b> CP</span>
+          <button class="hud-btn" id="open-missions-btn" type="button">المهمات [M]</button>
+          <button class="hud-btn" id="open-shop-btn" type="button">المتجر [B]</button>
+          <button class="hud-btn alt" id="ts-hud-btn" type="button" title="شق الزمن [T]">الزمن [T]</button>
+          <button class="hud-btn alt" id="cam-hud-btn" type="button" title="تبديل المنظور [P]">1st / 3rd</button>
+          <button class="hud-btn alt" id="mic-hud-btn" type="button" title="الدردشة الصوتية">الصوت</button>
+          <button class="hud-btn alt on-pill" id="vo-hud-btn" type="button" title="راديو عربي">راديو</button>
+          <button class="hud-btn alt" id="fs-btn" type="button" title="ملء الشاشة">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>
+          </button>
           <span id="fps-badge">60 FPS</span>
-          <button id="pad-hud-badge" class="hud-btn pad-btn" type="button" style="display:none;">🎮 إعدادات الذراع</button>
+          <button id="pad-hud-badge" class="hud-btn pad-btn" type="button" style="display:none;">ذراع سوني</button>
           <span id="room-tag"></span>
         </div>
 
-        <!-- Chapter 2: Beacon Charge Progress -->
+        <!-- Side Mission Timer Pill -->
+        <div id="side-mission-pill" style="display:none;"></div>
+
+        <!-- Chapter 4: Beacon Charge Progress -->
         <div id="charge-wrap">
-          <div class="charge-lbl">📡 شحن منارة كبري توتي: <b id="charge-pct">0%</b></div>
+          <div class="charge-lbl">شحن محطة إرسال جزيرة توتي — <b id="charge-pct">0%</b></div>
           <div class="boss-track"><div id="charge-fill"></div></div>
         </div>
 
-        <!-- Chapter 3: Boss Health Bar -->
+        <!-- Chapter 5: Boss Health Bar -->
         <div id="boss-wrap">
-          <div id="boss-name">👹 ملِك الصدع الكوشي — الزعيم</div>
+          <div id="boss-name">ملِك الصدع الكوشي</div>
           <div class="boss-track"><div id="boss-fill"></div></div>
         </div>
       </div>
 
       <div class="hud-right">
         <div class="panel bars-box">
-          <div class="b-row"><span>صحة</span><div class="b-tr"><div class="b-fl" id="hp-bar"></div></div></div>
-          <div class="b-row"><span>درع</span><div class="b-tr"><div class="b-fl" id="arm-bar"></div></div></div>
-          <div class="b-row"><span>زمن</span><div class="b-tr"><div class="b-fl" id="ts-bar"></div></div></div>
+          <div class="b-row"><span>الصحة</span><div class="b-tr"><div class="b-fl" id="hp-bar"></div></div></div>
+          <div class="b-row"><span>الدرع</span><div class="b-tr"><div class="b-fl" id="arm-bar"></div></div></div>
+          <div class="b-row"><span>الزمن</span><div class="b-tr"><div class="b-fl" id="ts-bar"></div></div></div>
           <div class="perk-pills" id="perk-pills"></div>
           <div class="wpn-readout">
             <span id="ammo-txt">30 / 120</span>
@@ -109,25 +124,49 @@
     </div>
   </div>
 
-  <!-- Subtitles -->
+  <!-- Grounded Subtitles -->
   <div id="subtitle-box">
     <div id="subtitle-inner">
-      <span id="sub-sp">📡 تردد برج الفاتح</span>
+      <span id="sub-sp">الراديو المحلي</span>
       <span id="sub-tx"></span>
     </div>
   </div>
 
-  <!-- Tactical Cashpoint Shop -->
+  <!-- Mission Board & Safe House Upgrades Modal -->
+  <div id="mission-modal">
+    <div class="shop-card" style="max-width:740px;">
+      <div class="shop-head">
+        <div>
+          <div class="shop-title">لوحة المهمات وإدارة المنزل الآمن</div>
+          <div class="shop-sub">اختر مهمة جانبية إضافية أو طوّر منزلك وحوش النيل بالكاش بوينت</div>
+        </div>
+        <div class="shop-head-r">
+          <span class="cash-pill cash-lg"><b id="mis-cash">150</b> CP</span>
+          <button class="btn-sec btn-auto" id="close-mission-modal" type="button">عودة</button>
+        </div>
+      </div>
+      <div class="mis-section-title">المهمة الرئيسية الحالية</div>
+      <div id="main-mission-card" class="active-mis-card"></div>
+
+      <div class="mis-section-title">مهمات جانبية في شوارع الخرطوم</div>
+      <div id="side-missions-grid" class="shop-grid" style="grid-template-columns:repeat(2,1fr);"></div>
+
+      <div class="mis-section-title">تطوير المنزل الآمن (الحوش والغرفة)</div>
+      <div id="house-upgrades-grid" class="shop-grid" style="grid-template-columns:repeat(2,1fr);"></div>
+    </div>
+  </div>
+
+  <!-- Tactical Cashpoint Armory Shop -->
   <div id="shop-modal">
     <div class="shop-card">
       <div class="shop-head">
         <div>
-          <div class="shop-title">🛒 متجر الأسلحة والكاش بوينت (CP)</div>
+          <div class="shop-title">مخزن التسليح والكاش بوينت</div>
           <div class="shop-sub">ذراع سوني: الأسهم للتنقل • ✕ شراء/تجهيز • ○ إغلاق</div>
         </div>
         <div class="shop-head-r">
-          <span class="cash-pill cash-lg">💰 <span id="shop-cash">150</span> CP</span>
-          <button class="btn-sec btn-auto" id="close-shop-btn" type="button">عودة للقتال</button>
+          <span class="cash-pill cash-lg"><b id="shop-cash">150</b> CP</span>
+          <button class="btn-sec btn-auto" id="close-shop-btn" type="button">عودة</button>
         </div>
       </div>
       <div class="shop-grid" id="shop-grid"></div>
@@ -137,176 +176,166 @@
   <!-- Story Cassette Modal -->
   <div id="note-modal">
     <div class="shop-card" style="max-width:490px;">
-      <div class="badge" id="note-tag">📼 شريط كاسيت</div>
-      <h2 class="game-title" id="note-title" style="font-size:1.35rem;margin-bottom:8px;"></h2>
-      <p id="note-body" style="font-size:0.88rem;line-height:1.8;color:#e2dcd0;margin-bottom:16px;"></p>
-      <button class="btn-primary" id="close-note-btn" type="button">إغلاق والمتابعة [✕ / E]</button>
+      <div class="badge" id="note-tag">تسجيل صوتي</div>
+      <h2 class="game-title" id="note-title" style="font-size:1.3rem;margin-bottom:8px;"></h2>
+      <p id="note-body" style="font-size:0.86rem;line-height:1.8;color:#d6d2c9;margin-bottom:16px;"></p>
+      <button class="btn-primary" id="close-note-btn" type="button">إغلاق والمتابعة</button>
     </div>
   </div>
 
-  <!-- PlayStation Controller GTA V Settings, Profiles & Custom Button Remapper -->
+  <!-- PlayStation Controller GTA V Settings & Custom Remapper -->
   <div id="gamepad-modal">
     <div class="shop-card" style="max-width:680px;">
       <div class="shop-head">
         <div>
-          <div class="shop-title">🎮 إعدادات وبرمجة أزرار ذراع السوني (نظام GTA V)</div>
-          <div class="shop-sub" id="pad-debug-line">وصّل ذراع السوني (USB أو بلوتوث) واضغط أي زر لفحصه</div>
+          <div class="shop-title">إعدادات وبرمجة ذراع السوني (نظام GTA V)</div>
+          <div class="shop-sub" id="pad-debug-line">وصّل ذراع السوني واضغط أي زر لفحصه ومعايرته</div>
         </div>
         <button class="btn-sec btn-auto" id="close-pad-modal" type="button">حفظ وإغلاق</button>
       </div>
 
-      <!-- Listening Banner during Remap / Wizard -->
       <div id="pad-listen-banner" class="listen-banner" style="display:none;">
         <span id="pad-listen-text">اضغط الزر المطلوب في الذراع الآن...</span>
         <button class="btn-sec btn-auto" id="pad-cancel-listen" type="button" style="padding:3px 10px;">إلغاء</button>
       </div>
 
-      <!-- Quick Profile & Axis Calibration -->
       <div class="pad-settings-box">
         <div class="pad-set-row">
-          <span>نوع ذراع السوني (يحل لخبطة الأزرار فوراً):</span>
+          <span>نوع ذراع السوني:</span>
           <div class="row" style="flex-wrap:wrap;gap:4px;">
             <button class="q-btn sel" id="pad-prof-auto" type="button">تلقائي</button>
             <button class="q-btn" id="pad-prof-ps3" type="button">PS3 أصلي</button>
-            <button class="q-btn" id="pad-prof-std" type="button">Standard/PS4</button>
+            <button class="q-btn" id="pad-prof-std" type="button">Standard / PS4</button>
             <button class="q-btn" id="pad-prof-ds4" type="button">PS4 USB</button>
             <button class="q-btn" id="pad-prof-usb" type="button">USB تجاري</button>
           </div>
         </div>
-
         <div class="pad-set-row">
-          <span>أزرار التصويب والإطلاق (GTA V):</span>
+          <span>نمط الإطلاق والتصويب:</span>
           <div class="row" style="width:240px;">
-            <button class="q-btn sel" id="pad-trig-ps4" type="button">PS4/PS5 (L2/R2)</button>
+            <button class="q-btn sel" id="pad-trig-ps4" type="button">PS4 / PS5 (L2/R2)</button>
             <button class="q-btn" id="pad-trig-ps3" type="button">PS3 (L1/R1)</button>
           </div>
         </div>
-
         <div class="pad-set-row">
-          <span>محور العصا اليمنى (للنظر):</span>
+          <span>محور العصا اليمنى (النظر):</span>
           <div class="row" style="width:265px;">
-            <button class="q-btn sel" id="pad-ax-auto" type="button">تلقائي ذكي</button>
+            <button class="q-btn sel" id="pad-ax-auto" type="button">تلقائي</button>
             <button class="q-btn" id="pad-ax-23" type="button">2 و 3</button>
             <button class="q-btn" id="pad-ax-25" type="button">2 و 5</button>
             <button class="q-btn" id="pad-ax-34" type="button">3 و 4</button>
           </div>
         </div>
-
         <div class="pad-set-row">
-          <span>التصويب التلقائي (Lock-On) / عكس النظر / الحساسية (<b id="pad-sens-val">1.0</b>x):</span>
+          <span>مساعد التصويب / عكس النظر / الحساسية (<b id="pad-sens-val">1.0</b>x):</span>
           <div class="row" style="align-items:center;gap:6px;flex-wrap:wrap;">
-            <button class="q-btn sel" id="pad-assist-btn" type="button" style="flex:none;padding:5px 9px;">✅ Lock-On</button>
+            <button class="q-btn sel" id="pad-assist-btn" type="button" style="flex:none;padding:5px 9px;">Lock-On مفعّل</button>
             <button class="q-btn" id="pad-invert-btn" type="button" style="flex:none;padding:5px 9px;">عادي Y</button>
-            <input id="pad-sens-slider" type="range" min="0.5" max="2.0" step="0.1" value="1.0" style="width:110px;accent-color:#f59e0b;" />
+            <input id="pad-sens-slider" type="range" min="0.5" max="2.0" step="0.1" value="1.0" style="width:110px;accent-color:#c89a49;" />
           </div>
         </div>
-
         <div class="row" style="margin-top:2px;">
-          <button class="btn-primary" id="pad-wizard-btn" type="button" style="padding:8px 10px;font-size:0.78rem;">
-            ⚡ برمجة الأزرار الأساسية بضغطة زر (10 ثوانٍ)
-          </button>
-          <button class="btn-sec" id="pad-recenter-btn" type="button" style="width:auto;padding:8px 12px;">🔄 تصفير العصا</button>
-          <button class="btn-sec" id="pad-reset-binds" type="button" style="width:auto;padding:8px 10px;">↺ افتراضي</button>
+          <button class="btn-primary" id="pad-wizard-btn" type="button" style="padding:8px 10px;font-size:0.78rem;">برمجة الأزرار الأساسية تلقائياً</button>
+          <button class="btn-sec" id="pad-recenter-btn" type="button" style="width:auto;padding:8px 12px;">تصفير العصا</button>
+          <button class="btn-sec" id="pad-reset-binds" type="button" style="width:auto;padding:8px 10px;">افتراضي</button>
         </div>
       </div>
 
-      <!-- Interactive Per-Action Remap Grid -->
       <div class="remap-grid" id="pad-remap-grid"></div>
     </div>
   </div>
 
-  <!-- Mobile Landscape Touch Controls -->
+  <!-- Mobile Landscape Touch Controls (Clean Vector Style) -->
   <div id="touch-controls">
     <div id="look-zone"></div>
     <div id="joy-zone"><div id="joy-knob"></div></div>
     <div class="shoot-cluster">
-      <button class="t-btn" id="t-interact" type="button">التقاط</button>
-      <button class="t-btn" id="t-nade" type="button">قنبلة<br>💣</button>
-      <button class="t-btn" id="t-ads" type="button">منظار<br>🎯</button>
-      <button class="t-btn" id="t-reload" type="button">تعمير<br>🔄</button>
-      <button class="t-btn" id="t-swap" type="button">تبديل<br>🔫</button>
-      <button class="t-btn" id="t-heal" type="button">علاج<br>➕</button>
-      <button class="t-btn" id="t-ts" type="button">زمن<br>⏳</button>
-      <button class="t-btn" id="t-cam" type="button">منظور<br>🎥</button>
-      <button class="t-btn" id="t-jump" type="button">قفز<br>⬆</button>
-      <button class="t-btn" id="t-dash" type="button">مراوغة<br>⚡</button>
-      <button class="t-btn" id="t-fire" type="button">إطلاق<br>🔥</button>
+      <button class="t-btn" id="t-interact" type="button">تفاعل</button>
+      <button class="t-btn" id="t-nade" type="button">قنبلة</button>
+      <button class="t-btn" id="t-ads" type="button">منظار</button>
+      <button class="t-btn" id="t-reload" type="button">تعمير</button>
+      <button class="t-btn" id="t-swap" type="button">سلاح</button>
+      <button class="t-btn" id="t-heal" type="button">إسعاف</button>
+      <button class="t-btn" id="t-ts" type="button">الزمن</button>
+      <button class="t-btn" id="t-cam" type="button">منظور</button>
+      <button class="t-btn" id="t-jump" type="button">قفز</button>
+      <button class="t-btn" id="t-dash" type="button">مراوغة</button>
+      <button class="t-btn" id="t-fire" type="button">إطلاق</button>
     </div>
   </div>
 
-  
-  <!-- GTA V Vehicle Driving HUD -->
+  <!-- Vehicle Driving HUD -->
   <div id="veh-hud" style="display:none;">
     <div class="panel veh-card">
-      <div class="veh-name" id="veh-name">🛻 بوكس هايلوكس (4x4)</div>
+      <div class="veh-name" id="veh-name">بوكس هايلوكس 4x4</div>
       <div class="veh-speed"><b id="veh-kmh">0</b> <small>KM/H</small></div>
-      <div class="veh-hint"><b>[W/S أو R2/L2]</b> سرعة/فرملة • <b>[Space/□]</b> دريفت • <b>[H/L3]</b> بوري • <b>[E/△]</b> نزول</div>
+      <div class="veh-hint">[W/S أو R2/L2] سرعة/فرملة • [Space/□] دريفت • [H/L3] بوري • [E/△] نزول</div>
     </div>
   </div>
 
-  <!-- Mobile Driving Controls (Shown automatically when inside Hilux/Raksha) -->
+  <!-- Mobile Driving Controls -->
   <div id="drive-touch" style="display:none;">
     <div class="drive-left">
-      <button class="dt-btn" id="dt-left" type="button">◀</button>
-      <button class="dt-btn" id="dt-right" type="button">▶</button>
+      <button class="dt-btn" id="dt-left" type="button">يسار</button>
+      <button class="dt-btn" id="dt-right" type="button">يمين</button>
     </div>
     <div class="drive-right">
-      <button class="dt-btn dt-exit" id="dt-exit" type="button">نزول 🚪</button>
-      <button class="dt-btn dt-horn" id="dt-horn" type="button">بوري 📣</button>
-      <button class="dt-btn dt-brake" id="dt-brake" type="button">فرامل<br>⬇</button>
-      <button class="dt-btn dt-gas" id="dt-gas" type="button">بنزين<br>⬆</button>
+      <button class="dt-btn dt-exit" id="dt-exit" type="button">نزول</button>
+      <button class="dt-btn dt-horn" id="dt-horn" type="button">بوري</button>
+      <button class="dt-btn dt-brake" id="dt-brake" type="button">فرملة</button>
+      <button class="dt-btn dt-gas" id="dt-gas" type="button">بنزين</button>
     </div>
   </div>
 
-  <!-- Main Menu Screen -->
+  <!-- Main Menu Screen (Grounded AAA Realism) -->
   <div class="overlay-screen" id="start-screen">
     <div class="menu-grid">
       <div class="menu-info">
         <div class="menu-brand">
           <img src="/icons/icon-192.png" alt="الأصداء" class="brand-icon" />
           <div>
-            <div class="badge">👑 V6.0 ULTIMATE • كل الإضافات مدمجة بالكامل</div>
+            <div class="badge">النسخة الواقعية V7.0 • عالم حيّ • منزل آمن • مهمات متكاملة</div>
             <h1 class="game-title">الأصداء: الخرطوم 00:00</h1>
           </div>
         </div>
         <p class="game-sub">
-          خريطة الخرطوم الكاملة (<b>شارع النيل، السوق العربي، المتحف القومي، كبري وجزيرة توتي</b>)! قُد <b>البوكس والركشة</b>، انجُ من <b>الهبوب والصواعق</b>، فعّل <b>شِقّ الزمن الكوشي ⏳</b> وبدّل بين <b>المنظور الأول والثالث 🎥</b>، اشرب <b>قهوة الجبنة والشاي المقنّن</b>، وتكلّم بالمايك المكاني مع صديقك أونلاين (واحذر أن يسرق الصدى صوته)!
+          استكشف شوارع الخرطوم في دورة <b>نهار وغروب وليل حقيقية</b> مع مواطنين وحركة في الشوارع. أدر قاعدتك في <b>منزلك الآمن بحوش النيل</b> (بوابة حديدية، سرير لك ولسرير لشريكك للنوم الجماعي حتى الصباح، مرآب صيانة، وطاولة مهمات)، نفّذ مهمات الإنقاذ والإمدادات والتسلل، قُد البوكس والركشة، ونجُ مع صديقك أونلاين.
         </p>
         <div class="status-strip-row">
-          <span class="career-strip" id="career-strip">🏆 أعلى رصيد: 0 CP • الوحوش: 0</span>
-          <span class="pad-status" id="pad-menu-status">🎮 وصّل ذراع سوني واضغط أي زر</span>
+          <span class="career-strip" id="career-strip">أعلى رصيد: 0 CP • الأصداء: 0</span>
+          <span class="pad-status" id="pad-menu-status">وصّل ذراع سوني واضغط أي زر</span>
         </div>
         <div class="hint-box">
-          <b>PC:</b> WASD حركة • E ركوب/التقاط • T شِقّ الزمن ⏳ • P منظور أول/ثالث 🎥 • B المتجر • G قنبلة • R تعمير • Q علاج • F كشاف • H بوري<br>
-          <b>ذراع سوني (GTA V):</b> L2 تصويب/فرامل • R2 إطلاق/بنزين • ✕ جري • □ قفز/دريفت • ○ تعمير • △ ركوب/التقاط • ⬇ شِقّ الزمن • Select منظور • Options المتجر
+          <b>الكمبيوتر:</b> WASD حركة • E تفاعل/ركوب/نوم • M لوحة المهمات • B المتجر • P منظور 1st/3rd • T شق الزمن • G قنبلة • R تعمير • Q إسعاف • F كشاف<br>
+          <b>ذراع سوني (GTA V):</b> L2 تصويب/فرملة • R2 إطلاق/بنزين • ✕ جري • □ قفز • ○ تعمير • △ تفاعل/ركوب/نوم • Options المتجر • Select المنظور
         </div>
       </div>
 
       <div class="actions">
-        <input class="coop-in" id="player-name-input" maxlength="18" placeholder="اسمك في لوحة أبطال الخرطوم (مثلاً: أحمد)" />
+        <input class="coop-in" id="player-name-input" maxlength="18" placeholder="اسمك في لوحة أبطال الخرطوم" />
 
         <div class="row">
-          <button class="q-btn" id="q-fast" type="button">⚡ سريع 60fps</button>
-          <button class="q-btn sel" id="q-high" type="button">✨ عالي PBR</button>
-          <button class="q-btn" id="q-ultra" type="button">🔥 Ultra ظلال</button>
+          <button class="q-btn" id="q-fast" type="button">أداء 60fps</button>
+          <button class="q-btn sel" id="q-high" type="button">واقعي PBR</button>
+          <button class="q-btn" id="q-ultra" type="button">Ultra ظلال</button>
         </div>
 
-        <button class="btn-primary" id="btn-play" type="button">▶ طور القصة الكاملة (5 فصول)</button>
-        <button class="btn-endless" id="btn-endless" type="button">♾️ طور البقاء اللانهائي (موجات المقرن)</button>
+        <button class="btn-primary" id="btn-play" type="button">بدء الحملة الواقعية (منزلك + 5 مهمات)</button>
+        <button class="btn-endless" id="btn-endless" type="button">طور البقاء اللانهائي — موجات المقرن</button>
 
         <div class="row">
-          <button class="btn-sec" id="btn-leaderboard" type="button">🏆 لوحة الأبطال</button>
-          <button class="btn-sec" id="btn-pad-guide" type="button">🎮 ذراع السوني</button>
-          <button class="btn-install" id="btn-install" type="button" style="flex:1;">📲 أيقونة</button>
+          <button class="btn-sec" id="btn-leaderboard" type="button">لوحة الأبطال</button>
+          <button class="btn-sec" id="btn-pad-guide" type="button">ذراع السوني</button>
+          <button class="btn-install" id="btn-install" type="button" style="flex:1;">تثبيت الأيقونة</button>
         </div>
 
         <div class="coop-panel">
-          <button class="btn-sec" id="btn-host" type="button">🌐 أونلاين مع صديق (قصة + صوت مكاني 🎙️)</button>
+          <button class="btn-sec" id="btn-host" type="button">اللعب الجماعي أونلاين — إنشاء غرفة (منزل مشترك)</button>
           <div class="row">
             <input class="coop-in" id="join-code" maxlength="4" placeholder="كود الغرفة (4 أرقام)" />
             <button class="btn-sec btn-auto" id="btn-join" type="button">انضمام</button>
           </div>
-          <div id="coop-msg" class="coop-msg">يدعم الدردشة الصوتية المكانية وسرقة الصدى لصوت صديقك!</div>
+          <div id="coop-msg" class="coop-msg">يدعم النوم الجماعي في المنزل، المهمات المشتركة، والدردشة الصوتية المكانية</div>
         </div>
       </div>
     </div>
@@ -317,8 +346,8 @@
     <div class="shop-card" style="max-width:560px;">
       <div class="shop-head">
         <div>
-          <div class="shop-title">🏆 لوحة أبطال الخرطوم (Leaderboard)</div>
-          <div class="shop-sub" id="lb-mode-label">أفضل الناجين في القصة والموجات اللانهائية</div>
+          <div class="shop-title">لوحة أبطال الخرطوم</div>
+          <div class="shop-sub" id="lb-mode-label">أفضل الناجين في الحملة والموجات اللانهائية</div>
         </div>
         <button class="btn-sec btn-auto" id="close-lb-modal" type="button">إغلاق</button>
       </div>
@@ -331,9 +360,9 @@
     <div class="menu-grid end-grid">
       <div>
         <div class="badge" id="end-badge">05:30 الفجر</div>
-        <h1 class="game-title" id="end-title">انتهت المعركة</h1>
+        <h1 class="game-title" id="end-title">انتهت المهمة</h1>
         <p class="game-sub" id="end-desc" style="white-space:pre-line;"></p>
-        <button class="btn-primary" id="btn-retry" type="button">العب مجدداً [✕]</button>
+        <button class="btn-primary" id="btn-retry" type="button">إعادة اللعب</button>
       </div>
     </div>
   </div>
@@ -341,11 +370,11 @@
   <!-- Manual PWA Install Modal -->
   <div id="install-modal">
     <div class="shop-card" style="max-width:440px;text-align:center;">
-      <img src="/icons/icon-192.png" alt="Icon" style="width:74px;height:74px;border-radius:18px;margin-bottom:10px;border:2px solid #f59e0b;" />
-      <h3 style="color:#ffcf6e;margin-bottom:8px;">تثبيت أيقونة «الأصداء: الخرطوم 00:00»</h3>
-      <p style="font-size:0.84rem;color:#d6d0c4;line-height:1.7;margin-bottom:14px;">
-        على <b>Chrome (أندرويد)</b>: اضغط قائمة النقاط الثلاث ⋮ في الأعلى ثم اختر <b>«تثبيت التطبيق»</b> أو <b>«الإضافة إلى الشاشة الرئيسية»</b>.<br>
-        على <b>Safari (آيفون)</b>: اضغط زر المشاركة ثم <b>«إضافة إلى الشاشة الرئيسية»</b>.
+      <img src="/icons/icon-192.png" alt="Icon" style="width:72px;height:72px;border-radius:16px;margin-bottom:10px;border:1.5px solid #c89a49;" />
+      <h3 style="color:#e5c37e;margin-bottom:8px;">تثبيت أيقونة الأصداء: الخرطوم 00:00</h3>
+      <p style="font-size:0.84rem;color:#c9c5bc;line-height:1.7;margin-bottom:14px;">
+        على متصفح <b>Chrome (أندرويد)</b>: افتح القائمة العلوية واختر <b>تثبيت التطبيق</b> أو <b>الإضافة إلى الشاشة الرئيسية</b>.<br>
+        على <b>Safari (آيفون)</b>: اضغط زر المشاركة ثم <b>إضافة إلى الشاشة الرئيسية</b>.
       </p>
       <button class="btn-primary" id="close-install-modal" type="button">حسناً</button>
     </div>

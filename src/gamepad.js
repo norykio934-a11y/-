@@ -5,22 +5,22 @@
 const PAD_PREFS_KEY = 'echoes_khartoum_pad_prefs_v4';
 
 export const ACTION_DEFS = [
-  { key: 'fire',       label: 'إطلاق النار 🔥',          gtaHint: 'R2 (أو R1 في PS3)',  wizard: true },
-  { key: 'ads',        label: 'الزوم والتصويب 🎯',        gtaHint: 'L2 (أو L1 في PS3)',  wizard: true },
-  { key: 'sprint',     label: 'الجري السريع 🏃',          gtaHint: '✕ (ضغط مستمر)',      wizard: true },
-  { key: 'jump',       label: 'القفز ⬆',                  gtaHint: '□ (مربع)',           wizard: true },
-  { key: 'reload',     label: 'تعمير السلاح 🔄',          gtaHint: '○ (دائرة)',          wizard: true },
-  { key: 'interact',   label: 'التقاط / تفاعل ⚡',        gtaHint: '△ (مثلث)',           wizard: true },
-  { key: 'swapWeapon', label: 'تبديل السلاح 🔫',          gtaHint: 'L1 (أو L2 في PS3)',  wizard: true },
-  { key: 'shopToggle', label: 'فتح المتجر 🛒',            gtaHint: 'Options / Start',    wizard: true },
-  { key: 'dash',       label: 'مراوغة سريعة ⚡',          gtaHint: 'R1 (أو R2 في PS3)',  wizard: false },
-  { key: 'crouch',     label: 'تسلل وانحناء 🤫',          gtaHint: 'L3 (ضغط العصا يسار)', wizard: false },
-  { key: 'centerCam',  label: 'تصفير النظر للأمام 🎯',    gtaHint: 'R3 (ضغط العصا يمين)', wizard: false },
-  { key: 'grenade',    label: 'رمي قنبلة 💣',             gtaHint: 'سهم يسار ⬅',         wizard: false },
-  { key: 'flashlight', label: 'تشغيل/إطفاء الكشاف 🔦',    gtaHint: 'سهم يمين ➡',         wizard: false },
-  { key: 'heal',       label: 'استخدام الإسعاف ➕',       gtaHint: 'سهم أعلى ⬆',         wizard: false },
-  { key: 'timeshift',  label: 'شِقّ الزمن (كوش) ⏳',      gtaHint: 'سهم أسفل ⬇',         wizard: false },
-  { key: 'camToggle',  label: 'تبديل المنظور 1st/3rd 🎥', gtaHint: 'Select / Share',     wizard: false }
+  { key: 'fire',       label: 'إطلاق النار',          gtaHint: 'R2 (أو R1 في PS3)',  wizard: true },
+  { key: 'ads',        label: 'الزوم والتصويب',        gtaHint: 'L2 (أو L1 في PS3)',  wizard: true },
+  { key: 'sprint',     label: 'الجري السريع',          gtaHint: '✕ (ضغط مستمر)',      wizard: true },
+  { key: 'jump',       label: 'القفز',                  gtaHint: '□ (مربع)',           wizard: true },
+  { key: 'reload',     label: 'تعمير السلاح',          gtaHint: '○ (دائرة)',          wizard: true },
+  { key: 'interact',   label: 'التقاط / تفاعل',        gtaHint: '△ (مثلث)',           wizard: true },
+  { key: 'swapWeapon', label: 'تبديل السلاح',          gtaHint: 'L1 (أو L2 في PS3)',  wizard: true },
+  { key: 'shopToggle', label: 'فتح المتجر',            gtaHint: 'Options / Start',    wizard: true },
+  { key: 'dash',       label: 'مراوغة سريعة',          gtaHint: 'R1 (أو R2 في PS3)',  wizard: false },
+  { key: 'crouch',     label: 'تسلل وانحناء',          gtaHint: 'L3 (ضغط العصا يسار)', wizard: false },
+  { key: 'centerCam',  label: 'تصفير النظر للأمام',    gtaHint: 'R3 (ضغط العصا يمين)', wizard: false },
+  { key: 'grenade',    label: 'رمي قنبلة',             gtaHint: 'سهم يسار',         wizard: false },
+  { key: 'flashlight', label: 'تشغيل/إطفاء الكشاف',    gtaHint: 'سهم يمين',         wizard: false },
+  { key: 'heal',       label: 'استخدام الإسعاف',       gtaHint: 'سهم أعلى',         wizard: false },
+  { key: 'timeshift',  label: 'شِقّ الزمن (كوش)',      gtaHint: 'سهم أسفل',         wizard: false },
+  { key: 'camToggle',  label: 'تبديل المنظور 1st/3rd', gtaHint: 'Select / Share',     wizard: false }
 ];
 
 const PROFILES = {
@@ -465,6 +465,7 @@ export class GamepadManager {
       ads: held.ads,
       sprint: held.sprint,
       jump: jp('jump'),
+      handbrakeHeld: held.jump,
       reload: jp('reload'),
       interact: jp('interact'),
       swapWeapon: jp('swapWeapon'),

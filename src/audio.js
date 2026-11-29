@@ -23,7 +23,11 @@ const SOUND_FILES = {
   perk_drink: '/audio/perk_drink.wav',
   siren: '/audio/siren.wav',
   radio_beep: '/audio/radio_beep.wav',
-  wave_horn: '/audio/wave_horn.wav'
+  wave_horn: '/audio/wave_horn.wav',
+  gate_metal: '/audio/gate_metal.wav',
+  sleep_chime: '/audio/sleep_chime.wav',
+  mission_complete: '/audio/mission_complete.wav',
+  citizen_panic: '/audio/citizen_panic.wav'
 };
 
 export class AudioManager {

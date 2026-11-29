@@ -166,12 +166,24 @@ export class VehicleManager {
     this.headlight.intensity = 0;
     this.audio.setEngineState(false, 0);
 
-    // Place player cleanly beside the left/right door
-    const sideAngle = v.mesh.rotation.y + Math.PI / 2;
-    const tryX = v.mesh.position.x + Math.sin(sideAngle) * (v.radius + 1.1);
-    const tryZ = v.mesh.position.z + Math.cos(sideAngle) * (v.radius + 1.1);
-    const safe = this.physics.resolveHorizontal(tryX, tryZ, 0.55);
-    playerPos.set(safe.x, 1.72, safe.z);
+    // Test 4 clean exit positions (left door, right door, rear, front) so player NEVER spawns inside a wall!
+    const dist = v.radius + 1.05;
+    const offsets = [Math.PI / 2, -Math.PI / 2, Math.PI, 0];
+    let chosen = null;
+    for (const off of offsets) {
+      const ang = v.mesh.rotation.y + off;
+      const tx = v.mesh.position.x + Math.sin(ang) * dist;
+      const tz = v.mesh.position.z + Math.cos(ang) * dist;
+      const safe = this.physics.resolveHorizontal(tx, tz, 0.55);
+      if (Math.hypot(safe.x - tx, safe.z - tz) < 0.25) {
+        chosen = safe;
+        break;
+      }
+    }
+    if (!chosen) {
+      chosen = this.physics.resolveHorizontal(v.mesh.position.x, v.mesh.position.z, 0.55);
+    }
+    playerPos.set(chosen.x, 1.72, chosen.z);
     return v;
   }
 
@@ -251,8 +263,33 @@ export class VehicleManager {
       v.speed *= 0.35;
     }
 
-    v.mesh.position.x = res.x;
-    v.mesh.position.z = res.z;
+    // Vehicle-vs-Vehicle soft push collision so trucks & rakshas never phase through each other!
+    let finalX = res.x;
+    let finalZ = res.z;
+    for (let i = 0; i < this.vehicles.length; i++) {
+      const other = this.vehicles[i];
+      if (other === v) continue;
+      const ox = finalX - other.mesh.position.x;
+      const oz = finalZ - other.mesh.position.z;
+      const dist = Math.hypot(ox, oz);
+      const minD = v.radius + other.radius;
+      if (dist > 1e-4 && dist < minD) {
+        const push = (minD - dist);
+        finalX += (ox / dist) * push * 0.75;
+        finalZ += (oz / dist) * push * 0.75;
+        // Gently nudge parked vehicle too
+        const pushedOther = this.physics.resolveHorizontal(
+          other.mesh.position.x - (ox / dist) * push * 0.25,
+          other.mesh.position.z - (oz / dist) * push * 0.25,
+          other.radius
+        );
+        other.mesh.position.x = pushedOther.x;
+        other.mesh.position.z = pushedOther.z;
+        v.speed *= 0.65;
+      }
+    }
+    v.mesh.position.x = finalX;
+    v.mesh.position.z = finalZ;
 
     // Spin wheels & brighten brake lights
     for (const w of v.wheels) w.rotation.x += v.speed * dt * 2.1;
@@ -285,14 +322,25 @@ export class VehicleManager {
       }
     }
 
-    // Smooth GTA V 3rd-Person Chase Camera behind vehicle!
+    // Smooth GTA V 3rd-Person Chase Camera with automatic wall-clipping avoidance!
     const camAngle = v.mesh.rotation.y + camYawOffset;
+    const backX = -Math.sin(camAngle);
+    const backZ = -Math.cos(camAngle);
+    let safeDist = v.camDist;
+    for (let step = 2.0; step <= v.camDist; step += 0.9) {
+      const cx = v.mesh.position.x + backX * step;
+      const cz = v.mesh.position.z + backZ * step;
+      if (this.physics.isBlockedPoint(cx, cz, 0.45)) {
+        safeDist = Math.max(2.2, step - 0.6);
+        break;
+      }
+    }
     const desiredCamPos = new THREE.Vector3(
-      v.mesh.position.x - Math.sin(camAngle) * v.camDist,
-      v.mesh.position.y + v.camHeight,
-      v.mesh.position.z - Math.cos(camAngle) * v.camDist
+      v.mesh.position.x + backX * safeDist,
+      v.mesh.position.y + (safeDist < 4.5 ? v.camHeight * 0.85 : v.camHeight),
+      v.mesh.position.z + backZ * safeDist
     );
-    camera.position.lerp(desiredCamPos, Math.min(1, dt * 8.5));
+    camera.position.lerp(desiredCamPos, Math.min(1, dt * 9.5));
     const lookTarget = new THREE.Vector3(
       v.mesh.position.x + Math.sin(v.mesh.rotation.y) * 5.5,
       v.mesh.position.y + 1.55,

@@ -892,3 +892,88 @@ body.timeshift-on #timeshift-overlay { opacity: 1; }
 /* Extra Mobile Buttons for Time-Shift & Camera Toggle */
 #t-ts  { bottom: 162px; right: 64px;  width: 42px; height: 42px; border-color: #fde047; color: #fde047; }
 #t-cam { bottom: 112px; right: 174px; width: 42px; height: 42px; border-color: #93c5fd; color: #bfdbfe; }
+
+/* V7.0 Realistic Desaturated AAA Theme Refinements */
+.panel {
+  background: rgba(11, 13, 18, 0.84);
+  border: 1px solid rgba(204, 164, 96, 0.25);
+  border-radius: 6px;
+}
+.mission-box { border-right: 3px solid #c89a49; }
+.m-header { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.safe-tag {
+  font-size: 0.62rem;
+  font-weight: 800;
+  color: #86efac;
+  background: rgba(22, 163, 74, 0.22);
+  border: 1px solid rgba(74, 222, 128, 0.45);
+  padding: 1px 7px;
+  border-radius: 4px;
+}
+.hud-btn {
+  border-radius: 5px;
+  background: #c89a49;
+  color: #0b0d12;
+  font-weight: 800;
+}
+.btn-primary {
+  border-radius: 6px;
+  background: linear-gradient(135deg, #cfa04c, #a6782a);
+  color: #090b10;
+  box-shadow: 0 4px 16px rgba(166, 120, 42, 0.32);
+}
+.btn-sec, .btn-endless, .btn-install { border-radius: 6px; }
+.menu-grid, .shop-card { border-radius: 10px; border-color: rgba(204, 164, 96, 0.3); }
+
+/* Sleep Fade-to-Black Transition Screen */
+#sleep-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 55;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  background: rgba(4, 6, 10, 0.94);
+  text-align: center;
+  padding: 20px;
+}
+.sleep-content { max-width: 420px; }
+.sleep-title { font-size: 1.45rem; font-weight: 900; color: #e5c37e; margin-bottom: 6px; }
+.sleep-sub { font-size: 0.88rem; color: #b8b4aa; line-height: 1.6; }
+
+/* Mission Board Modal */
+#mission-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 46;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: 12px;
+  background: rgba(4, 6, 11, 0.92);
+}
+.mis-section-title {
+  font-size: 0.78rem;
+  font-weight: 900;
+  color: #c89a49;
+  margin: 10px 0 6px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  padding-bottom: 3px;
+}
+.active-mis-card {
+  background: rgba(200, 154, 73, 0.09);
+  border: 1px solid rgba(200, 154, 73, 0.38);
+  border-radius: 8px;
+  padding: 10px 12px;
+  font-size: 0.8rem;
+  line-height: 1.5;
+}
+#side-mission-pill {
+  background: rgba(15, 23, 42, 0.9);
+  border: 1px solid rgba(56, 189, 248, 0.55);
+  color: #bae6fd;
+  padding: 3px 12px;
+  border-radius: 5px;
+  font-size: 0.72rem;
+  font-weight: 800;
+}
