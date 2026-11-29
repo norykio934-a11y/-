@@ -12,7 +12,7 @@ import {
 import { createWeaponsCatalog, buildWeaponRig } from './weapons.js';
 import { MonsterManager } from './monsters.js';
 import { CoopManager } from './multiplayer.js';
-import { GamepadManager } from './gamepad.js';
+import { GamepadManager, ACTION_DEFS } from './gamepad.js';
 import { STORY_CHAPTERS, STORY_CASSETTES, buildEndingContent } from './story.js';
 
 // ==================== PWA SERVICE WORKER & INSTALL ICON ====================
@@ -50,7 +50,20 @@ function openPadModal() {
   syncPadSettingsUI();
   document.getElementById('gamepad-modal').style.display = 'flex';
 }
+let listeningKey = null;
+let wizardQueue = [];
+let captureCooldownUntil = 0;
+
+function stopListening() {
+  listeningKey = null;
+  wizardQueue = [];
+  const b = document.getElementById('pad-listen-banner');
+  if (b) b.style.display = 'none';
+  renderRemapGrid();
+}
+
 function closePadModal() {
+  stopListening();
   padModalOpen = false;
   document.getElementById('gamepad-modal').style.display = 'none';
   if (phase === 'play' && !shopOpen && !noteOpen && !isTouch && !gamepad.connected) {
@@ -104,8 +117,51 @@ const gamepad = new GamepadManager((connected, label) => {
   }
 });
 
+function startListeningFor(actionKey) {
+  listeningKey = actionKey;
+  captureCooldownUntil = performance.now() + 260;
+  const def = ACTION_DEFS.find((d) => d.key === actionKey);
+  const banner = document.getElementById('pad-listen-banner');
+  const txt = document.getElementById('pad-listen-text');
+  if (banner && txt && def) {
+    banner.style.display = 'flex';
+    const stepInfo = wizardQueue.length > 0 ? ` (متبقي ${wizardQueue.length})` : '';
+    txt.textContent = `اضغط الزر المطلوب لـ «${def.label}» في الذراع الآن${stepInfo}...`;
+  }
+  renderRemapGrid();
+}
+
+function renderRemapGrid() {
+  const grid = document.getElementById('pad-remap-grid');
+  if (!grid) return;
+  grid.innerHTML = '';
+  for (const def of ACTION_DEFS) {
+    const isL = listeningKey === def.key;
+    const row = document.createElement('div');
+    row.className = 'remap-row' + (isL ? ' listening' : '');
+    const curLbl = gamepad.getBindingLabel(def.key);
+    row.innerHTML = `<div class="remap-info"><span class="remap-lbl">${def.label}</span><span class="remap-sub">GTA V: ${def.gtaHint} • الحالي: ${curLbl}</span></div>`;
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'remap-btn';
+    btn.textContent = isL ? '⏳ اضغط الزر...' : 'تعيين';
+    btn.onclick = () => {
+      wizardQueue = [];
+      startListeningFor(def.key);
+    };
+    row.appendChild(btn);
+    grid.appendChild(row);
+  }
+}
+
 function syncPadSettingsUI() {
   const p = gamepad.prefs;
+  document.getElementById('pad-prof-auto').classList.toggle('sel', p.profileMode === 'auto');
+  document.getElementById('pad-prof-ps3').classList.toggle('sel', p.profileMode === 'ps3_raw');
+  document.getElementById('pad-prof-std').classList.toggle('sel', p.profileMode === 'standard');
+  document.getElementById('pad-prof-ds4').classList.toggle('sel', p.profileMode === 'ds4_raw');
+  document.getElementById('pad-prof-usb').classList.toggle('sel', p.profileMode === 'usb_generic');
+
   document.getElementById('pad-trig-ps4').classList.toggle('sel', p.triggerMode === 'ps4');
   document.getElementById('pad-trig-ps3').classList.toggle('sel', p.triggerMode === 'ps3');
   document.getElementById('pad-ax-auto').classList.toggle('sel', p.axisMode === 'auto');
@@ -115,15 +171,22 @@ function syncPadSettingsUI() {
 
   const assistBtn = document.getElementById('pad-assist-btn');
   assistBtn.classList.toggle('sel', p.aimAssist);
-  assistBtn.textContent = p.aimAssist ? '✅ مفعّل (GTA V)' : '❌ معطّل (يدوي)';
+  assistBtn.textContent = p.aimAssist ? '✅ Lock-On' : '❌ يدوي';
 
   const invBtn = document.getElementById('pad-invert-btn');
   invBtn.classList.toggle('sel', p.invertY);
-  invBtn.textContent = p.invertY ? '🔄 معكوس (Inverted)' : '❌ عادي';
+  invBtn.textContent = p.invertY ? '🔄 معكوس Y' : 'عادي Y';
 
   document.getElementById('pad-sens-slider').value = String(p.sensitivity);
   document.getElementById('pad-sens-val').textContent = p.sensitivity.toFixed(1);
+  renderRemapGrid();
 }
+
+document.getElementById('pad-prof-auto').onclick = () => { gamepad.savePrefs({ profileMode: 'auto' }); syncPadSettingsUI(); };
+document.getElementById('pad-prof-ps3').onclick  = () => { gamepad.savePrefs({ profileMode: 'ps3_raw' }); syncPadSettingsUI(); };
+document.getElementById('pad-prof-std').onclick  = () => { gamepad.savePrefs({ profileMode: 'standard' }); syncPadSettingsUI(); };
+document.getElementById('pad-prof-ds4').onclick  = () => { gamepad.savePrefs({ profileMode: 'ds4_raw' }); syncPadSettingsUI(); };
+document.getElementById('pad-prof-usb').onclick  = () => { gamepad.savePrefs({ profileMode: 'usb_generic' }); syncPadSettingsUI(); };
 
 document.getElementById('pad-trig-ps4').onclick = () => { gamepad.savePrefs({ triggerMode: 'ps4' }); syncPadSettingsUI(); };
 document.getElementById('pad-trig-ps3').onclick = () => { gamepad.savePrefs({ triggerMode: 'ps3' }); syncPadSettingsUI(); };
@@ -143,6 +206,18 @@ document.getElementById('pad-recenter-btn').onclick = () => {
   showToast(ok ? '✅ تم تصفير ومعايرة العصا بنجاح!' : '⚠️ وصّل الذراع واضغط أي زر أولاً', ok ? '#4ade80' : '#facc15');
   syncPadSettingsUI();
 };
+document.getElementById('pad-reset-binds').onclick = () => {
+  stopListening();
+  gamepad.resetCustomBindings();
+  showToast('↺ تم إرجاع أزرار GTA V الافتراضية', '#93c5fd');
+  syncPadSettingsUI();
+};
+document.getElementById('pad-wizard-btn').onclick = () => {
+  wizardQueue = ACTION_DEFS.filter((d) => d.wizard).map((d) => d.key);
+  const first = wizardQueue.shift();
+  if (first) startListeningFor(first);
+};
+document.getElementById('pad-cancel-listen').onclick = stopListening;
 syncPadSettingsUI();
 
 // ==================== RENDERER, SCENE & LIGHTING ====================
@@ -337,6 +412,8 @@ const state = {
 
 const keys = {};
 let mouseDown = false;
+let mouseAds = false;
+let touchAds = false;
 let touchFiring = false;
 const joy = { x: 0, y: 0 };
 
@@ -918,7 +995,7 @@ function toggleShop(force) {
   shopOpen = (typeof force === 'boolean') ? force : !shopOpen;
   document.getElementById('shop-modal').style.display = shopOpen ? 'flex' : 'none';
   if (shopOpen) {
-    mouseDown = false; touchFiring = false; state.ads = false;
+    mouseDown = false; mouseAds = false; touchAds = false; touchFiring = false; state.ads = false;
     document.exitPointerLock?.();
     renderShop();
   } else if (!isTouch && !gamepad.connected) {
@@ -985,7 +1062,7 @@ function collectPickup(p) {
       document.getElementById('note-body').textContent = lore.body;
       document.getElementById('note-modal').style.display = 'flex';
       noteOpen = true;
-      mouseDown = false; touchFiring = false; state.ads = false;
+      mouseDown = false; mouseAds = false; touchAds = false; touchFiring = false; state.ads = false;
       document.exitPointerLock?.();
     }
   } else if (p.type === 'cell') {
@@ -1140,10 +1217,8 @@ function updatePlayer(dt, elapsed, pad) {
     if (pad.heal) useMedkit();                           // D-Pad Up ⬆ Medkit
   }
 
-  // Sync ADS from mouse OR L2 trigger
-  if (gamepad.connected && !mouseDown) {
-    state.ads = padAds;
-  }
+  // Clean conflict-free ADS combining Mouse Right-Click, Touch ADS, and Controller L2/L1
+  state.ads = mouseAds || touchAds || padAds;
 
   const mag = Math.hypot(fwd, str);
   const moving = mag > 0.08;
@@ -1427,11 +1502,11 @@ canvas.addEventListener('mousedown', (e) => {
   if (phase !== 'play' || shopOpen || noteOpen || isTouch) return;
   if (document.pointerLockElement !== canvas) canvas.requestPointerLock?.();
   if (e.button === 0) { mouseDown = true; fireWeapon(); }
-  if (e.button === 2) state.ads = true;
+  if (e.button === 2) { mouseAds = true; state.ads = true; }
 });
 window.addEventListener('mouseup', (e) => {
   if (e.button === 0) mouseDown = false;
-  if (e.button === 2) state.ads = false;
+  if (e.button === 2) { mouseAds = false; state.ads = touchAds; }
 });
 window.addEventListener('mousemove', (e) => {
   if (document.pointerLockElement === canvas && phase === 'play' && !shopOpen && !noteOpen) {
@@ -1485,7 +1560,7 @@ const fireBtn = document.getElementById('t-fire');
 fireBtn.addEventListener('touchstart', (e) => { e.preventDefault(); touchFiring = true; fireWeapon(); });
 fireBtn.addEventListener('touchend', () => { touchFiring = false; });
 fireBtn.addEventListener('touchcancel', () => { touchFiring = false; });
-document.getElementById('t-ads').onclick = (e) => { state.ads = !state.ads; e.currentTarget.classList.toggle('on', state.ads); };
+document.getElementById('t-ads').onclick = (e) => { touchAds = !touchAds; state.ads = touchAds; e.currentTarget.classList.toggle('on', touchAds); };
 document.getElementById('t-reload').onclick = startReload;
 document.getElementById('t-heal').onclick = useMedkit;
 document.getElementById('t-jump').onclick = triggerJump;
@@ -1505,18 +1580,42 @@ function animate() {
   const dt = Math.min(clock.getDelta(), 0.05);
   const elapsed = clock.getElapsedTime();
 
-  // Poll PlayStation / Gamepad every frame!
-  const pad = gamepad.poll();
+  // Poll PlayStation / Gamepad every frame (or capture button if remapping!)
+  let pad = null;
   if (padModalOpen) {
     const dbg = gamepad.getDebugInfo();
     const dbgEl = document.getElementById('pad-debug-line');
     if (dbgEl) {
       dbgEl.textContent = dbg
-        ? `✅ ${dbg.name} (${dbg.mapping}) | محور النظر: [${dbg.rightAxes.join(', ')}] | المحاور: [${dbg.axes.slice(0, 6).join(', ')}]`
+        ? `✅ ${dbg.name} • النمط: ${dbg.profileLabel} | الأزرار المضغوطة: [${dbg.pressedBtns.join(', ')}] | محور النظر: [${dbg.rightAxes.join(', ')}]`
         : '⚠️ لم يتم رصد ذراع بعد — وصّل الذراع واضغط أي زر';
     }
-    if (pad && pad.back) closePadModal();
-  } else if (pad) {
+    if (listeningKey) {
+      if (performance.now() >= captureCooldownUntil) {
+        const cap = gamepad.captureNextInput();
+        if (cap) {
+          gamepad.setCustomBinding(listeningKey, cap);
+          audio.playClick();
+          gamepad.rumble(80, 0.3, 0.4);
+          if (wizardQueue.length > 0) {
+            const nextKey = wizardQueue.shift();
+            startListeningFor(nextKey);
+          } else {
+            stopListening();
+            showToast('✅ تم حفظ وتوظيف أزرار الذراع بنجاح!', '#4ade80');
+          }
+          syncPadSettingsUI();
+        }
+      }
+    } else {
+      pad = gamepad.poll();
+      if (pad && pad.back) closePadModal();
+    }
+  } else {
+    pad = gamepad.poll();
+  }
+
+  if (!padModalOpen && pad) {
     if (phase === 'menu' && pad.confirm) {
       startGame();
     } else if (phase === 'end' && pad.confirm) {
