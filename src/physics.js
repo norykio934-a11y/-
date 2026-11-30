@@ -51,7 +51,16 @@ export class PhysicsWorld {
       omd_bridge:      { minX: -234.0, maxX: -152.0, minZ: -158.0, maxZ: -142.0 },
       omdurman:        { minX: -286.0, maxX: -222.0, minZ: -188.0, maxZ: -114.0 },
       shambat_bridge:  { minX: -242.0, maxX: 140.0,  minZ: -348.0, maxZ: -330.0 },
-      omdurman_north:  { minX: -396.0, maxX: -222.0, minZ: -396.0, maxZ: -176.0 }
+      omdurman_north:  { minX: -396.0, maxX: -222.0, minZ: -396.0, maxZ: -176.0 },
+
+      // V22 Phase 2 Expansion: 7 Beloved Greater Khartoum Districts + Southern Ring Highway!
+      burri:           { minX: 10.0,   maxX: 162.0,  minZ: 102.0,  maxZ: 158.0 },
+      sitteen:         { minX: 152.0,  maxX: 216.0,  minZ: 146.0,  maxZ: 376.0 },
+      obeid_khatim:    { minX: -136.0, maxX: 164.0,  minZ: 230.0,  maxZ: 264.0 },
+      mamoura:         { minX: 204.0,  maxX: 348.0,  minZ: 230.0,  maxZ: 376.0 },
+      soba_link:       { minX: 300.0,  maxX: 348.0,  minZ: 128.0,  maxZ: 244.0 },
+      safia_kafouri:   { minX: 264.0,  maxX: 424.0,  minZ: -396.0, maxZ: -218.0 },
+      mohandeseen:     { minX: -392.0, maxX: -222.0, minZ: -124.0, maxZ: 36.0 }
     };
 
     this.safeGateBox = { minX: 245.75, maxX: 246.65, minZ: 5.6, maxZ: 14.4 };
@@ -100,11 +109,17 @@ export class PhysicsWorld {
       this.zones.bahri_north,
       this.zones.university,
       this.zones.souq,
-      this.zones.museum
+      this.zones.museum,
+      this.zones.burri,
+      this.zones.sitteen,
+      this.zones.obeid_khatim,
+      this.zones.mamoura,
+      this.zones.soba_link,
+      this.zones.safia_kafouri
     ];
     if (this.mugranUnlocked) list.push(this.zones.mugran, this.zones.mak_nimr_bridge);
     if (this.bridgeUnlocked) list.push(this.zones.bridge, this.zones.tuti);
-    if (this.omdurmanUnlocked) list.push(this.zones.omd_bridge, this.zones.omdurman, this.zones.shambat_bridge, this.zones.omdurman_north);
+    if (this.omdurmanUnlocked) list.push(this.zones.omd_bridge, this.zones.omdurman, this.zones.shambat_bridge, this.zones.omdurman_north, this.zones.mohandeseen);
     return list;
   }
 
@@ -189,6 +204,13 @@ export class PhysicsWorld {
 
   getDistrictName(x, z) {
     if (x >= 245.8 && x <= 274 && z >= -2 && z <= 22) return 'المنزل الآمن • حي النصر مربع 26';
+    if (x >= 274 && z <= -218) return 'الصافية وكافوري • الخرطوم بحري';
+    if (x <= -222 && z >= -116) return 'حي المهندسين وبرج الإذاعة • أم درمان';
+    if (x >= 210 && z >= 230) return 'حي المعمورة وأركويت • الخرطوم جنوب شرق';
+    if (x >= 300 && z >= 134 && z < 236) return 'طريق المعمورة – سوبا الدائري';
+    if (x >= 154 && x <= 216 && z >= 146) return 'شارع الستين والمنشية • الخرطوم';
+    if (x >= 14 && x <= 160 && z >= 102 && z <= 152) return 'حي بري وشارع المعرض الدولي';
+    if (x >= -136 && x <= 158 && z >= 232 && z <= 262) return 'شارع عبيد ختم • الخرطوم';
     if (x >= 300) return 'سوبا شرق • محطة الكهرباء ومضمار الصحراء';
     if (x >= 258 && z >= 46 && z <= 68) return 'طريق سوبا السريع • شرق النيل';
     if (x >= 128 && z <= -256) return 'شمبات وحلفاية الملوك • بحري';

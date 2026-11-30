@@ -38,6 +38,11 @@ export class VehicleManager {
     this.spawnVehicle('cruiser', 'لاندكروزر V8 مدرّع — سوبا شرق',       348.0, 62.0,  0,            0x3f4e3c);
     this.spawnVehicle('cruiser', 'لاندكروزر V8 — الخرطوم بحري',         202.0,-156.0, Math.PI,      0xe2e8f0);
     this.spawnVehicle('cruiser', 'لاندكروزر V8 — إستاد أم درمان',      -268.0,-288.0, -Math.PI / 2, 0x7c2d12);
+    // V22 Phase 2 Fleet (Share'a Al-Sitteen, Al-Mamoura, Safia/Kafouri, Mohandeseen)
+    this.spawnVehicle('gt',      'سيارة سباق GT — شارع الستين',         184.0, 224.0,  0,            0x0ea5e9);
+    this.spawnVehicle('cruiser', 'لاندكروزر V8 — حي المعمورة',          258.0, 304.0,  Math.PI / 2,  0xf8fafc);
+    this.spawnVehicle('gt',      'سيارة سباق GT — الصافية وكافوري',     328.0,-268.0,  Math.PI,      0x10b981);
+    this.spawnVehicle('hilux',   'بوكس هايلوكس — حي المهندسين',         -266.0,-72.0,  0,            0xe2e6ec);
   }
 
   spawnVehicle(kind, name, x, z, rotY, colorHex) {

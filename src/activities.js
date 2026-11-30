@@ -53,6 +53,19 @@ export const RACE_DEFINITIONS = [
       { x: 228, z: 10 }, { x: 228, z: -55 }, { x: 228, z: -125 },
       { x: 202, z: -195 }, { x: 202, z: -285 }
     ]
+  },
+  {
+    id: 'race_sitteen_ring',
+    title: 'سباق شارع الستين والمعمورة الدائري',
+    desc: 'سباق سرعة فائق عبر شارع الستين، المعمورة، طريق سوبا، وشارع عبيد ختم (8 نقاط تفتيش).',
+    timeLimit: 88,
+    rewardCp: 520,
+    start: { x: 184, z: 176 },
+    points: [
+      { x: 184, z: 236 }, { x: 184, z: 318 }, { x: 256, z: 294 },
+      { x: 324, z: 294 }, { x: 324, z: 196 }, { x: 324, z: 96 },
+      { x: 228, z: 56 },  { x: 228, z: 10 }
+    ]
   }
 ];
 
@@ -74,7 +87,12 @@ const TAXI_DESTINATIONS = [
   { name: 'محطة كهرباء سوبا شرق', x: 356, z: 42, reqOmd: false },
   { name: 'جامعة الخرطوم — كلية العلوم', x: 32, z: 58, reqOmd: false },
   { name: 'ساحة السوق العربي', x: 32, z: -84, reqOmd: false },
-  { name: 'إستاد أم درمان (الثورة)', x: -292, z: -275, reqOmd: true }
+  { name: 'إستاد أم درمان (الثورة)', x: -292, z: -275, reqOmd: true },
+  { name: 'معرض الخرطوم الدولي — بري', x: 96, z: 130, reqOmd: false },
+  { name: 'شارع الستين التجاري', x: 184, z: 248, reqOmd: false },
+  { name: 'حي المعمورة وأركويت', x: 272, z: 294, reqOmd: false },
+  { name: 'حدائق كافوري والصافية (بحري)', x: 344, z: -276, reqOmd: false },
+  { name: 'برج الإذاعة — حي المهندسين', x: -296, z: -48, reqOmd: true }
 ];
 
 const SPEED_TRAPS = [
@@ -83,7 +101,9 @@ const SPEED_TRAPS = [
   { id: 'st_manshiya', name: 'رادار كبري المنشية',      x: 100,  z: 9,   minKmh: 80, reward: 110 },
   { id: 'st_bahri',    name: 'رادار شارع المعونة بحري', x: 202,  z: -245,minKmh: 82, reward: 115 },
   { id: 'st_soba',     name: 'رادار طريق سوبا شرق',     x: 342,  z: 57,  minKmh: 80, reward: 110 },
-  { id: 'st_shambat',  name: 'رادار كبري شمبات',        x: -50,  z: -339,minKmh: 88, reward: 140 }
+  { id: 'st_shambat',  name: 'رادار كبري شمبات',        x: -50,  z: -339,minKmh: 88, reward: 140 },
+  { id: 'st_sitteen',  name: 'رادار شارع الستين',       x: 184,  z: 242, minKmh: 86, reward: 135 },
+  { id: 'st_obeid',    name: 'رادار شارع عبيد ختم',     x: 68,   z: 247, minKmh: 84, reward: 125 }
 ];
 
 const AIRDROP_SPOTS = [
@@ -94,7 +114,10 @@ const AIRDROP_SPOTS = [
   { name: 'الخرطوم بحري',      x: 202, z: -248, reqOmd: false },
   { name: 'شمبات (بحري شمال)', x: 202, z: -332, reqOmd: false },
   { name: 'السوق العربي',      x: 32, z: -88, reqOmd: false },
-  { name: 'إستاد أم درمان',   x: -304, z: -276, reqOmd: true }
+  { name: 'إستاد أم درمان',     x: -304, z: -276, reqOmd: true },
+  { name: 'معرض الخرطوم (بري)',  x: 102,  z: 136,  reqOmd: false },
+  { name: 'حي المعمورة وأركويت', x: 266,  z: 314,  reqOmd: false },
+  { name: 'حدائق كافوري (بحري)', x: 356,  z: -286, reqOmd: false }
 ];
 
 export class ActivitiesManager {

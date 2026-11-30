@@ -219,7 +219,7 @@ export function buildKhartoumWorld(scene, physics, tex, isMobile = false) {
   // ==================== 3. MASSIVE GLSL ANIMATED NILE RIVER (Surrounding All Bridges & Islands) ====================
   const nileWater = createNileWaterMaterial(isMobile);
   animRefs.nileUniforms = nileWater.uniforms;
-  const nile = new THREE.Mesh(new THREE.PlaneGeometry(1900, 1600), nileWater.material);
+  const nile = new THREE.Mesh(new THREE.PlaneGeometry(2200, 1850), nileWater.material);
   nile.rotation.x = -Math.PI / 2;
   nile.position.set(-20, -1.25, -40);
   scene.add(nile);
@@ -598,7 +598,10 @@ export function buildKhartoumWorld(scene, physics, tex, isMobile = false) {
   const onwL = new THREE.Mesh(new THREE.BoxGeometry(18, 7.5, 4), clayMat); onwL.position.set(-277, 3.75, -187);
   const onwR = new THREE.Mesh(new THREE.BoxGeometry(18, 7.5, 4), clayMat); onwR.position.set(-231, 3.75, -187);
   omdNorthWall.add(onwL, onwR);
-  const omdSouthWall = new THREE.Mesh(new THREE.BoxGeometry(64, 7.5, 4), clayMat); omdSouthWall.position.set(-254, 3.75, -113);
+  const omdSouthWall = new THREE.Group();
+  const oswL = new THREE.Mesh(new THREE.BoxGeometry(18, 7.5, 4), clayMat); oswL.position.set(-277, 3.75, -113);
+  const oswR = new THREE.Mesh(new THREE.BoxGeometry(18, 7.5, 4), clayMat); oswR.position.set(-231, 3.75, -113);
+  omdSouthWall.add(oswL, oswR);
   const omdWestWall  = new THREE.Mesh(new THREE.BoxGeometry(6, 9.5, 76), clayMat);  omdWestWall.position.set(-289, 4.75, -150);
   scene.add(omdNorthWall, omdSouthWall, omdWestWall);
   animRefs.worldHitMeshes.push(omdNorthWall, omdSouthWall, omdWestWall);

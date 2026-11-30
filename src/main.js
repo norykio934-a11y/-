@@ -33,6 +33,7 @@ import { MAIN_MISSIONS, SIDE_MISSIONS, HOUSE_UPGRADES } from './missions.js';
 import { STORY_CASSETTES, buildEndingContent } from './story.js';
 import { ActivitiesManager } from './activities.js';
 import { KhartoumRealismManager } from './khartoumRealism.js';
+import { InteriorsAndDistrictsManager } from './interiorsAndDistricts.js';
 
 // ==================== PWA SERVICE WORKER & INSTALL ====================
 let deferredInstallPrompt = null;
@@ -377,6 +378,7 @@ const textures = loadAllTextures(isTouch);
 const physics = new PhysicsWorld(scene, textures.glowRed);
 const worldRefs = buildKhartoumWorld(scene, physics, textures, isTouch);
 const realism = new KhartoumRealismManager(scene, physics, textures, isTouch);
+const interiors = new InteriorsAndDistrictsManager(scene, physics, textures, isTouch);
 const safeHouse = new SafeHouseManager(scene, physics, textures, audio);
 const citizens = new CitizenManager(scene, physics, audio);
 const perks = new SudanesePerksManager(scene, physics, textures);
@@ -514,7 +516,7 @@ function spawnPickup(type, pos, { idx = 0, visibleInit = true, customLabel = '' 
     g.add(box, mark);
     addGlowSprite(g, textures.glowGreen, 2.6, 0, 0.1, 0);
     label = 'التقاط صندوق الأدوية الطارئة (توصيل للدكتور طارق)';
-  } else if (type === 'airport_blackbox' || type === 'riyadh_relief' || type === 'shambat_fuel') {
+  } else if (type === 'airport_blackbox' || type === 'riyadh_relief' || type === 'shambat_fuel' || type === 'sitteen_supply') {
     const cHex = type === 'airport_blackbox' ? 0xf97316 : (type === 'riyadh_relief' ? 0x22c55e : 0xeab308);
     const box = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.36, 0.44), new THREE.MeshStandardMaterial({ color: cHex, roughness: 0.42, metalness: 0.35 }));
     const band = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.08, 0.46), new THREE.MeshBasicMaterial({ color: 0xffffff }));
@@ -555,6 +557,7 @@ let eastHospCrate = null;
 let airportBlackboxCrate = null;
 let riyadhReliefCrate = null;
 let shambatFuelCrate = null;
+let sitteenSupplyCrate = null;
 let uniDecoderItem = null;
 
 function initWorldEntities() {
@@ -575,6 +578,7 @@ function initWorldEntities() {
   airportBlackboxCrate = spawnPickup('airport_blackbox', new THREE.Vector3(84.0, 0.55, 184.0), { idx: 0, visibleInit: false, customLabel: 'التقاط الصندوق الأسود — طائرة الشحن' });
   riyadhReliefCrate    = spawnPickup('riyadh_relief', new THREE.Vector3(-76.0, 0.55, 164.0), { idx: 0, visibleInit: false, customLabel: 'التقاط طرد الإغاثة — عفراء مول (الرياض)' });
   shambatFuelCrate     = spawnPickup('shambat_fuel', new THREE.Vector3(202.0, 0.55, -338.0), { idx: 0, visibleInit: false, customLabel: 'التقاط شحنة الوقود — شمبات (بحري)' });
+  sitteenSupplyCrate   = spawnPickup('sitteen_supply', new THREE.Vector3(188.0, 0.55, 206.0), { idx: 0, visibleInit: false, customLabel: 'التقاط صندوق تموين شارع الستين' });
 
   // 6 Story Lore Cassettes across all 7 Districts!
   spawnPickup('note', new THREE.Vector3(-6.0, 0.65, -8),      { idx: 0 }); // Nile St
@@ -861,7 +865,8 @@ const coop = new CoopManager(scene, textures, {
         [eastHospCrate, 'side_east_hosp'],
         [airportBlackboxCrate, 'side_airport_blackbox'],
         [riyadhReliefCrate, 'side_riyadh_saha'],
-        [shambatFuelCrate, 'side_shambat_express']
+        [shambatFuelCrate, 'side_shambat_express'],
+        [sitteenSupplyCrate, 'side_sitteen_express']
       ];
       for (const [cr, cid] of crateMap) {
         if (!cr) continue;
@@ -984,6 +989,7 @@ const coop = new CoopManager(scene, textures, {
         if (ev.sideId === 'side_airport_blackbox' && airportBlackboxCrate) { airportBlackboxCrate.collected = true; airportBlackboxCrate.mesh.visible = false; }
         if (ev.sideId === 'side_riyadh_saha' && riyadhReliefCrate) { riyadhReliefCrate.collected = true; riyadhReliefCrate.mesh.visible = false; }
         if (ev.sideId === 'side_shambat_express' && shambatFuelCrate) { shambatFuelCrate.collected = true; shambatFuelCrate.mesh.visible = false; }
+        if (ev.sideId === 'side_sitteen_express' && sitteenSupplyCrate) { sitteenSupplyCrate.collected = true; sitteenSupplyCrate.mesh.visible = false; }
         audio.play('cash', { volume: 0.75 });
         showToast(`التقط ${actor} شحنة المهمة الجانبية!`, '#86efac');
         updateSideMissionPill();
@@ -1000,7 +1006,7 @@ const coop = new CoopManager(scene, textures, {
     } else if (ev.type === 'side_fail') {
       if (state.activeSide) {
         state.activeSide = null;
-        for (const cr of [medDeliveryCrate, omdSupplyCrate, eastHospCrate, airportBlackboxCrate, riyadhReliefCrate, shambatFuelCrate]) {
+        for (const cr of [medDeliveryCrate, omdSupplyCrate, eastHospCrate, airportBlackboxCrate, riyadhReliefCrate, shambatFuelCrate, sitteenSupplyCrate]) {
           if (cr) { cr.collected = true; cr.mesh.visible = false; }
         }
         updateSideMissionPill();
@@ -1295,7 +1301,8 @@ function redrawOpenMap() {
     customWaypoint: state.customWaypoint,
     physics,
     monsters: monsters.monsters,
-    activities
+    activities,
+    interiors
   });
 }
 
@@ -1340,8 +1347,11 @@ const FAST_TRAVEL_HUBS = {
   airport: { name: 'مطار الخرطوم الدولي',         pos: () => new THREE.Vector3(34, 1.72, 206), yaw: -Math.PI / 2, reqOmd: false },
   saha:    { name: 'الساحة الخضراء — الخرطوم 2',  pos: () => new THREE.Vector3(0, 1.72, 260), yaw: Math.PI, reqOmd: false },
   soba:    { name: 'محطة سوبا شرق ومضمار الصحراء',pos: () => new THREE.Vector3(336, 1.72, 57), yaw: -Math.PI / 2, reqOmd: false },
-  bahri:   { name: 'الخرطوم بحري — كوبر',         pos: () => new THREE.Vector3(202, 1.72, -146), yaw: Math.PI, reqOmd: false },
-  omd:     { name: 'أم درمان الكبرى — الإستاد',   pos: () => new THREE.Vector3(-254, 1.72, -264), yaw: Math.PI / 2, reqOmd: true }
+  bahri:       { name: 'الخرطوم بحري — كوبر',            pos: () => new THREE.Vector3(202, 1.72, -146), yaw: Math.PI, reqOmd: false },
+  sitteen:     { name: 'شارع الستين والمعمورة',           pos: () => new THREE.Vector3(184, 1.72, 232), yaw: 0, reqOmd: false },
+  safia:       { name: 'الصافية وكافوري — بحري',         pos: () => new THREE.Vector3(322, 1.72, -268), yaw: Math.PI, reqOmd: false },
+  omd:         { name: 'أم درمان الكبرى — الإستاد',       pos: () => new THREE.Vector3(-254, 1.72, -264), yaw: Math.PI / 2, reqOmd: true },
+  mohandeseen: { name: 'حي المهندسين وبرج الإذاعة',       pos: () => new THREE.Vector3(-254, 1.72, -72), yaw: 0, reqOmd: true }
 };
 function fastTravelTo(hubKey) {
   const hub = FAST_TRAVEL_HUBS[hubKey];
@@ -1644,7 +1654,7 @@ function startSideMission(sideId, broadcast = true) {
     if (broadcast) showToast('لديكم مهمة جانبية نشطة بالفعل', '#facc15');
     return;
   }
-  if ((sideId === 'side_omd_supply' || sideId === 'side_shambat_express') && !physics.omdurmanUnlocked) {
+  if ((sideId === 'side_omd_supply' || sideId === 'side_shambat_express' || sideId === 'side_clear_mohandeseen') && !physics.omdurmanUnlocked) {
     if (broadcast) showToast('تتطلب فتح كبري أم درمان وشمبات (المهمة 7) أولاً', '#facc15');
     return;
   }
@@ -1722,6 +1732,26 @@ function startSideMission(sideId, broadcast = true) {
     state.activeSide = { id: sideId, timer: 100.0, hasCrate: false };
     if (shambatFuelCrate) { shambatFuelCrate.collected = false; shambatFuelCrate.mesh.visible = true; }
     showSub('مهمة جانبية — قافلة كبري شمبات', 'التقط شحنة الوقود من شمبات ببحري وأوصلها لبوابة إستاد أم درمان خلال 100 ثانية!', 5800, true);
+  } else if (sideId === 'side_sitteen_express') {
+    state.activeSide = { id: sideId, timer: 75.0, hasCrate: false };
+    if (sitteenSupplyCrate) { sitteenSupplyCrate.collected = false; sitteenSupplyCrate.mesh.visible = true; }
+    showSub('مهمة جانبية — شارع الستين والمعمورة', 'التقط صندوق التموين من أمام ورشة شارع الستين وأوصله لمسجد المعمورة خلال 75 ثانية!', 5500, true);
+  } else if (sideId === 'side_clear_safia') {
+    state.activeSide = { id: sideId, timer: 0, kills: 0, goal: 8 };
+    if (isAuthHost) {
+      [[312,-282],[374,-282],[312,-332],[374,-332],[334,-266],[354,-346],[296,-308],[392,-308]].forEach(([mx,mz], i) => {
+        monsters.spawn(i % 3 === 0 ? 'mimic' : 'stalker', mx, mz);
+      });
+    }
+    showSub('مهمة جانبية — الصافية وكافوري', 'اقضوا على 8 من الأصداء المتسللة لحدائق كافوري وحي الصافية!', 5500, true);
+  } else if (sideId === 'side_clear_mohandeseen') {
+    state.activeSide = { id: sideId, timer: 0, kills: 0, goal: 8 };
+    if (isAuthHost) {
+      [[-282,-48],[-310,-28],[-310,-68],[-348,-24],[-348,-72],[-276,-14],[-322,-84],[-296,-48]].forEach(([mx,mz], i) => {
+        monsters.spawn(i % 3 === 0 ? 'mimic' : 'stalker', mx, mz);
+      });
+    }
+    showSub('مهمة جانبية — برج الإذاعة بالمهندسين', 'اقضوا على 8 من الأصداء المهاجمة لبرج الإذاعة والتلفزيون بحي المهندسين!', 5600, true);
   }
   if (coop.connected && coop.isHost) coop.sendMonstersSnapshot(monsters.serializeSnapshot());
   if (broadcast) broadcastStoryEvent({ type: 'side_start', sideId, by: getPlayerName() });
@@ -1763,6 +1793,13 @@ function updateSideMissionPill() {
   } else if (state.activeSide.id === 'side_shambat_express') {
     const step = state.activeSide.hasCrate ? 'أوصل الشحنة لبوابة إستاد أم درمان' : 'التقط شحنة الوقود من شمبات (بحري)';
     pill.textContent = `مهمة جانبية: ${step} (${Math.ceil(state.activeSide.timer)}ث)`;
+  } else if (state.activeSide.id === 'side_sitteen_express') {
+    const step = state.activeSide.hasCrate ? 'أوصل التموين إلى مسجد المعمورة' : 'التقط التموين من ورشة شارع الستين';
+    pill.textContent = `مهمة جانبية: ${step} (${Math.ceil(state.activeSide.timer)}ث)`;
+  } else if (state.activeSide.id === 'side_clear_safia') {
+    pill.textContent = `تطهير الصافية وكافوري: ${state.activeSide.kills}/${state.activeSide.goal}`;
+  } else if (state.activeSide.id === 'side_clear_mohandeseen') {
+    pill.textContent = `تأمين برج الإذاعة بالمهندسين: ${state.activeSide.kills}/${state.activeSide.goal}`;
   }
 }
 
@@ -2535,8 +2572,10 @@ function handleMonsterDamageUI(monster, killed, isHead, enragedNow = false, wasR
     side_clear_uni:     [300, 'تأمين حرم جامعة الخرطوم'],
     side_clear_umdom:   [320, 'دورية أم دوم وحي الهدى'],
     side_clear_airport: [420, 'تطهير مدرج مطار الخرطوم'],
-    side_clear_bahri:   [440, 'تطهير المنطقة الصناعية — بحري'],
-    side_clear_soba:    [400, 'حماية محطة كهرباء سوبا شرق']
+    side_clear_bahri:       [440, 'تطهير المنطقة الصناعية — بحري'],
+    side_clear_soba:        [400, 'حماية محطة كهرباء سوبا شرق'],
+    side_clear_safia:       [460, 'تطهير حدائق كافوري والصافية'],
+    side_clear_mohandeseen: [480, 'تأمين برج الإذاعة — حي المهندسين']
   };
   if (state.activeSide && clearSideMeta[state.activeSide.id]) {
     state.activeSide.kills++;
@@ -2902,7 +2941,12 @@ function checkInteractables() {
       const npcAct = citizens.findNearbyInteractable(state.pos, 4.0);
       if (npcAct) activeAction = { kind: 'npc', ref: npcAct, label: npcAct.label };
     }
-    // 4. Check Open-World Activities (Airdrop Crate & Race Start Arches!)
+    // 4. Check Walk-In Open Interiors Service Counters (Supermarket, Pharmacy, Workshop, Lab, Cafe!)
+    if (!activeAction) {
+      const intAct = interiors.findNearbyAction(state.pos);
+      if (intAct) activeAction = { kind: 'interior', ref: intAct, label: intAct.label };
+    }
+    // 4b. Check Open-World Activities (Airdrop Crate & Race Start Arches!)
     if (!activeAction) {
       const actHit = activities.findNearbyAction(state.pos);
       if (actHit) activeAction = { kind: 'activity', ref: actHit, label: actHit.label };
@@ -2947,6 +2991,52 @@ function handleContextInteract() {
 
   if (activeAction.kind === 'pickup') {
     collectPickup(activeAction.ref);
+  } else if (activeAction.kind === 'interior') {
+    const it = activeAction.ref;
+    if (it.kind === 'workshop') {
+      state.hp = state.maxHp;
+      audio.play('perk_drink', { volume: 0.8 });
+      toggleGarageModal(true);
+      showToast('مرحباً بك في ورشة شارع الستين — تم فحص وتجهيز مركباتك!', '#f59e0b');
+    } else if (it.kind === 'supermarket') {
+      if (state.cash < 110) { showToast('تحتاج 110 CP لشراء مؤن السوبرماركت', '#fca5a5'); return; }
+      state.cash -= 110;
+      state.hp = state.maxHp;
+      state.armor = Math.min(state.maxArmor, state.armor + 50);
+      state.meds += 2;
+      audio.play('cash', { volume: 0.9 });
+      showToast('تم شراء مؤن سوبرماركت البركة (صحة 100% + 2 إسعاف + درع)!', '#4ade80');
+      activities.addXp(45);
+      updateHUD();
+    } else if (it.kind === 'pharmacy') {
+      if (state.cash < 100) { showToast('تحتاج 100 CP للعلاج الطبي الكامل', '#fca5a5'); return; }
+      state.cash -= 100;
+      state.hp = state.maxHp;
+      state.meds += 3;
+      audio.play('perk_drink', { volume: 0.9 });
+      showToast('تم العلاج الكامل في صيدلية الفيحاء (+3 حقائب إسعاف)!', '#86efac');
+      activities.addXp(45);
+      updateHUD();
+    } else if (it.kind === 'lab') {
+      if (state.cash < 100) { showToast('تحتاج 100 CP لشحن شق الزمن والذخيرة', '#fca5a5'); return; }
+      state.cash -= 100;
+      timeShift.energy = 100;
+      weapons.akm.reserve += 60; weapons.mp5.reserve += 80; weapons.shotgun.reserve += 16; weapons.pkm.reserve += 75; weapons.sniper.reserve += 10;
+      audio.play('reload', { volume: 0.9 });
+      showToast('تم شحن طاقة شق الزمن 100% وتعبئة الذخيرة في مختبر الجامعة!', '#38bdf8');
+      activities.addXp(55);
+      updateHUD();
+    } else if (it.kind === 'cafe') {
+      if (state.cash < 90) { showToast('تحتاج 90 CP لجلسة القهوة والشاي', '#fca5a5'); return; }
+      state.cash -= 90;
+      state.hp = state.maxHp;
+      state.armor = state.maxArmor;
+      timeShift.energy = 100;
+      audio.play('perk_drink', { volume: 0.95 });
+      showSub('كافيه ومقهى النيل — بري', 'صحة وعافية! كوب جبنة سودانية وشاي مقنّن جدد طاقتك ودرعك بالكامل!', 4500);
+      activities.addXp(65);
+      updateHUD();
+    }
   } else if (activeAction.kind === 'activity') {
     const a = activeAction.ref;
     if (a.type === 'act_airdrop') activities.collectAirdrop(true);
@@ -3173,6 +3263,15 @@ function collectPickup(p) {
       broadcastStoryEvent({ type: 'side_crate', sideId: 'side_shambat_express', by: getPlayerName() });
       audio.play('cash', { volume: 0.78 });
       showToast('التقطت شحنة الوقود — اعبر كبري شمبات إلى إستاد أم درمان!', '#facc15');
+      updateSideMissionPill();
+    }
+  } else if (p.type === 'sitteen_supply') {
+    p.collected = true; p.mesh.visible = false;
+    if (state.activeSide && state.activeSide.id === 'side_sitteen_express') {
+      state.activeSide.hasCrate = true;
+      broadcastStoryEvent({ type: 'side_crate', sideId: 'side_sitteen_express', by: getPlayerName() });
+      audio.play('cash', { volume: 0.78 });
+      showToast('التقطت صندوق التموين — أسرع إلى مسجد المعمورة!', '#38bdf8');
       updateSideMissionPill();
     }
   } else if (p.type === 'airport_radar') {
@@ -4132,6 +4231,7 @@ function animate() {
   skyDome.update(elapsed, phase === 'menu' ? camera.position : focusNow, weather);
   updateWorldAmbience(worldRefs, elapsed, isNightNow, weather, scene);
   realism.update(elapsed, phase === 'menu' ? MENU_FOCUS_POS : focusNow, isNightNow);
+  interiors.update(elapsed, phase === 'menu' ? MENU_FOCUS_POS : focusNow);
   vfx.update(dt);
   gfx.updateShadowsAndGrade(dt, elapsed, phase === 'menu' ? MENU_FOCUS_POS : focusNow, weather, timeShift.blend);
   safeHouse.update(dt);
@@ -4185,7 +4285,7 @@ function animate() {
     }
 
     // Side Mission Timed Delivery Countdowns + Auto-Deliveries for Expansion Side Missions!
-    const timedSides = ['side_med_delivery', 'side_omd_supply', 'side_east_hosp', 'side_airport_blackbox', 'side_riyadh_saha', 'side_shambat_express'];
+    const timedSides = ['side_med_delivery', 'side_omd_supply', 'side_east_hosp', 'side_airport_blackbox', 'side_riyadh_saha', 'side_shambat_express', 'side_sitteen_express'];
     if (state.activeSide && timedSides.includes(state.activeSide.id)) {
       state.activeSide.timer -= dt;
       const sSec = Math.ceil(state.activeSide.timer);
@@ -4203,11 +4303,14 @@ function animate() {
         } else if (state.activeSide.id === 'side_shambat_express' && Math.hypot(focusPos.x - (-292), focusPos.z - (-284)) < 12.0) {
           completeSideMission(500, 'قافلة كبري شمبات إلى الإستاد');
           showSub('إستاد أم درمان', 'وصلت شحنة الوقود عبر كبري شمبات — المولدات جاهزة!', 4800, true);
+        } else if (state.activeSide.id === 'side_sitteen_express' && Math.hypot(focusPos.x - 272, focusPos.z - 272) < 12.0) {
+          completeSideMission(380, 'توصيل شارع الستين إلى المعمورة');
+          showSub('مسجد المعمورة', 'وصل التموين في وقته من شارع الستين — بارك الله فيك!', 4800, true);
         }
       }
       if (state.activeSide && state.activeSide.timer <= 0 && (!coop.connected || coop.isHost)) {
         state.activeSide = null;
-        for (const cr of [medDeliveryCrate, omdSupplyCrate, eastHospCrate, airportBlackboxCrate, riyadhReliefCrate, shambatFuelCrate]) {
+        for (const cr of [medDeliveryCrate, omdSupplyCrate, eastHospCrate, airportBlackboxCrate, riyadhReliefCrate, shambatFuelCrate, sitteenSupplyCrate]) {
           if (cr) { cr.collected = true; cr.mesh.visible = false; }
         }
         updateSideMissionPill();

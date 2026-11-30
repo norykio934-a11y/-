@@ -1,6 +1,6 @@
-// AAA Greater Khartoum Tactical GPS Map (20 Districts + 5 Bridges + Airdrops + Street Races + Bounties!)
+// AAA Greater Khartoum Tactical GPS Map (27 Districts + 5 Bridges + 5 Walk-In Interiors + Races + Airdrops!)
 
-const MAP_BOUNDS = { minX: -415, spanX: 870, minZ: -415, spanZ: 775 };
+const MAP_BOUNDS = { minX: -415, spanX: 870, minZ: -415, spanZ: 815 };
 
 export function mapCanvasPointToWorld(canvas, clientX, clientY) {
   const rect = canvas.getBoundingClientRect();
@@ -10,7 +10,7 @@ export function mapCanvasPointToWorld(canvas, clientX, clientY) {
 }
 
 export function drawFullCityMap(canvas, {
-  playerPos, playerYaw, friendPos, allFriends = [], vehicles, objectivePos, customWaypoint = null, physics, monsters, activities = null
+  playerPos, playerYaw, friendPos, allFriends = [], vehicles, objectivePos, customWaypoint = null, physics, monsters, activities = null, interiors = null
 }) {
   const ctx = canvas.getContext('2d');
   const W = canvas.width;
@@ -30,7 +30,7 @@ export function drawFullCityMap(canvas, {
   ctx.save();
   ctx.fillStyle = '#092340';
   ctx.fillRect(toX(-232), 0, toW(222), toY(118));
-  ctx.fillRect(toX(54), toY(-260), toW(78), toH(390));
+  ctx.fillRect(toX(54), toY(-260), toW(78), toH(370));
   ctx.fillRect(toX(-232), 0, toW(366), toY(-250));
   ctx.restore();
 
@@ -42,10 +42,10 @@ export function drawFullCityMap(canvas, {
   const drawDistrict = (x0, x1, z0, z1, fill, stroke, label = '', locked = false) => {
     const rx = toX(x0), ry = toY(z0), rw = toW(x1 - x0), rh = toH(z1 - z0);
     ctx.fillStyle = fill; ctx.fillRect(rx, ry, rw, rh);
-    if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = 1.4; ctx.strokeRect(rx, ry, rw, rh); }
+    if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = 1.3; ctx.strokeRect(rx, ry, rw, rh); }
     if (label) {
       ctx.fillStyle = locked ? 'rgba(248, 113, 113, 0.85)' : 'rgba(244, 240, 232, 0.94)';
-      ctx.font = 'bold 10px Cairo, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.font = 'bold 9.5px Cairo, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       ctx.fillText(label, rx + rw * 0.5, ry + rh * 0.5);
     }
   };
@@ -57,13 +57,18 @@ export function drawFullCityMap(canvas, {
   drawDistrict(12, 48, -196, -142, '#2c251c', '#d4a853', 'المتحف');
   drawDistrict(-56, 16, -268, -196, physics.mugranUnlocked ? '#2b2316' : '#171214', physics.mugranUnlocked ? '#f5b942' : '#7f1d1d', physics.mugranUnlocked ? 'المقرن / برج الفاتح' : 'المقرن (مغلق)', !physics.mugranUnlocked);
 
-  // South Khartoum
+  // South Khartoum + V22 Burri, Share'a 60, Obeid Khatim, Mamoura & Soba Ring Link!
   drawDistrict(-14, 14, 90, 236, '#1f2633', '#64748b', '');
-  drawDistrict(12, 166, 146, 256, '#1c2636', '#38bdf8', 'مطار الخرطوم الدولي');
+  drawDistrict(10, 162, 102, 156, '#1e2c3a', '#38bdf8', 'حي بري / المعرض');
+  drawDistrict(12, 160, 152, 238, '#1c2636', '#60a5fa', 'مطار الخرطوم الدولي');
   drawDistrict(-126, -12, 118, 236, '#262134', '#a78bfa', 'حي الرياض / عفراء');
-  drawDistrict(-78, 78, 226, 336, '#163024', '#4ade80', 'الساحة الخضراء');
+  drawDistrict(-136, 164, 232, 260, '#242b38', '#94a3b8', 'شارع عبيد ختم');
+  drawDistrict(-78, 78, 256, 336, '#163024', '#4ade80', 'الساحة الخضراء');
+  drawDistrict(154, 214, 148, 376, '#1c2f3f', '#22d3ee', 'شارع الستين');
+  drawDistrict(208, 348, 232, 376, '#2d251b', '#f59e0b', 'المعمورة / أركويت');
+  drawDistrict(300, 346, 130, 238, '#282624', '#94a3b8', '');
 
-  // East Nile & Soba
+  // East Nile & Soba East
   drawDistrict(12, 64, -1, 19, '#232836', '#64748b', '');
   drawDistrict(64, 136, 1, 17, '#334155', '#f5b942', 'كبري المنشية');
   drawDistrict(134, 196, -26, 44, '#182b24', '#4ade80', 'الفيحاء');
@@ -74,25 +79,39 @@ export function drawFullCityMap(canvas, {
   drawDistrict(260, 308, 46, 68, '#2b2620', '#94a3b8', '');
   drawDistrict(300, 436, -48, 140, '#362717', '#f59e0b', 'سوبا شرق / المحطة');
 
-  // Bahri, Shambat & Bridges
-  drawDistrict(128, 276, -264, -108, '#232536', '#818cf8', 'الخرطوم بحري / كوبر');
-  drawDistrict(128, 276, -396, -260, '#1c2b28', '#34d399', 'شمبات / حلفاية');
+  // Bahri, Shambat, Safia & Kafouri
+  drawDistrict(128, 272, -264, -108, '#232536', '#818cf8', 'بحري / كوبر');
+  drawDistrict(128, 272, -396, -260, '#1c2b28', '#34d399', 'شمبات / حلفاية');
+  drawDistrict(268, 424, -396, -218, '#1b302a', '#2dd4bf', 'الصافية وكافوري');
   drawDistrict(14, 132, -228, -210, physics.mugranUnlocked ? '#334155' : '#1b1617', physics.mugranUnlocked ? '#f5b942' : '#7f1d1d', 'كبري المك نمر', !physics.mugranUnlocked);
   drawDistrict(-236, 132, -348, -330, physics.omdurmanUnlocked ? '#334155' : '#1b1617', physics.omdurmanUnlocked ? '#f5b942' : '#7f1d1d', 'كبري شمبات', !physics.omdurmanUnlocked);
 
-  // Tuti & Greater Omdurman
+  // Tuti & Greater Omdurman (Old, Thawra Stadium, Mohandeseen)
   drawDistrict(-110, -12, -158, -142, physics.bridgeUnlocked ? '#334155' : '#1b1617', physics.bridgeUnlocked ? '#f5b942' : '#7f1d1d', 'كبري توتي', !physics.bridgeUnlocked);
-  drawDistrict(-162, -108, -184, -116, physics.bridgeUnlocked ? '#1d2d22' : '#14171a', physics.bridgeUnlocked ? '#4ade80' : '#475569', physics.bridgeUnlocked ? 'جزيرة توتي' : 'توتي', !physics.bridgeUnlocked);
+  drawDistrict(-162, -108, -184, -116, physics.bridgeUnlocked ? '#1d2d22' : '#14171a', physics.bridgeUnlocked ? '#4ade80' : '#475569', physics.bridgeUnlocked ? 'توتي' : 'توتي', !physics.bridgeUnlocked);
   drawDistrict(-228, -160, -158, -142, physics.omdurmanUnlocked ? '#334155' : '#1b1617', physics.omdurmanUnlocked ? '#f5b942' : '#7f1d1d', 'كبري أم درمان', !physics.omdurmanUnlocked);
   drawDistrict(-286, -224, -186, -114, physics.omdurmanUnlocked ? '#362519' : '#171314', physics.omdurmanUnlocked ? '#e59f56' : '#475569', physics.omdurmanUnlocked ? 'أم درمان القديمة' : 'أم درمان', !physics.omdurmanUnlocked);
-  drawDistrict(-396, -224, -396, -184, physics.omdurmanUnlocked ? '#38221f' : '#171314', physics.omdurmanUnlocked ? '#fb7185' : '#475569', physics.omdurmanUnlocked ? 'الثورة / إستاد أم درمان' : 'شمال أم درمان', !physics.omdurmanUnlocked);
+  drawDistrict(-396, -224, -396, -184, physics.omdurmanUnlocked ? '#38221f' : '#171314', physics.omdurmanUnlocked ? '#fb7185' : '#475569', physics.omdurmanUnlocked ? 'الثورة / الإستاد' : 'شمال أم درمان', !physics.omdurmanUnlocked);
+  drawDistrict(-392, -224, -116, 36, physics.omdurmanUnlocked ? '#33222b' : '#171314', physics.omdurmanUnlocked ? '#f472b6' : '#475569', physics.omdurmanUnlocked ? 'المهندسين / الإذاعة' : 'المهندسين', !physics.omdurmanUnlocked);
 
-  // Open-World Activity Icons
+  // Walk-In Open Interiors (Teal House Squares!)
+  if (interiors && interiors.interiors) {
+    for (const it of interiors.interiors) {
+      const ix = toX(it.cx), iy = toY(it.cz);
+      ctx.fillStyle = '#2dd4bf';
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 1.2;
+      ctx.fillRect(ix - 4, iy - 4, 8, 8);
+      ctx.strokeRect(ix - 4, iy - 4, 8, 8);
+    }
+  }
+
+  // Open-World Activities
   if (activities) {
     for (const r of (activities.raceDefinitions || [])) {
       const rx = toX(r.start.x), ry = toY(r.start.z);
       ctx.strokeStyle = '#c084fc'; ctx.lineWidth = 1.8;
-      ctx.beginPath(); ctx.arc(rx, ry, 5.5, 0, Math.PI * 2); ctx.stroke();
+      ctx.beginPath(); ctx.arc(rx, ry, 5.2, 0, Math.PI * 2); ctx.stroke();
     }
     if (activities.airdrop && activities.airdrop.active) {
       const ax = toX(activities.airdrop.pos.x), ay = toY(activities.airdrop.pos.z);
@@ -111,13 +130,13 @@ export function drawFullCityMap(canvas, {
   for (const v of vehicles) {
     const vx = toX(v.mesh.position.x), vy = toY(v.mesh.position.z);
     ctx.fillStyle = v.kind === 'gt' ? '#f472b6' : (v.kind === 'cruiser' ? '#38bdf8' : '#fde047');
-    ctx.fillRect(vx - 3, vy - 3, 6, 6);
+    ctx.fillRect(vx - 2.8, vy - 2.8, 5.6, 5.6);
   }
   for (const m of monsters) {
     if (m.dead) continue;
     const mx = toX(m.mesh.position.x), my = toY(m.mesh.position.z);
     ctx.fillStyle = (m.kind === 'boss' || m.kind === 'warden') ? '#ff2a55' : 'rgba(239, 68, 68, 0.85)';
-    ctx.beginPath(); ctx.arc(mx, my, (m.kind === 'boss' || m.kind === 'warden') ? 5.5 : 2.3, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(mx, my, (m.kind === 'boss' || m.kind === 'warden') ? 5.2 : 2.2, 0, Math.PI * 2); ctx.fill();
   }
   if (objectivePos) {
     const ox = toX(objectivePos.x), oy = toY(objectivePos.z);
@@ -147,7 +166,7 @@ export function drawFullCityMap(canvas, {
   ctx.moveTo(0, -8); ctx.lineTo(-5, 5.5); ctx.lineTo(5, 5.5); ctx.closePath(); ctx.fill();
   ctx.restore();
 
-  ctx.fillStyle = 'rgba(212, 168, 83, 0.78)';
-  ctx.font = 'bold 10.5px monospace'; ctx.textAlign = 'left';
-  ctx.fillText('GREATER KHARTOUM MEGA-SECTOR • 20 DISTRICTS • 5 BRIDGES • RACES • AIRDROPS', 12, H - 10);
+  ctx.fillStyle = 'rgba(212, 168, 83, 0.8)';
+  ctx.font = 'bold 10px monospace'; ctx.textAlign = 'left';
+  ctx.fillText('GREATER KHARTOUM V22 • 27 DISTRICTS • 5 BRIDGES • 5 WALK-IN INTERIORS (TEAL)', 12, H - 10);
 }

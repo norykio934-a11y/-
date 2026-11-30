@@ -111,7 +111,11 @@ export class TrafficManager {
       { kind: 'amjad',   color: 0xf1f5f9, laneX: 4.5,   axis: 'z', min: 92,   max: 230, dir: 1,  speed: 11.4, nightActive: true },
       { kind: 'sedan',   color: 0x1e3a5f, laneX: -4.5,  axis: 'z', min: 92,   max: 230, dir: -1, speed: 12.2, nightActive: false },
       { kind: 'minibus', color: 0xe5e7eb, laneX: 206.0, axis: 'z', min: -375, max: -118, dir: -1, speed: 10.2, nightActive: true },
-      { kind: 'sedan',   color: 0xb45309, laneZ: 56.5,  axis: 'x', min: 266,  max: 416, dir: 1,  speed: 11.0, nightActive: false }
+      { kind: 'sedan',   color: 0xb45309, laneZ: 56.5,  axis: 'x', min: 266,  max: 416, dir: 1,  speed: 11.0, nightActive: false },
+      // V22 New Arterial Traffic (Share'a Al-Sitteen, Obeid Khatim & Mamoura-Soba Ring!)
+      { kind: 'sedan',   color: 0x0f172a, laneX: 184.0, axis: 'z', min: 162,  max: 274, dir: 1,  speed: 12.6, nightActive: true },
+      { kind: 'amjad',   color: 0xf8fafc, laneZ: 247.0, axis: 'x', min: -118, max: 146, dir: 1,  speed: 11.4, nightActive: true },
+      { kind: 'minibus', color: 0xe2e8f0, laneX: 324.0, axis: 'z', min: 138,  max: 282, dir: -1, speed: 10.6, nightActive: false }
     ];
 
     specs.forEach((sp, idx) => {
