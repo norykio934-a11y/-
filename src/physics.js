@@ -5,6 +5,8 @@ export class PhysicsWorld {
     this.scene = scene;
     this.glowRedTex = glowRedTex;
     this.colliders = [];
+    this.gridCellSize = 24;
+    this.colliderGrid = new Map();
     this.shells = [];
     this.particles = [];
     this.tracers = [];
@@ -95,12 +97,49 @@ export class PhysicsWorld {
   setSafeGateBox(box) { this.safeGateBox = box; }
 
   addBox(cx, cz, w, d) {
-    this.colliders.push({
+    const b = {
       minX: cx - w * 0.5,
       maxX: cx + w * 0.5,
       minZ: cz - d * 0.5,
       maxZ: cz + d * 0.5
-    });
+    };
+    this.colliders.push(b);
+    const cs = this.gridCellSize;
+    const gx0 = Math.floor(b.minX / cs);
+    const gx1 = Math.floor(b.maxX / cs);
+    const gz0 = Math.floor(b.minZ / cs);
+    const gz1 = Math.floor(b.maxZ / cs);
+    for (let gx = gx0; gx <= gx1; gx++) {
+      for (let gz = gz0; gz <= gz1; gz++) {
+        const k = `${gx},${gz}`;
+        let cell = this.colliderGrid.get(k);
+        if (!cell) { cell = []; this.colliderGrid.set(k, cell); }
+        cell.push(b);
+      }
+    }
+  }
+
+  hasBoxOverlap(cx, cz, w, d, margin = 1.6) {
+    const minX = cx - w * 0.5 - margin;
+    const maxX = cx + w * 0.5 + margin;
+    const minZ = cz - d * 0.5 - margin;
+    const maxZ = cz + d * 0.5 + margin;
+    const cs = this.gridCellSize;
+    const gx0 = Math.floor(minX / cs);
+    const gx1 = Math.floor(maxX / cs);
+    const gz0 = Math.floor(minZ / cs);
+    const gz1 = Math.floor(maxZ / cs);
+    for (let gx = gx0; gx <= gx1; gx++) {
+      for (let gz = gz0; gz <= gz1; gz++) {
+        const cell = this.colliderGrid.get(`${gx},${gz}`);
+        if (!cell) continue;
+        for (let i = 0; i < cell.length; i++) {
+          const b = cell[i];
+          if (maxX > b.minX && minX < b.maxX && maxZ > b.minZ && minZ < b.maxZ) return true;
+        }
+      }
+    }
+    return false;
   }
 
   _getActiveZones() {
@@ -206,13 +245,24 @@ export class PhysicsWorld {
     }
 
     if (!ignoreObstacles) {
+      const cs = this.gridCellSize;
       for (let pass = 0; pass < 2; pass++) {
-        for (let i = 0; i < this.colliders.length; i++) {
-          const b = this.colliders[i];
-          if (rx + radius < b.minX || rx - radius > b.maxX || rz + radius < b.minZ || rz - radius > b.maxZ) continue;
-          const out = this._pushOutOfBox(rx, rz, b, radius);
-          rx = out.x;
-          rz = out.z;
+        const gx0 = Math.floor((rx - radius) / cs);
+        const gx1 = Math.floor((rx + radius) / cs);
+        const gz0 = Math.floor((rz - radius) / cs);
+        const gz1 = Math.floor((rz + radius) / cs);
+        for (let gx = gx0; gx <= gx1; gx++) {
+          for (let gz = gz0; gz <= gz1; gz++) {
+            const cell = this.colliderGrid.get(`${gx},${gz}`);
+            if (!cell) continue;
+            for (let i = 0; i < cell.length; i++) {
+              const b = cell[i];
+              if (rx + radius < b.minX || rx - radius > b.maxX || rz + radius < b.minZ || rz - radius > b.maxZ) continue;
+              const out = this._pushOutOfBox(rx, rz, b, radius);
+              rx = out.x;
+              rz = out.z;
+            }
+          }
         }
         if (this.safeGateClosed) {
           const out = this._pushOutOfBox(rx, rz, this.safeGateBox, radius);

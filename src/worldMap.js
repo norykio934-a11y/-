@@ -354,7 +354,7 @@ const MAP_ROAD_RIBBONS = [
 
 export function drawFullCityMap(canvas, {
   playerPos, playerYaw, friendPos, allFriends = [], vehicles, objectivePos, customWaypoint = null,
-  physics, monsters, activities = null, interiors = null, gpsRoute = null, view = null, cursorWorld = null
+  physics, monsters, activities = null, interiors = null, gpsRoute = null, view = null, cursorWorld = null, worldEventPos = null
 }) {
   const ctx = canvas.getContext('2d');
   const W = canvas.width;
@@ -499,6 +499,13 @@ export function drawFullCityMap(canvas, {
       ctx.fillStyle = '#facc15'; ctx.fillRect(ax - 3.5, ay - 3.5, 7, 7);
     }
   }
+  if (worldEventPos) {
+    const ex = toX(worldEventPos.x), ey = toY(worldEventPos.z);
+    ctx.strokeStyle = '#fb923c'; ctx.lineWidth = 2.6;
+    ctx.beginPath(); ctx.arc(ex, ey, 11, 0, Math.PI * 2); ctx.stroke();
+    ctx.fillStyle = '#fde047';
+    ctx.beginPath(); ctx.moveTo(ex, ey - 5); ctx.lineTo(ex + 5, ey); ctx.lineTo(ex, ey + 5); ctx.lineTo(ex - 5, ey); ctx.closePath(); ctx.fill();
+  }
   for (const v of vehicles) {
     const vx = toX(v.mesh.position.x), vy = toY(v.mesh.position.z);
     ctx.fillStyle = v.kind === 'gt' ? '#f472b6' : (v.kind === 'cruiser' ? '#38bdf8' : '#fde047');
@@ -570,7 +577,7 @@ export function drawFullCityMap(canvas, {
 export function drawGtaMinimap(canvas, {
   playerPos, playerYaw, physics, safeHousePos, vehicles, monsters,
   objectivePos, customWaypoint, airdropPos, allFriends = [], interiors = null,
-  gpsRoute = null, timeShiftActive = false
+  gpsRoute = null, timeShiftActive = false, worldEventPos = null
 }) {
   const ctx = canvas.getContext('2d');
   const W = canvas.width;
@@ -653,6 +660,7 @@ export function drawGtaMinimap(canvas, {
   }
   for (const fp of allFriends) clampBlip(fp.pos.x, fp.pos.z, '#4ade80', 3.6, true, true);
   if (airdropPos) clampBlip(airdropPos.x, airdropPos.z, '#facc15', 3.8, true);
+  if (worldEventPos) clampBlip(worldEventPos.x, worldEventPos.z, '#fb923c', 4.4, true, true);
   if (objectivePos) clampBlip(objectivePos.x, objectivePos.z, '#38bdf8', 4.2, true, true);
   if (customWaypoint) clampBlip(customWaypoint.x, customWaypoint.z, '#e879f9', 4.6, true, true);
 

@@ -35,7 +35,8 @@ export class TrafficManager {
       this._tGeos = {
         minibus: this._makeBodyGeo([[-2.48, 0.38], [2.46, 0.38], [2.52, 0.85], [2.25, 1.88], [-2.36, 1.88], [-2.50, 0.90]], 1.98, 0.10),
         amjad:   this._makeBodyGeo([[-1.78, 0.32], [1.76, 0.32], [1.82, 0.72], [1.58, 1.66], [-1.68, 1.66], [-1.80, 0.76]], 1.52, 0.08),
-        sedan:   this._makeBodyGeo([[-2.18, 0.32], [2.18, 0.32], [2.22, 0.62], [2.04, 0.94], [1.05, 1.00], [0.55, 1.48], [-0.95, 1.48], [-1.52, 1.02], [-2.12, 0.96], [-2.20, 0.60]], 1.82, 0.09)
+        sedan:   this._makeBodyGeo([[-2.18, 0.32], [2.18, 0.32], [2.22, 0.62], [2.04, 0.94], [1.05, 1.00], [0.55, 1.48], [-0.95, 1.48], [-1.52, 1.02], [-2.12, 0.96], [-2.20, 0.60]], 1.82, 0.09),
+        pickup:  this._makeBodyGeo([[-2.38, 0.40], [2.36, 0.40], [2.40, 0.72], [2.18, 1.06], [1.22, 1.12], [0.76, 1.78], [-0.42, 1.78], [-0.52, 1.12], [-2.34, 1.10], [-2.40, 0.74]], 1.92, 0.09)
       };
     }
 
@@ -96,6 +97,21 @@ export class TrafficManager {
         lights.push(addGlowSprite(g, this.tex.glowGold, 2.0, lx, 0.70, 1.88));
         addGlowSprite(g, this.tex.glowRed, 1.2, lx, 0.70, -1.86);
       });
+    } else if (kind === 'pickup') {
+      const body = new THREE.Mesh(this._tGeos.pickup, paint);
+      body.castShadow = true; g.add(body);
+      const wf = new THREE.Mesh(new THREE.PlaneGeometry(1.56, 0.66), glass);
+      wf.position.set(0, 1.46, 0.99); wf.rotation.x = -0.58; g.add(wf);
+      const bed = new THREE.Mesh(new THREE.BoxGeometry(1.66, 0.1, 1.75), dark);
+      bed.position.set(0, 1.12, -1.42); g.add(bed);
+      addWheels([[-0.96, 1.48], [0.96, 1.48], [-0.96, -1.38], [0.96, -1.38]], 0.40, 0.30);
+      [-0.72, 0.72].forEach((lx) => {
+        const hl = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.16, 0.08), hlMat); hl.position.set(lx, 0.86, 2.38);
+        const tl = new THREE.Mesh(new THREE.BoxGeometry(0.30, 0.20, 0.08), tlMat); tl.position.set(lx, 0.86, -2.39);
+        g.add(hl, tl);
+        lights.push(addGlowSprite(g, this.tex.glowGold, 2.6, lx, 0.86, 2.48));
+        addGlowSprite(g, this.tex.glowRed, 1.5, lx, 0.86, -2.46);
+      });
     } else {
       const body = new THREE.Mesh(this._tGeos.sedan, paint);
       body.castShadow = true; g.add(body);
@@ -134,30 +150,47 @@ export class TrafficManager {
 
   _spawnCityRoutes() {
     const specs = [
-      // 1. Share'a 105 Northbound (Um Dom -> Al-Nasr Block 26 -> Souq 6 Haj Yousif)
-      { kind: 'minibus', color: 0xe6e8ec, laneX: 232.2, axis: 'z', min: -96, max: 112, dir: -1, speed: 9.2, nightActive: false },
-      // 2. Share'a 105 Southbound (Souq 6 -> Al-Nasr -> Um Dom)
-      { kind: 'amjad',   color: 0xf4f4f6, laneX: 223.8, axis: 'z', min: -96, max: 112, dir: 1,  speed: 10.4, nightActive: true },
-      // 3. Al-Manshiya Bridge & Al-Fayhaa Eastbound (Nile St -> Manshiya Bridge -> Al-Nasr)
-      { kind: 'sedan',   color: 0x3b4d66, laneZ: 12.6,  axis: 'x', min: 14,  max: 218, dir: 1,  speed: 11.2, nightActive: true },
-      // 4. Al-Manshiya Bridge Westbound (Al-Nasr -> East Nile Hospital -> Manshiya Bridge -> Khartoum)
-      { kind: 'minibus', color: 0xdedbd2, laneZ: 5.4,   axis: 'x', min: 14,  max: 218, dir: -1, speed: 8.8,  nightActive: false },
-      // 5. Nile Street Khartoum Northbound (University -> Souq Al-Arabi -> Museum)
-      { kind: 'amjad',   color: 0xeceef2, laneX: 3.4,   axis: 'z', min: -184, max: 82, dir: -1, speed: 10.6, nightActive: true },
-      // 6. Nile Street Khartoum Southbound (Museum -> Souq -> University)
-      { kind: 'sedan',   color: 0x7c2d12, laneX: -3.4,  axis: 'z', min: -184, max: 82, dir: 1,  speed: 9.8,  nightActive: false },
-      { kind: 'amjad',   color: 0xf1f5f9, laneX: 4.5,   axis: 'z', min: 92,   max: 230, dir: 1,  speed: 11.4, nightActive: true },
-      { kind: 'sedan',   color: 0x1e3a5f, laneX: -4.5,  axis: 'z', min: 92,   max: 230, dir: -1, speed: 12.2, nightActive: false },
-      { kind: 'minibus', color: 0xe5e7eb, laneX: 206.0, axis: 'z', min: -375, max: -118, dir: -1, speed: 10.2, nightActive: true },
-      { kind: 'sedan',   color: 0xb45309, laneZ: 56.5,  axis: 'x', min: 266,  max: 416, dir: 1,  speed: 11.0, nightActive: false },
-      // V22 New Arterial Traffic (Share'a Al-Sitteen, Obeid Khatim & Mamoura-Soba Ring!)
-      { kind: 'sedan',   color: 0x0f172a, laneX: 184.0, axis: 'z', min: 162,  max: 274, dir: 1,  speed: 12.6, nightActive: true },
-      { kind: 'amjad',   color: 0xf8fafc, laneZ: 247.0, axis: 'x', min: -118, max: 146, dir: 1,  speed: 11.4, nightActive: true },
-      { kind: 'minibus', color: 0xe2e8f0, laneX: 324.0, axis: 'z', min: 138,  max: 282, dir: -1, speed: 10.6, nightActive: false },
-      // V27 Complete Khartoum Traffic (Kalakla Blvd, Fitaihab-Mohandeseen & Halfaya Bridge!)
-      { kind: 'amjad',   color: 0xf8fafc, laneZ: 406.0, axis: 'x', min: -108, max: 96,  dir: 1,  speed: 10.8, nightActive: true },
-      { kind: 'minibus', color: 0xe6e8ec, laneX: -254.0,axis: 'z', min: 40,   max: 228, dir: -1, speed: 10.4, nightActive: false },
-      { kind: 'sedan',   color: 0x1e3a5f, laneZ: -465.0,axis: 'x', min: -230, max: 184, dir: 1,  speed: 12.8, nightActive: true }
+      // East Nile: Share'a 105 (4 cars) & Al-Manshiya Bridge / Al-Fayhaa (4 cars)
+      { kind: 'minibus', color: 0xe6e8ec, laneX: 232.2, axis: 'z', min: -96,  max: 112, dir: -1, speed: 9.4,  nightActive: true  },
+      { kind: 'pickup',  color: 0xf1f5f9, laneX: 232.2, axis: 'z', min: -96,  max: 112, dir: -1, speed: 10.6, nightActive: true  },
+      { kind: 'amjad',   color: 0xf4f4f6, laneX: 223.8, axis: 'z', min: -96,  max: 112, dir: 1,  speed: 10.2, nightActive: true  },
+      { kind: 'sedan',   color: 0x1e3a5f, laneX: 223.8, axis: 'z', min: -96,  max: 112, dir: 1,  speed: 11.4, nightActive: false },
+      { kind: 'sedan',   color: 0x3b4d66, laneZ: 12.6,  axis: 'x', min: 14,   max: 218, dir: 1,  speed: 11.4, nightActive: true  },
+      { kind: 'pickup',  color: 0xd9d4c7, laneZ: 12.6,  axis: 'x', min: 14,   max: 218, dir: 1,  speed: 10.6, nightActive: true  },
+      { kind: 'minibus', color: 0xdedbd2, laneZ: 5.4,   axis: 'x', min: 14,   max: 218, dir: -1, speed: 9.2,  nightActive: true  },
+      { kind: 'amjad',   color: 0xffffff, laneZ: 5.4,   axis: 'x', min: 14,   max: 218, dir: -1, speed: 10.8, nightActive: false },
+
+      // Central Khartoum: Nile Street (4 cars) + Qasr/Gumhuriya Blvd (1 car) + Africa Street (3 cars)
+      { kind: 'amjad',   color: 0xeceef2, laneX: 3.4,   axis: 'z', min: -186, max: 82,  dir: -1, speed: 10.6, nightActive: true  },
+      { kind: 'sedan',   color: 0x0f172a, laneX: 3.4,   axis: 'z', min: -186, max: 82,  dir: -1, speed: 11.8, nightActive: true  },
+      { kind: 'sedan',   color: 0x7c2d12, laneX: -3.4,  axis: 'z', min: -186, max: 82,  dir: 1,  speed: 9.8,  nightActive: true  },
+      { kind: 'pickup',  color: 0xe2e8f0, laneX: -3.4,  axis: 'z', min: -186, max: 82,  dir: 1,  speed: 10.8, nightActive: false },
+      { kind: 'amjad',   color: 0xf8fafc, laneX: 36.2,  axis: 'z', min: -140, max: -34, dir: -1, speed: 8.6,  nightActive: true  },
+      { kind: 'amjad',   color: 0xf1f5f9, laneX: 4.5,   axis: 'z', min: 92,   max: 230, dir: 1,  speed: 11.4, nightActive: true  },
+      { kind: 'sedan',   color: 0x1e3a5f, laneX: -4.5,  axis: 'z', min: 92,   max: 230, dir: -1, speed: 12.2, nightActive: true  },
+      { kind: 'pickup',  color: 0xb45309, laneX: 4.5,   axis: 'z', min: 92,   max: 230, dir: 1,  speed: 10.5, nightActive: false },
+
+      // Khartoum South & East: Burri, Riyadh, Obeid Khatim, Share'a Al-Sitteen, Mamoura, Soba, Amarat & Kalakla
+      { kind: 'sedan',   color: 0xb45309, laneZ: 56.5,  axis: 'x', min: 244,  max: 410, dir: 1,  speed: 11.0, nightActive: true  },
+      { kind: 'pickup',  color: 0xe2e8f0, laneZ: 56.5,  axis: 'x', min: 244,  max: 410, dir: -1, speed: 10.2, nightActive: false },
+      { kind: 'amjad',   color: 0xffffff, laneZ: 135.0, axis: 'x', min: 18,   max: 168, dir: 1,  speed: 10.4, nightActive: true  },
+      { kind: 'sedan',   color: 0x0f172a, laneX: 184.0, axis: 'z', min: 158,  max: 274, dir: 1,  speed: 12.6, nightActive: true  },
+      { kind: 'pickup',  color: 0x334155, laneX: 180.5, axis: 'z', min: 158,  max: 274, dir: -1, speed: 11.4, nightActive: true  },
+      { kind: 'amjad',   color: 0xf8fafc, laneZ: 247.0, axis: 'x', min: -116, max: 162, dir: 1,  speed: 11.4, nightActive: true  },
+      { kind: 'sedan',   color: 0x991b1b, laneZ: 243.5, axis: 'x', min: -116, max: 162, dir: -1, speed: 12.0, nightActive: true  },
+      { kind: 'minibus', color: 0xe2e8f0, laneX: 324.0, axis: 'z', min: 74,   max: 282, dir: -1, speed: 10.6, nightActive: true  },
+      { kind: 'pickup',  color: 0xd6d3d1, laneZ: 294.0, axis: 'x', min: 196,  max: 316, dir: 1,  speed: 10.8, nightActive: false },
+      { kind: 'sedan',   color: 0x0284c7, laneX: -58.0, axis: 'z', min: 132,  max: 234, dir: 1,  speed: 10.6, nightActive: true  },
+      { kind: 'amjad',   color: 0xf8fafc, laneZ: 406.0, axis: 'x', min: -108, max: 96,  dir: 1,  speed: 10.8, nightActive: true  },
+      { kind: 'minibus', color: 0xe6e8ec, laneX: 4.0,   axis: 'z', min: 334,  max: 468, dir: 1,  speed: 9.8,  nightActive: true  },
+
+      // Khartoum North (Bahri, Safia, Halfaya) & Greater Omdurman (Mohandeseen, Fitaihab, Halfaya Bridge)
+      { kind: 'minibus', color: 0xe5e7eb, laneX: 206.0, axis: 'z', min: -380, max: -118, dir: -1, speed: 10.2, nightActive: true  },
+      { kind: 'pickup',  color: 0xf8fafc, laneX: 198.0, axis: 'z', min: -380, max: -118, dir: 1,  speed: 11.2, nightActive: true  },
+      { kind: 'sedan',   color: 0x166534, laneZ: -308.0,axis: 'x', min: 214,  max: 404, dir: 1,  speed: 11.4, nightActive: true  },
+      { kind: 'sedan',   color: 0x1e3a5f, laneZ: -465.0,axis: 'x', min: -230, max: 184, dir: 1,  speed: 12.8, nightActive: true  },
+      { kind: 'minibus', color: 0xe6e8ec, laneX: -254.0,axis: 'z', min: 40,   max: 228, dir: -1, speed: 10.4, nightActive: true  },
+      { kind: 'pickup',  color: 0xcbd5e1, laneX: -250.5,axis: 'z', min: -368, max: -196,dir: -1, speed: 10.6, nightActive: false }
     ];
 
     specs.forEach((sp, idx) => {
@@ -185,12 +218,14 @@ export class TrafficManager {
       const c = this.cars[i];
       if (c.honkCd > 0) c.honkCd -= dt;
 
-      // Thin out traffic during late-night curfew (only nightActive vehicles remain cruising with bright headlights!)
-      const visible = !isNight || c.nightActive;
-      c.mesh.visible = visible;
-      if (!visible) continue;
-
-      for (const l of c.lights) l.visible = isNight;
+      const activeNow = !isNight || c.nightActive;
+      const distSq = (playerPos.x - c.mesh.position.x) ** 2 + (playerPos.z - c.mesh.position.z) ** 2;
+      const near = distSq < 280 * 280;
+      c.mesh.visible = activeNow && near;
+      if (!activeNow) continue;
+      if (near) {
+        for (const l of c.lights) l.visible = isNight;
+      }
 
       // Forward unit vector
       const fx = c.axis === 'x' ? c.dir : 0;

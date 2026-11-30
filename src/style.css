@@ -1485,3 +1485,15 @@ body.split-mode #hud .hud-top {
   color: #09090b;
   border-color: #fde047;
 }
+
+/* V29 Dynamic World Event Alert Pill */
+#event-pill {
+  background: rgba(120, 53, 15, 0.90);
+  border: 1px solid rgba(251, 191, 36, 0.78);
+  color: #fef3c7;
+  font-size: 0.73rem;
+  font-weight: 900;
+  padding: 4px 12px;
+  border-radius: 999px;
+  box-shadow: 0 4px 16px rgba(245, 158, 11, 0.4);
+}

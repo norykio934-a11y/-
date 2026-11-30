@@ -133,6 +133,17 @@ export class VehicleManager {
     this.spawnVehicle('gt',      'سيارة سباق GT — إستاد المريخ',        -434.0,-236.0,  Math.PI / 2,  0xdc2626);
     this.spawnVehicle('cruiser', 'لاندكروزر V8 — حلفاية الملوك',         202.0,-432.0,  0,            0xe2e8f0);
     this.spawnVehicle('hilux',   'بوكس هايلوكس — كرري والثورات',        -254.0,-430.0,  0,            0xb89f78);
+    // V29 Extra City Fleet (Total 35 Sculpted Driveable Cars across ALL Districts!)
+    this.spawnVehicle('gt',      'سيارة سباق GT — ساحة القصر والواحة',   36.0,  -26.0,  0,            0xf59e0b);
+    this.spawnVehicle('cruiser', 'لاندكروزر V8 — السوق العربي',          18.0,  -88.0,  Math.PI,      0x0f172a);
+    this.spawnVehicle('raksha',  'ركشة حي النصر مربع 26',                240.0, 18.0,   -Math.PI / 2, 0xeab308);
+    this.spawnVehicle('gt',      'سيارة سباق GT — شارع الفيحاء',         152.0, 2.0,    Math.PI / 2,  0x8b5cf6);
+    this.spawnVehicle('hilux',   'بوكس هايلوكس — حي بري والمعرض',        74.0,  126.0,  Math.PI / 2,  0xdce4ec);
+    this.spawnVehicle('cruiser', 'لاندكروزر V8 — حي أم دوم والهدى',      218.0, 86.0,   0,            0x3f4e3c);
+    this.spawnVehicle('gt',      'سيارة سباق GT — بحري شمبات',           212.0,-326.0,  Math.PI,      0xef4444);
+    this.spawnVehicle('raksha',  'ركشة الكلاكلة اللفة',                  -18.0, 398.0,  Math.PI / 2,  0x22c55e);
+    this.spawnVehicle('cruiser', 'لاندكروزر V8 — كافوري والحديقة',       344.0,-288.0,  -Math.PI / 2, 0xf8fafc);
+    this.spawnVehicle('hilux',   'بوكس هايلوكس — جزيرة توتي',            -134.0,-138.0, Math.PI / 2,  0xe2e6ec);
   }
 
   spawnVehicle(kind, name, x, z, rotY, colorHex) {

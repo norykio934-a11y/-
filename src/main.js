@@ -37,6 +37,7 @@ import { InteriorsAndDistrictsManager } from './interiorsAndDistricts.js';
 import { LivingCityManager } from './livingCity.js';
 import { KhartoumCompleteExpansion } from './khartoumCompleteExpansion.js';
 import { DowntownKhartoumManager } from './downtownKhartoum.js';
+import { CityDensityAndNightManager } from './cityDensityAndNight.js';
 
 // ==================== PWA SERVICE WORKER & INSTALL ====================
 let deferredInstallPrompt = null;
@@ -1144,6 +1145,21 @@ const livingCity = new LivingCityManager(scene, physics, textures, monsters, aud
   onMonstersChanged: () => { if (coop.connected && coop.isHost) coop.sendMonstersSnapshot(monsters.serializeSnapshot()); }
 });
 
+const cityDensity = new CityDensityAndNightManager(scene, physics, textures, monsters, audio, vehicles, isTouch, {
+  addCash: (amt, reason) => addCash(amt, reason),
+  addXp: (amt) => activities.addXp(amt),
+  showToast: (txt, col) => showToast(txt, col),
+  showSub: (sp, tx, dur, radio) => showSub(sp, tx, dur, radio),
+  isAuthHost: () => (!coop.connected || coop.isHost),
+  onMonstersChanged: () => { if (coop.connected && coop.isHost) coop.sendMonstersSnapshot(monsters.serializeSnapshot()); },
+  onTimeBoost: () => { timeShift.energy = 100; updateHUD(); },
+  onSupplyDrop: () => {
+    weapons.akm.reserve += 60; weapons.mp5.reserve += 80; weapons.shotgun.reserve += 16; weapons.pkm.reserve += 75; weapons.sniper.reserve += 10;
+    state.nades += 2; state.meds += 1;
+    updateHUD();
+  }
+});
+
 const activities = new ActivitiesManager(scene, textures, physics, monsters, audio, {
   addCash: (amt, reason) => addCash(amt, reason),
   showToast: (txt, col) => showToast(txt, col),
@@ -1375,6 +1391,7 @@ function redrawOpenMap() {
     monsters: monsters.monsters,
     activities,
     interiors,
+    worldEventPos: cityDensity.getActiveEventPos(),
     gpsRoute: route,
     view: gtaMapView,
     cursorWorld: gtaMapCursor.active ? gtaMapCursor : null
@@ -2302,6 +2319,7 @@ function startDawnCutscene(broadcast = true) {
   document.getElementById('race-pill').style.display = 'none';
   const apC = document.getElementById('activity-pill'); if (apC) apC.style.display = 'none';
   const ppC = document.getElementById('pursuit-pill'); if (ppC) ppC.style.display = 'none';
+  const epC = document.getElementById('event-pill'); if (epC) epC.style.display = 'none';
   weaponRig.visible = false;
   playerAvatar.root.visible = false;
 
@@ -3958,6 +3976,7 @@ function drawMinimap(elapsed) {
     airdropPos: (activities.airdrop && activities.airdrop.active) ? activities.airdrop.pos : null,
     allFriends: coop.connected ? coop.getAllFriendPositions() : [],
     interiors,
+    worldEventPos: cityDensity.getActiveEventPos(),
     gpsRoute: activeGpsRoute,
     timeShiftActive: timeShift.active
   });
@@ -4084,6 +4103,7 @@ function triggerEnd(win) {
   document.getElementById('race-pill').style.display = 'none';
   const apE = document.getElementById('activity-pill'); if (apE) apE.style.display = 'none';
   const ppE = document.getElementById('pursuit-pill'); if (ppE) ppE.style.display = 'none';
+  const epE = document.getElementById('event-pill'); if (epE) epE.style.display = 'none';
   document.getElementById('note-modal').style.display = 'none';
   document.getElementById('end-screen').style.display = 'flex';
 
@@ -4188,6 +4208,25 @@ document.addEventListener('fullscreenchange', syncFullscreenBtnState);
 document.addEventListener('webkitfullscreenchange', syncFullscreenBtnState);
 document.getElementById('fs-btn').onclick = toggleFullscreen;
 document.getElementById('hud-fs-btn').onclick = toggleFullscreen;
+document.getElementById('time-day-btn').onclick = () => {
+  weather.setTime(14.0);
+  if (coop.connected && coop.isHost) coop.sendTime(14.0);
+  audio.playClick();
+  showToast('تم ضبط الوقت إلى النهار (14:00)', '#fde047');
+};
+document.getElementById('time-sunset-btn').onclick = () => {
+  weather.setTime(17.75);
+  if (coop.connected && coop.isHost) coop.sendTime(17.75);
+  audio.playClick();
+  showToast('تم ضبط الوقت إلى الغروب الذهبي (17:45)', '#fb923c');
+};
+document.getElementById('time-night-btn').onclick = () => {
+  weather.setTime(21.0);
+  state.flashOn = true;
+  if (coop.connected && coop.isHost) coop.sendTime(21.0);
+  audio.playClick();
+  showToast('تم ضبط الوقت إلى الليل المضيء (21:00) — استمتع بأضواء الخرطوم!', '#93c5fd');
+};
 
 // PC Keyboard & Mouse
 window.addEventListener('keydown', (e) => {
@@ -4473,6 +4512,7 @@ function animate() {
   interiors.update(elapsed, phase === 'menu' ? MENU_FOCUS_POS : focusNow);
   completeExp.update(elapsed, phase === 'menu' ? MENU_FOCUS_POS : focusNow);
   downtown.update(elapsed, phase === 'menu' ? MENU_FOCUS_POS : focusNow, isNightNow);
+  if (phase === 'menu') cityDensity.update(dt, elapsed, MENU_FOCUS_POS, weather, isNightNow, false);
   vfx.update(dt);
   gfx.updateShadowsAndGrade(dt, elapsed, phase === 'menu' ? MENU_FOCUS_POS : focusNow, weather, timeShift.blend);
   safeHouse.update(dt);
@@ -4584,6 +4624,7 @@ function animate() {
     // Open-World Activities Tick (Races, Taxi, Airdrops, Speed Traps & Drift Combo!)
     activities.update(dt, elapsed, focusPos, vehicles.activeVehicle, !!(keys['Space'] || (pad && pad.handbrakeHeld)));
     livingCity.update(dt, elapsed, focusPos, isNightNow, vehicles.activeVehicle, safeHouse);
+    cityDensity.update(dt, elapsed, focusPos, weather, isNightNow, gameMode !== 'endless');
 
     // Mission 14 Grand Return Race Countdown (120s across bridges to Al-Mugran!)
     if (gameMode === 'story' && state.mission === 14 && state.raceTimer > 0) {
