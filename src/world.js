@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { createNileWaterMaterial } from './graphics.js';
 
+let _mobileTexMode = false;
 function loadTex(loader, path, { repeatX = 1, repeatY = 1, srgb = true } = {}) {
   const tex = loader.load(path);
   if (repeatX !== 1 || repeatY !== 1) {
@@ -13,7 +14,8 @@ function loadTex(loader, path, { repeatX = 1, repeatY = 1, srgb = true } = {}) {
   return tex;
 }
 
-export function loadAllTextures() {
+export function loadAllTextures(isMobile = false) {
+  _mobileTexMode = !!isMobile;
   const loader = new THREE.TextureLoader();
   return {
     asphaltAlbedo: loadTex(loader, '/textures/asphalt_albedo.jpg', { repeatX: 1, repeatY: 34, srgb: true }),
@@ -114,7 +116,7 @@ export function addGlowSprite(parent, tex, scale, x, y, z) {
   return sp;
 }
 
-export function buildKhartoumWorld(scene, physics, tex) {
+export function buildKhartoumWorld(scene, physics, tex, isMobile = false) {
   const animRefs = {
     riftGroup: null,
     dustPoints: null,
@@ -132,13 +134,24 @@ export function buildKhartoumWorld(scene, physics, tex) {
     skyBeam: null,
     omdBeacon: null,
     omdSkyBeam: null,
-    mugranTerminal: null
+    mugranTerminal: null,
+    makNimrGate: null,
+    shambatGate: null,
+    airportRadar: null,
+    airportRadarDish: null,
+    sobaConsole: null,
+    bahriCore: null,
+    sahaBeacon: null,
+    sahaSkyBeam: null,
+    stadiumBeacon: null,
+    stadiumSkyBeam: null
   };
 
   // ==================== 1. STARS & GOLDEN DIMENSIONAL RIFT OVER BURJ AL-FATEH ====================
   const starGeo = new THREE.BufferGeometry();
-  const starArr = new Float32Array(1300 * 3);
-  for (let i = 0; i < 1300; i++) {
+  const starCount = isMobile ? 750 : 1300;
+  const starArr = new Float32Array(starCount * 3);
+  for (let i = 0; i < starCount; i++) {
     starArr[i * 3] = -110 + (Math.random() - 0.5) * 720;
     starArr[i * 3 + 1] = 32 + Math.random() * 175;
     starArr[i * 3 + 2] = -90 + (Math.random() - 0.5) * 720;
@@ -200,17 +213,14 @@ export function buildKhartoumWorld(scene, physics, tex) {
   addCornicheSegment(95, -141);
   addCornicheSegment(-159, -195);
 
-  // South Nile Street End Barrier (z = 95)
-  const southEndBar = new THREE.Mesh(new THREE.BoxGeometry(24, 1.4, 1.2), wallMat);
-  southEndBar.position.set(0, 0.7, 95);
-  scene.add(southEndBar);
+  // South Nile Street opens directly onto Africa Street Highway -> Airport, Riyadh & Green Square!
 
   // ==================== 3. MASSIVE GLSL ANIMATED NILE RIVER (Surrounding All Bridges & Islands) ====================
-  const nileWater = createNileWaterMaterial();
+  const nileWater = createNileWaterMaterial(isMobile);
   animRefs.nileUniforms = nileWater.uniforms;
-  const nile = new THREE.Mesh(new THREE.PlaneGeometry(860, 680), nileWater.material);
+  const nile = new THREE.Mesh(new THREE.PlaneGeometry(1900, 1600), nileWater.material);
   nile.rotation.x = -Math.PI / 2;
-  nile.position.set(-20, -1.25, -90);
+  nile.position.set(-20, -1.25, -40);
   scene.add(nile);
 
   // ==================== 4. DISTRICT 2: UNIVERSITY OF KHARTOUM — SCIENCE CAMPUS (x: 10..56, z: 30..92) ====================
@@ -543,7 +553,10 @@ export function buildKhartoumWorld(scene, physics, tex) {
 
   // Historic Clay-Brick Walls, Arched Gate & Iconic Domed Landmark in Old Omdurman!
   const clayMat = new THREE.MeshStandardMaterial({ map: tex.omdurmanClay, roughness: 0.9, metalness: 0.03 });
-  const omdNorthWall = new THREE.Mesh(new THREE.BoxGeometry(64, 7.5, 4), clayMat); omdNorthWall.position.set(-254, 3.75, -187);
+  const omdNorthWall = new THREE.Group();
+  const onwL = new THREE.Mesh(new THREE.BoxGeometry(18, 7.5, 4), clayMat); onwL.position.set(-277, 3.75, -187);
+  const onwR = new THREE.Mesh(new THREE.BoxGeometry(18, 7.5, 4), clayMat); onwR.position.set(-231, 3.75, -187);
+  omdNorthWall.add(onwL, onwR);
   const omdSouthWall = new THREE.Mesh(new THREE.BoxGeometry(64, 7.5, 4), clayMat); omdSouthWall.position.set(-254, 3.75, -113);
   const omdWestWall  = new THREE.Mesh(new THREE.BoxGeometry(6, 9.5, 76), clayMat);  omdWestWall.position.set(-289, 4.75, -150);
   scene.add(omdNorthWall, omdSouthWall, omdWestWall);
@@ -669,27 +682,46 @@ export function buildKhartoumWorld(scene, physics, tex) {
     [-236, -134], [-236, -166], [-268, -134], [-268, -166]  // Old Omdurman Plaza
   );
 
+  // Merge East Nile lamp coordinates right here so ALL 63 streetlamps & pools use InstancedMesh!
+  const eastLampCoords = [
+    [36, 1], [36, 17], [82, 1.4], [118, 1.4],
+    [146, 2], [178, 2], [146, 20], [178, 20],
+    [220, 2], [220, 26], [236, -18], [236, 36],
+    [220, -48], [236, -78], [220, -102],
+    [220, 68], [236, 98], [220, 116]
+  ];
+  lampCoords.push(...eastLampCoords);
+
   const poleMat = new THREE.MeshStandardMaterial({ color: 0x2b313e, metalness: 0.78, roughness: 0.35 });
   const poleInst = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.1, 0.16, 7.5, 7), poleMat, lampCoords.length);
-  const dummy = new THREE.Object3D();
   const poolMat = new THREE.MeshBasicMaterial({ map: tex.glowGold, transparent: true, opacity: 0.28, blending: THREE.AdditiveBlending, depthWrite: false });
+  const poolInst = new THREE.InstancedMesh(new THREE.PlaneGeometry(11, 11), poolMat, lampCoords.length);
+  const dummy = new THREE.Object3D();
 
   lampCoords.forEach(([lx, lz], i) => {
     dummy.position.set(lx, 3.75, lz);
+    dummy.rotation.set(0, 0, 0);
+    dummy.scale.set(1, 1, 1);
     dummy.updateMatrix();
     poleInst.setMatrixAt(i, dummy.matrix);
-    const bulb = addGlowSprite(scene, tex.glowGold, 5.6, lx, 7.45, lz);
-    const pool = new THREE.Mesh(new THREE.PlaneGeometry(11, 11), poolMat);
-    pool.rotation.x = -Math.PI / 2;
-    pool.position.set(lx, 0.05, lz);
-    scene.add(pool);
-    animRefs.allLamps.push({ bulb, pool });
-    if (i % 5 === 1) animRefs.flickerLamps.push({ bulb, pool, phase: i * 2.1 });
+
+    dummy.position.set(lx, 0.05, lz);
+    dummy.rotation.set(-Math.PI / 2, 0, 0);
+    dummy.updateMatrix();
+    poolInst.setMatrixAt(i, dummy.matrix);
+
+    const bulb = addGlowSprite(scene, tex.glowGold, 5.5, lx, 7.45, lz);
+    animRefs.allLamps.push({ bulb });
+    if (i % 5 === 1) animRefs.flickerLamps.push({ bulb, phase: i * 2.1 });
   });
   poleInst.instanceMatrix.needsUpdate = true;
+  poolInst.instanceMatrix.needsUpdate = true;
   scene.add(poleInst);
+  scene.add(poolInst);
+  animRefs.poolInst = poolInst;
+  animRefs._lastNight = null;
 
-  // Palm Trees along Nile Corniche, University, Tuti & Old Omdurman
+  // Instanced Palm Trees across ALL districts (30 palms = 2 draw calls instead of 240!)
   const trunkMat = new THREE.MeshStandardMaterial({ color: 0x332418, roughness: 0.94 });
   const leafMat = new THREE.MeshStandardMaterial({ color: 0x102a1b, roughness: 0.82, side: THREE.DoubleSide });
   const palmSpots = [];
@@ -700,28 +732,42 @@ export function buildKhartoumWorld(scene, physics, tex) {
   palmSpots.push(
     [18, 36], [48, 36], [18, 86], [48, 86],
     [-114, -122], [-134, -120], [-156, -124], [-114, -178], [-156, -176],
-    [-234, -120], [-276, -120], [-234, -180], [-276, -180]
+    [-234, -120], [-276, -120], [-234, -180], [-276, -180],
+    [192, 64], [192, 98], [240, 66], [240, 114], [196, 28], [240, -28]
   );
 
-  palmSpots.forEach(([px, pz]) => {
-    const palm = new THREE.Group();
-    palm.position.set(px, 0.2, pz);
-    const curve = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(0, 0, 0),
-      new THREE.Vector3(-0.25, 3.4, 0.15),
-      new THREE.Vector3(-0.75, 6.8, 0.25)
-    ]);
-    palm.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 7, 0.2, 6, false), trunkMat));
+  const sharedCurve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(0, 0, 0),
+    new THREE.Vector3(-0.25, 3.4, 0.15),
+    new THREE.Vector3(-0.75, 6.8, 0.25)
+  ]);
+  const trunkGeo = new THREE.TubeGeometry(sharedCurve, 7, 0.2, 6, false);
+  const frondGeo = new THREE.ConeGeometry(0.75, 3.5, 4);
+  const trunkInst = new THREE.InstancedMesh(trunkGeo, trunkMat, palmSpots.length);
+  const frondInst = new THREE.InstancedMesh(frondGeo, leafMat, palmSpots.length * 7);
+  const frondObj = new THREE.Object3D();
+  let fIdx = 0;
+
+  palmSpots.forEach(([px, pz], idx) => {
+    dummy.position.set(px, 0.2, pz);
+    dummy.rotation.set(0, 0, 0);
+    dummy.scale.set(1, 1, 1);
+    dummy.updateMatrix();
+    trunkInst.setMatrixAt(idx, dummy.matrix);
+
     for (let k = 0; k < 7; k++) {
-      const frond = new THREE.Mesh(new THREE.ConeGeometry(0.75, 3.5, 4), leafMat);
-      frond.position.set(-0.75, 6.75, 0.25);
-      frond.rotation.y = (k / 7) * Math.PI * 2;
-      frond.rotation.x = 1.08 + (k % 2) * 0.2;
-      frond.translateY(1.3);
-      palm.add(frond);
+      frondObj.position.set(px - 0.75, 6.95, pz + 0.25);
+      frondObj.rotation.set(0, (k / 7) * Math.PI * 2, 0);
+      frondObj.rotateX(1.08 + (k % 2) * 0.2);
+      frondObj.translateY(1.3);
+      frondObj.updateMatrix();
+      frondInst.setMatrixAt(fIdx++, frondObj.matrix);
     }
-    scene.add(palm);
   });
+  trunkInst.instanceMatrix.needsUpdate = true;
+  frondInst.instanceMatrix.needsUpdate = true;
+  scene.add(trunkInst);
+  scene.add(frondInst);
 
   // ==================== 12. REALISTIC KHARTOUM STREET DRESSING & WAYPOINT BEAM ====================
   const wireMat = new THREE.MeshBasicMaterial({ color: 0x161922 });
@@ -926,7 +972,7 @@ export function buildKhartoumWorld(scene, physics, tex) {
   scene.add(s6Sign);
 
   // Souq 6 Perimeter Buildings & Market Stalls (Wide alleys for Hilux driving!)
-  [[190, -72, 8, 76], [270, -72, 8, 76], [230, -114, 84, 8]].forEach(([wx, wz, ww, wd]) => {
+  [[190, -72, 8, 76], [270, -72, 8, 76], [202, -114, 26, 8], [258, -114, 26, 8]].forEach(([wx, wz, ww, wd]) => {
     const w = new THREE.Mesh(new THREE.BoxGeometry(ww, 9, wd), bMat2);
     w.position.set(wx, 4.5, wz);
     scene.add(w);
@@ -980,46 +1026,291 @@ export function buildKhartoumWorld(scene, physics, tex) {
     physics.addBox(hx, hz, hw, hd);
   });
 
-  // East Nile Streetlamps & Palm Groves
-  const eastLamps = [
-    [36, 1], [36, 17], [82, 1.4], [118, 1.4],
-    [146, 2], [178, 2], [146, 20], [178, 20],
-    [220, 2], [220, 26], [236, -18], [236, 36],
-    [220, -48], [236, -78], [220, -102],
-    [220, 68], [236, 98], [220, 116]
-  ];
-  eastLamps.forEach(([lx, lz]) => {
-    const p = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.16, 7.5, 6), poleMat);
-    p.position.set(lx, 3.75, lz);
-    scene.add(p);
-    const bulb = addGlowSprite(scene, tex.glowGold, 5.4, lx, 7.45, lz);
-    const pool = new THREE.Mesh(new THREE.PlaneGeometry(10.5, 10.5), poolMat);
-    pool.rotation.x = -Math.PI / 2;
-    pool.position.set(lx, 0.05, lz);
-    scene.add(pool);
-    animRefs.allLamps.push({ bulb, pool });
-  });
+  // East Nile Streetlamps & Palm Groves are already batched in InstancedMesh above!
 
-  [[192, 64], [192, 98], [240, 66], [240, 114], [196, 28], [240, -28]].forEach(([px, pz]) => {
-    const palm = new THREE.Group();
-    palm.position.set(px, 0.2, pz);
-    const curve = new THREE.CatmullRomCurve3([new THREE.Vector3(0, 0, 0), new THREE.Vector3(-0.2, 3.4, 0.15), new THREE.Vector3(-0.65, 6.8, 0.25)]);
-    palm.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 7, 0.2, 6, false), trunkMat));
-    for (let k = 0; k < 7; k++) {
-      const frond = new THREE.Mesh(new THREE.ConeGeometry(0.75, 3.5, 4), leafMat);
-      frond.position.set(-0.65, 6.75, 0.25);
-      frond.rotation.y = (k / 7) * Math.PI * 2;
-      frond.rotation.x = 1.08 + (k % 2) * 0.2;
-      frond.translateY(1.3);
-      palm.add(frond);
-    }
-    scene.add(palm);
+
+  // ==================== 14. GREATER KHARTOUM MEGA-EXPANSION (8 NEW DISTRICTS + 2 BRIDGES) ====================
+  const expAsphaltMat = new THREE.MeshStandardMaterial({ map: tex.asphaltAlbedo, roughness: 0.82, metalness: 0.14 });
+  const expGrassMat   = new THREE.MeshStandardMaterial({ color: 0x1e4d2b, roughness: 0.92, metalness: 0.02 });
+  const expDesertMat  = new THREE.MeshStandardMaterial({ map: tex.sandGround, color: 0xd9b382, roughness: 0.94, metalness: 0.03 });
+  const expWhiteMat   = new THREE.MeshStandardMaterial({ color: 0xe6e8ee, roughness: 0.55, metalness: 0.18 });
+  const expGlassMat   = new THREE.MeshStandardMaterial({ color: 0x163856, roughness: 0.12, metalness: 0.88 });
+  const expIndMat     = new THREE.MeshStandardMaterial({ color: 0x3b4554, roughness: 0.65, metalness: 0.45 });
+  const expGoldMat    = new THREE.MeshBasicMaterial({ color: 0xffc857 });
+  const expCyanMat    = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
+
+  const makeTerminal = (type, x, z, label, colorHex = 0x38bdf8, glowTex = tex.glowCyan) => {
+    const grp = new THREE.Group();
+    grp.position.set(x, 0, z);
+    const base = new THREE.Mesh(new THREE.CylinderGeometry(1.15, 1.45, 1.35, 10), expIndMat);
+    base.position.y = 0.68;
+    const orb = new THREE.Mesh(new THREE.SphereGeometry(0.46, 12, 12), new THREE.MeshBasicMaterial({ color: colorHex }));
+    orb.position.y = 2.05;
+    const orbGlow = addGlowSprite(grp, glowTex, 5.2, 0, 2.05, 0);
+    grp.add(base, orb);
+    scene.add(grp);
+    physics.addBox(x, z, 2.4, 2.4);
+    return { type, pos: new THREE.Vector3(x, 1.4, z), mesh: grp, orb, orbGlow, collected: false, label };
+  };
+
+  // --- SECTOR A: AFRICA STREET HIGHWAY (x: -14..14, z: 84..238) ---
+  const africaRd = new THREE.Mesh(new THREE.BoxGeometry(28, 1.4, 156), expAsphaltMat);
+  africaRd.position.set(0, -0.72, 161);
+  africaRd.receiveShadow = true;
+  scene.add(africaRd);
+
+  // --- SECTOR B: KHARTOUM INTERNATIONAL AIRPORT (x: 6..166, z: 146..256) ---
+  const airportGround = new THREE.Mesh(new THREE.BoxGeometry(162, 1.4, 112), expAsphaltMat);
+  airportGround.position.set(86, -0.71, 201);
+  airportGround.receiveShadow = true;
+  scene.add(airportGround);
+
+  const stripeInst = new THREE.InstancedMesh(new THREE.PlaneGeometry(8.5, 1.1), expWhiteMat, 11);
+  const rwyLightInst = new THREE.InstancedMesh(new THREE.BoxGeometry(0.45, 0.45, 0.45), expGoldMat, 22);
+  for (let i = 0; i < 11; i++) {
+    const rx = 22 + i * 12.5;
+    dummy.position.set(rx, 0.04, 206);
+    dummy.rotation.set(-Math.PI / 2, 0, 0);
+    dummy.scale.set(1, 1, 1);
+    dummy.updateMatrix();
+    stripeInst.setMatrixAt(i, dummy.matrix);
+
+    dummy.rotation.set(0, 0, 0);
+    dummy.position.set(rx, 0.25, 191);
+    dummy.updateMatrix();
+    rwyLightInst.setMatrixAt(i * 2, dummy.matrix);
+    dummy.position.set(rx, 0.25, 221);
+    dummy.updateMatrix();
+    rwyLightInst.setMatrixAt(i * 2 + 1, dummy.matrix);
+  }
+  stripeInst.instanceMatrix.needsUpdate = true;
+  rwyLightInst.instanceMatrix.needsUpdate = true;
+  scene.add(stripeInst, rwyLightInst);
+
+  // Airport Control Tower + Rotating Radar Dish (132, 0, 166)
+  const towerGrp = new THREE.Group();
+  towerGrp.position.set(132, 0, 166);
+  const tShaft = new THREE.Mesh(new THREE.BoxGeometry(8, 22, 8), expWhiteMat); tShaft.position.y = 11;
+  const tDeck  = new THREE.Mesh(new THREE.CylinderGeometry(7.2, 5.2, 4.4, 8), expGlassMat); tDeck.position.y = 24;
+  const tRoof  = new THREE.Mesh(new THREE.CylinderGeometry(7.6, 7.6, 0.9, 8), expIndMat); tRoof.position.y = 26.6;
+  const radarDish = new THREE.Group();
+  radarDish.position.y = 28.5;
+  radarDish.add(new THREE.Mesh(new THREE.BoxGeometry(7.0, 1.1, 0.6), expGoldMat));
+  towerGrp.add(tShaft, tDeck, tRoof, radarDish);
+  addGlowSprite(towerGrp, tex.glowRed, 8, 0, 30, 0);
+  scene.add(towerGrp);
+  physics.addBox(132, 166, 9, 9);
+  animRefs.airportRadarDish = radarDish;
+  animRefs.airportRadar = makeTerminal('airport_radar', 120, 174, 'تفعيل رادار برج مراقبة مطار الخرطوم', 0x38bdf8, tex.glowCyan);
+
+  // Parked Sudanese Cargo Jet on Tarmac (84, 0, 174)
+  const jet = new THREE.Group();
+  jet.position.set(84, 0, 174);
+  jet.rotation.y = Math.PI / 2;
+  const fuselage = new THREE.Mesh(new THREE.CylinderGeometry(2.4, 2.2, 34, 12), expWhiteMat);
+  fuselage.rotation.x = Math.PI / 2; fuselage.position.y = 3.8;
+  const nose = new THREE.Mesh(new THREE.ConeGeometry(2.35, 6.2, 12), expWhiteMat);
+  nose.rotation.x = Math.PI / 2; nose.position.set(0, 3.8, 20);
+  const wings = new THREE.Mesh(new THREE.BoxGeometry(32, 0.55, 5.8), expIndMat);
+  wings.position.set(0, 3.2, 2);
+  const tailFin = new THREE.Mesh(new THREE.BoxGeometry(0.6, 7.5, 5.2), new THREE.MeshStandardMaterial({ color: 0x16a34a, roughness: 0.45 }));
+  tailFin.position.set(0, 8.2, -14.5);
+  const tailStab = new THREE.Mesh(new THREE.BoxGeometry(11, 0.4, 3.0), expIndMat);
+  tailStab.position.set(0, 4.4, -15);
+  jet.add(fuselage, nose, wings, tailFin, tailStab);
+  scene.add(jet);
+  physics.addBox(84, 174, 34, 9);
+
+  const hangar = new THREE.Mesh(new THREE.BoxGeometry(28, 11, 16), bMat1);
+  hangar.position.set(44, 5.5, 162);
+  scene.add(hangar);
+  physics.addBox(44, 162, 28, 16);
+
+  // --- SECTOR C: AL-RIYADH & AFRA MALL (x: -126..-4, z: 118..238) ---
+  const riyadhGround = new THREE.Mesh(new THREE.BoxGeometry(124, 1.4, 122), expAsphaltMat);
+  riyadhGround.position.set(-65, -0.71, 178);
+  riyadhGround.receiveShadow = true;
+  scene.add(riyadhGround);
+
+  const afraMall = new THREE.Group();
+  afraMall.position.set(-78, 0, 146);
+  const afraMain = new THREE.Mesh(new THREE.BoxGeometry(36, 14, 24), expWhiteMat); afraMain.position.y = 7;
+  const afraGlass = new THREE.Mesh(new THREE.BoxGeometry(28, 10, 24.6), expGlassMat); afraGlass.position.y = 7.5;
+  const afraTrim = new THREE.Mesh(new THREE.BoxGeometry(37, 1.1, 25), expGoldMat); afraTrim.position.y = 14.3;
+  afraMall.add(afraMain, afraGlass, afraTrim);
+  addGlowSprite(afraMall, tex.glowGold, 16, 0, 16.5, 12);
+  scene.add(afraMall);
+  physics.addBox(-78, 146, 36.5, 24.5);
+
+  // Batched InstancedMesh for 22 New Buildings across Riyadh, Bahri, Omdurman North & Soba (1 draw call!)
+  const villaCoords = [
+    [-34, 138, 14, 11, 12], [-34, 176, 14, 12, 12], [-34, 212, 14, 10, 12],
+    [-108, 138, 16, 13, 14], [-108, 182, 16, 11, 14], [-108, 216, 16, 12, 14],
+    [152, -138, 20, 13, 18], [152, -184, 22, 15, 18], [254, -148, 18, 14, 20],
+    [254, -206, 18, 16, 20], [154, -296, 20, 14, 18], [254, -298, 20, 13, 18],
+    [154, -366, 22, 15, 18], [254, -366, 22, 14, 18],
+    [-248, -216, 16, 10, 14], [-368, -216, 18, 11, 16], [-368, -280, 18, 12, 16],
+    [-368, -356, 18, 11, 16], [-248, -372, 16, 10, 14],
+    [324, -22, 18, 11, 16], [412, -18, 18, 12, 18], [412, 112, 18, 10, 16]
+  ];
+  const expBldgInst = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), bMat2, villaCoords.length);
+  villaCoords.forEach(([bx, bz, bw, bh, bd], i) => {
+    dummy.position.set(bx, bh * 0.5, bz);
+    dummy.rotation.set(0, 0, 0);
+    dummy.scale.set(bw, bh, bd);
+    dummy.updateMatrix();
+    expBldgInst.setMatrixAt(i, dummy.matrix);
+    physics.addBox(bx, bz, bw, bd);
   });
+  expBldgInst.instanceMatrix.needsUpdate = true;
+  scene.add(expBldgInst);
+
+  // --- SECTOR D: GREEN SQUARE / الساحة الخضراء (x: -78..78, z: 226..336) ---
+  const sahaGround = new THREE.Mesh(new THREE.BoxGeometry(158, 1.4, 112), expGrassMat);
+  sahaGround.position.set(0, -0.71, 281);
+  sahaGround.receiveShadow = true;
+  scene.add(sahaGround);
+  const sahaPlaza = new THREE.Mesh(new THREE.CircleGeometry(34, 24), expAsphaltMat);
+  sahaPlaza.rotation.x = -Math.PI / 2; sahaPlaza.position.set(0, 0.03, 284);
+  scene.add(sahaPlaza);
+
+  const sahaArch = new THREE.Group();
+  sahaArch.position.set(0, 0, 314);
+  const aP1 = new THREE.Mesh(new THREE.BoxGeometry(3.2, 16, 3.2), expWhiteMat); aP1.position.set(-14, 8, 0);
+  const aP2 = aP1.clone(); aP2.position.x = 14;
+  const aTop = new THREE.Mesh(new THREE.BoxGeometry(33, 2.8, 3.8), expGoldMat); aTop.position.set(0, 16.6, 0);
+  sahaArch.add(aP1, aP2, aTop);
+  addGlowSprite(sahaArch, tex.glowGreen, 14, 0, 19, 0);
+  scene.add(sahaArch);
+  physics.addBox(-14, 314, 3.6, 3.6);
+  physics.addBox(14, 314, 3.6, 3.6);
+
+  const sahaB = buildBeacon(0, 284, 'تفعيل منارة إجلاء الساحة الخضراء');
+  animRefs.sahaBeacon = { ...sahaB.beacon, type: 'saha_beacon' };
+  animRefs.sahaSkyBeam = sahaB.skyBeam;
+
+  // --- SECTOR E: SOBA EAST POWER PLANT & DESERT RALLY (x: 256..436, z: -48..140) ---
+  const sobaRoadMesh = new THREE.Mesh(new THREE.BoxGeometry(58, 1.4, 22), expAsphaltMat);
+  sobaRoadMesh.position.set(284, -0.71, 57);
+  scene.add(sobaRoadMesh);
+
+  const sobaGround = new THREE.Mesh(new THREE.BoxGeometry(138, 1.4, 190), expDesertMat);
+  sobaGround.position.set(368, -0.72, 46);
+  sobaGround.receiveShadow = true;
+  scene.add(sobaGround);
+
+  [[352, 6], [386, 6]].forEach(([tx, tz]) => {
+    const turb = new THREE.Group();
+    turb.position.set(tx, 0, tz);
+    const body = new THREE.Mesh(new THREE.CylinderGeometry(5.5, 7.2, 18, 12), expIndMat); body.position.y = 9;
+    const coil = new THREE.Mesh(new THREE.TorusGeometry(6.4, 0.55, 8, 18), expCyanMat); coil.rotation.x = Math.PI / 2; coil.position.y = 14;
+    turb.add(body, coil);
+    addGlowSprite(turb, tex.glowCyan, 12, 0, 19, 0);
+    scene.add(turb);
+    physics.addBox(tx, tz, 13, 13);
+  });
+  animRefs.sobaConsole = makeTerminal('soba_console', 369, 24, 'تشغيل توربينات محطة كهرباء سوبا شرق', 0x38bdf8, tex.glowCyan);
+
+  // --- SECTOR F: KHARTOUM NORTH / BAHRI + SHAMBAT + MAK NIMR & SHAMBAT BRIDGES ---
+  const bahriGround = new THREE.Mesh(new THREE.BoxGeometry(150, 1.4, 294), expAsphaltMat);
+  bahriGround.position.set(202, -0.71, -250);
+  bahriGround.receiveShadow = true;
+  scene.add(bahriGround);
+
+  animRefs.bahriCore = makeTerminal('bahri_core', 202, -190, 'استرجاع نواة الاستقرار الكوشية (مصنع كوبر)', 0xf59e0b, tex.glowGold);
+
+  // MAK NIMR BRIDGE (x: 8..138, z: -228..-210)
+  const makDeck = new THREE.Mesh(new THREE.BoxGeometry(134, 1.4, 18), bridgeMat);
+  makDeck.position.set(73, -0.71, -219);
+  scene.add(makDeck);
+  [36, 73, 110].forEach((px) => {
+    const arch = new THREE.Mesh(new THREE.TorusGeometry(12, 0.65, 6, 16, Math.PI), expGoldMat);
+    arch.position.set(px, 0.8, -219);
+    arch.rotation.y = Math.PI / 2;
+    scene.add(arch);
+  });
+  const mnGate = new THREE.Group();
+  mnGate.position.set(126, 0, -219);
+  const mnBar = new THREE.Mesh(
+    new THREE.PlaneGeometry(17.5, 4.2),
+    new THREE.MeshBasicMaterial({ color: 0xef4444, transparent: true, opacity: 0.36, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false })
+  );
+  mnBar.rotation.y = Math.PI / 2; mnBar.position.y = 2.1;
+  mnGate.add(mnBar);
+  scene.add(mnGate);
+  animRefs.makNimrGate = mnGate;
+
+  // SHAMBAT BRIDGE (x: -242..140, z: -348..-330)
+  const shambatDeck = new THREE.Mesh(new THREE.BoxGeometry(386, 1.4, 18), bridgeMat);
+  shambatDeck.position.set(-51, -0.71, -339);
+  scene.add(shambatDeck);
+  [-180, -90, 0, 80].forEach((px) => {
+    const pL = new THREE.Mesh(new THREE.BoxGeometry(1.6, 18, 1.6), steelMat); pL.position.set(px, 9, -347.5);
+    const pR = pL.clone(); pR.position.z = -330.5;
+    const topB = new THREE.Mesh(new THREE.BoxGeometry(1.6, 1.4, 18.6), expGoldMat); topB.position.set(px, 17.5, -339);
+    scene.add(pL, pR, topB);
+  });
+  const shGate = new THREE.Group();
+  shGate.position.set(126, 0, -339);
+  const shBar = new THREE.Mesh(
+    new THREE.PlaneGeometry(17.5, 4.2),
+    new THREE.MeshBasicMaterial({ color: 0xef4444, transparent: true, opacity: 0.36, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false })
+  );
+  shBar.rotation.y = Math.PI / 2; shBar.position.y = 2.1;
+  shGate.add(shBar);
+  scene.add(shGate);
+  animRefs.shambatGate = shGate;
+
+  // --- SECTOR G: OMDURMAN NORTH (AL-THAWRA, OMDURMAN STADIUM & SOUQ LIBYA) ---
+  const omdNorthGround = new THREE.Mesh(new THREE.BoxGeometry(176, 1.4, 222), expDesertMat);
+  omdNorthGround.position.set(-309, -0.72, -286);
+  omdNorthGround.receiveShadow = true;
+  scene.add(omdNorthGround);
+
+  const stadiumPitch = new THREE.Mesh(new THREE.PlaneGeometry(66, 86), expGrassMat);
+  stadiumPitch.rotation.x = -Math.PI / 2; stadiumPitch.position.set(-308, 0.04, -292);
+  scene.add(stadiumPitch);
+  [[-344, -292, 6, 10, 88], [-308, -338, 76, 10, 6], [-272, -318, 6, 10, 34], [-272, -266, 6, 10, 34]].forEach(([sx, sz, sw, sh, sd]) => {
+    const stand = new THREE.Mesh(new THREE.BoxGeometry(sw, sh, sd), expWhiteMat);
+    stand.position.set(sx, sh * 0.5, sz);
+    scene.add(stand);
+    physics.addBox(sx, sz, sw, sd);
+  });
+  [[-342, -334], [-274, -334], [-342, -250], [-274, -250]].forEach(([fx, fz]) => {
+    const ft = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.75, 28, 6), steelMat);
+    ft.position.set(fx, 14, fz);
+    scene.add(ft);
+    addGlowSprite(scene, tex.glowGold, 16, fx, 28.5, fz);
+  });
+  const stadB = buildBeacon(-308, -292, 'تفعيل الرنّان الشمالي — إستاد أم درمان');
+  animRefs.stadiumBeacon = { ...stadB.beacon, type: 'stadium_beacon' };
+  animRefs.stadiumSkyBeam = stadB.skyBeam;
+
+  const expLamps = [
+    [-10, 120], [10, 155], [-10, 195], [10, 225],
+    [-60, 185], [-60, 220], [50, 240], [115, 240],
+    [-40, 280], [40, 280], [330, 56], [395, 56],
+    [202, -145], [202, -225], [202, -305], [202, -365],
+    [-255, -245], [-255, -335]
+  ];
+  const expLampInst = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.11, 0.16, 7.6, 6), poleMat, expLamps.length);
+  expLamps.forEach(([lx, lz], i) => {
+    dummy.position.set(lx, 3.8, lz);
+    dummy.rotation.set(0, 0, 0);
+    dummy.scale.set(1, 1, 1);
+    dummy.updateMatrix();
+    expLampInst.setMatrixAt(i, dummy.matrix);
+    const bulb = addGlowSprite(scene, tex.glowGold, 5.5, lx, 7.6, lz);
+    animRefs.allLamps.push({ bulb });
+  });
+  expLampInst.instanceMatrix.needsUpdate = true;
+  scene.add(expLampInst);
 
   return animRefs;
 }
 
 export function updateWorldAmbience(animRefs, elapsed, isNight = true, weather = null, scene = null) {
+  if (animRefs.airportRadarDish) animRefs.airportRadarDish.rotation.y = elapsed * 1.15;
   if (animRefs.nileUniforms) {
     animRefs.nileUniforms.uTime.value = elapsed;
     if (weather) {
@@ -1047,16 +1338,17 @@ export function updateWorldAmbience(animRefs, elapsed, isNight = true, weather =
     animRefs.waypointBeam.rotation.y = elapsed * 1.4;
     animRefs.waypointBeam.material.opacity = 0.18 + Math.sin(elapsed * 4) * 0.08;
   }
-  for (let i = 0; i < animRefs.allLamps.length; i++) {
-    animRefs.allLamps[i].bulb.visible = isNight;
-    animRefs.allLamps[i].pool.visible = isNight;
+  if (animRefs._lastNight !== isNight) {
+    animRefs._lastNight = isNight;
+    if (animRefs.poolInst) animRefs.poolInst.visible = isNight;
+    for (let i = 0; i < animRefs.allLamps.length; i++) {
+      animRefs.allLamps[i].bulb.visible = isNight;
+    }
   }
   if (isNight) {
     for (let i = 0; i < animRefs.flickerLamps.length; i++) {
       const l = animRefs.flickerLamps[i];
-      const on = Math.sin(elapsed * 14 + l.phase) > -0.82;
-      l.bulb.visible = on;
-      l.pool.visible = on;
+      l.bulb.visible = Math.sin(elapsed * 14 + l.phase) > -0.82;
     }
   }
 }

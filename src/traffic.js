@@ -96,7 +96,11 @@ export class TrafficManager {
       // 5. Nile Street Khartoum Northbound (University -> Souq Al-Arabi -> Museum)
       { kind: 'amjad',   color: 0xeceef2, laneX: 3.4,   axis: 'z', min: -184, max: 82, dir: -1, speed: 10.6, nightActive: true },
       // 6. Nile Street Khartoum Southbound (Museum -> Souq -> University)
-      { kind: 'sedan',   color: 0x7c2d12, laneX: -3.4,  axis: 'z', min: -184, max: 82, dir: 1,  speed: 9.8,  nightActive: false }
+      { kind: 'sedan',   color: 0x7c2d12, laneX: -3.4,  axis: 'z', min: -184, max: 82, dir: 1,  speed: 9.8,  nightActive: false },
+      { kind: 'amjad',   color: 0xf1f5f9, laneX: 4.5,   axis: 'z', min: 92,   max: 230, dir: 1,  speed: 11.4, nightActive: true },
+      { kind: 'sedan',   color: 0x1e3a5f, laneX: -4.5,  axis: 'z', min: 92,   max: 230, dir: -1, speed: 12.2, nightActive: false },
+      { kind: 'minibus', color: 0xe5e7eb, laneX: 206.0, axis: 'z', min: -375, max: -118, dir: -1, speed: 10.2, nightActive: true },
+      { kind: 'sedan',   color: 0xb45309, laneZ: 56.5,  axis: 'x', min: 266,  max: 416, dir: 1,  speed: 11.0, nightActive: false }
     ];
 
     specs.forEach((sp, idx) => {

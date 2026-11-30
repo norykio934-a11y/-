@@ -244,7 +244,7 @@ export class SafeHouseManager {
   }
 
   setHouseLevel(lvl) {
-    this.houseLevel = Math.max(1, Math.min(3, lvl));
+    this.houseLevel = Math.max(1, Math.min(4, lvl));
     if (this.houseLevel >= 2 && this.repairBayMat) {
       this.repairBayMat.color.setHex(0x4ade80);
       this.repairBayMat.opacity = 0.55;

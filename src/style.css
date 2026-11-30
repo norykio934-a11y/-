@@ -770,12 +770,14 @@ body.cutscene .cinema-bar { height: 12vh; }
 .veh-hint { font-size: 0.64rem; color: #cbd5e1; }
 
 /* Mobile Driving Touch Buttons */
-#drive-touch { position: fixed; inset: 0; z-index: 23; pointer-events: none; }
+#drive-touch { position: fixed; inset: 0; z-index: 23; pointer-events: none; direction: ltr; }
 .drive-left {
   position: fixed;
   bottom: 22px;
   left: max(20px, env(safe-area-inset-left));
   display: flex;
+  flex-direction: row;
+  direction: ltr;
   gap: 14px;
   pointer-events: auto;
 }
@@ -785,6 +787,7 @@ body.cutscene .cinema-bar { height: 12vh; }
   right: max(18px, env(safe-area-inset-right));
   display: grid;
   grid-template-columns: repeat(2, 68px);
+  direction: ltr;
   gap: 10px;
   pointer-events: auto;
 }
@@ -796,8 +799,11 @@ body.cutscene .cinema-bar { height: 12vh; }
   background: rgba(10, 12, 20, 0.82);
   color: #ffdf9a;
   font-family: inherit;
-  font-size: 0.85rem;
+  font-size: 0.82rem;
   font-weight: 900;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
 }
 .dt-btn:active { transform: scale(0.92); background: rgba(245, 158, 11, 0.45); }
 .dt-gas   { background: rgba(22, 163, 74, 0.78); color: #fff; border-color: #86efac; }
@@ -1345,3 +1351,38 @@ body.split-mode #hud .hud-top {
   transform: translateX(-50%);
 }
 .p2-veh-card { text-align: center; min-width: 210px; border-top: 2px solid #38bdf8; }
+
+/* V20 Greater Khartoum Expansion Styles */
+.rank-pill {
+  background: rgba(192, 132, 252, 0.16);
+  border: 1px solid rgba(192, 132, 252, 0.45);
+  color: #e9d5ff;
+  font-size: 0.68rem;
+  font-weight: 800;
+  padding: 2px 8px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+#activity-pill {
+  background: rgba(88, 28, 135, 0.88);
+  border: 1px solid rgba(216, 180, 254, 0.65);
+  color: #fef08a;
+  font-size: 0.74rem;
+  font-weight: 900;
+  padding: 4px 12px;
+  border-radius: 999px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.45);
+}
+.ft-hubs-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(212, 168, 83, 0.22);
+  font-size: 0.74rem;
+  color: #e5c37e;
+  font-weight: 800;
+}
+.ft-hub-btn { padding: 4px 9px !important; font-size: 0.7rem !important; }

@@ -82,6 +82,7 @@
         </div>
         <div class="panel sys-strip">
           <span class="clock-pill" id="hud-clock">15:30 عصراً</span>
+          <span class="rank-pill" id="rank-badge">رتبة 1 • ناجي حي النصر</span>
           <span class="cash-pill"><b id="cash-val">150</b> CP</span>
           <button class="hud-btn" id="open-map-btn" type="button">الخريطة [Tab]</button>
           <button class="hud-btn" id="open-missions-btn" type="button">المهمات [M]</button>
@@ -101,6 +102,7 @@
         <!-- Side Mission Timer Pill -->
         <div id="race-pill" style="display:none;">سباق العودة إلى المقرن: 95ث</div>
         <div id="side-mission-pill" style="display:none;"></div>
+        <div id="activity-pill" style="display:none;"></div>
 
         <!-- Chapter 4: Beacon Charge Progress -->
         <div id="charge-wrap">
@@ -155,7 +157,10 @@
       <div class="mis-section-title">المهمة الرئيسية الحالية</div>
       <div id="main-mission-card" class="active-mis-card"></div>
 
-      <div class="mis-section-title">مهمات جانبية في شوارع الخرطوم</div>
+      <div class="mis-section-title">نشاطات العالم المفتوح (سباقات، تاكسي، عقود صيد، إنزال جوي)</div>
+      <div id="activities-grid" class="shop-grid" style="grid-template-columns:repeat(2,1fr);margin-bottom:10px;"></div>
+
+      <div class="mis-section-title">مهمات جانبية في شوارع الخرطوم الكبرى (12 مهمة)</div>
       <div id="side-missions-grid" class="shop-grid" style="grid-template-columns:repeat(2,1fr);"></div>
 
       <div class="mis-section-title">تطوير المنزل الآمن (الحوش والغرفة)</div>
@@ -282,6 +287,7 @@
       <div class="veh-actions-row">
         <button class="hud-btn alt" id="btn-car-radio" type="button">تبديل الراديو [J]</button>
         <button class="hud-btn" id="btn-to-bed" type="button">صندوق البوكس [U]</button>
+        <button class="hud-btn alt" id="btn-start-taxi" type="button">🚕 توصيلة تاكسي</button>
       </div>
       <div class="veh-hint">[W/S أو R2/L2] سرعة/فرملة • [Space/□] دريفت • [H/L3] بوري • [E/△] نزول</div>
     </div>
@@ -319,11 +325,11 @@
   </div>
 
 
-  <!-- Mobile Driving Controls -->
-  <div id="drive-touch" style="display:none;">
+  <!-- Mobile Driving Controls (LTR layout so Left button is on Left & Right button is on Right!) -->
+  <div id="drive-touch" dir="ltr" style="display:none;">
     <div class="drive-left">
-      <button class="dt-btn" id="dt-left" type="button">يسار</button>
-      <button class="dt-btn" id="dt-right" type="button">يمين</button>
+      <button class="dt-btn" id="dt-left" type="button">◀ يسار</button>
+      <button class="dt-btn" id="dt-right" type="button">يمين ▶</button>
     </div>
     <div class="drive-right">
       <button class="dt-btn dt-exit" id="dt-exit" type="button">نزول</button>
@@ -340,7 +346,7 @@
         <div class="menu-brand">
           <img src="/icons/icon-192.png" alt="الأصداء" class="brand-icon" />
           <div>
-            <div class="badge">المحرك السينمائي V9.0 • عالم حيّ • منزل آمن • مهمات متكاملة</div>
+            <div class="badge">الخرطوم الكبرى V20 • 20 حياً • 5 كباري • 15 مهمة • سباقات وإنزال جوي</div>
             <h1 class="game-title">الأصداء: الخرطوم 00:00</h1>
           </div>
         </div>
@@ -418,7 +424,17 @@
           <button class="btn-sec btn-auto" id="close-map-modal" type="button">إغلاق [Tab / Esc]</button>
         </div>
       </div>
-      <canvas id="full-map-canvas" width="720" height="430" style="width:100%;height:auto;border-radius:8px;border:1px solid rgba(212,168,83,0.45);display:block;cursor:crosshair;"></canvas>
+      <canvas id="full-map-canvas" width="740" height="460" style="width:100%;height:auto;border-radius:8px;border:1px solid rgba(212,168,83,0.45);display:block;cursor:crosshair;"></canvas>
+      <div class="ft-hubs-bar">
+        <span>التنقل السريع:</span>
+        <button class="hud-btn alt ft-hub-btn" data-hub="home" type="button">حي النصر (منزلك)</button>
+        <button class="hud-btn alt ft-hub-btn" data-hub="nile" type="button">شارع النيل</button>
+        <button class="hud-btn alt ft-hub-btn" data-hub="airport" type="button">مطار الخرطوم</button>
+        <button class="hud-btn alt ft-hub-btn" data-hub="saha" type="button">الساحة الخضراء</button>
+        <button class="hud-btn alt ft-hub-btn" data-hub="soba" type="button">سوبا شرق</button>
+        <button class="hud-btn alt ft-hub-btn" data-hub="bahri" type="button">الخرطوم بحري</button>
+        <button class="hud-btn alt ft-hub-btn" data-hub="omd" type="button">أم درمان / الإستاد</button>
+      </div>
     </div>
   </div>
 

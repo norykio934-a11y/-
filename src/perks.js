@@ -12,6 +12,10 @@ export class SudanesePerksManager {
     this._buildKiosk('jabana', 'قهوة جبنة — شارع النيل (سرعة + تعمير)', 160, 8.6, -22, tex.signJabana, tex.glowGold, 0xd97706, physics);
     this._buildKiosk('shai',   'شاي مقنّن بالنعناع (صحة 200 + تجدد)', 200, 16.2, -162, tex.signShai, tex.glowGreen, 0x16a34a, physics);
     this._buildKiosk('shai',   'شاي مقنّن — جزيرة توتي (صحة 200)', 200, -138, -172, tex.signShai, tex.glowGreen, 0x16a34a, physics);
+    this._buildKiosk('jabana', 'قهوة جبنة — مطار الخرطوم (سرعة + تعمير)', 160, 42, 238, tex.signJabana, tex.glowGold, 0xd97706, physics);
+    this._buildKiosk('shai',   'شاي مقنّن — الساحة الخضراء (صحة 200)', 200, -28, 274, tex.signShai, tex.glowGreen, 0x16a34a, physics);
+    this._buildKiosk('jabana', 'قهوة جبنة — الخرطوم بحري (سرعة + تعمير)', 160, 184, -175, tex.signJabana, tex.glowGold, 0xd97706, physics);
+    this._buildKiosk('shai',   'شاي مقنّن — سوبا شرق (صحة 200)', 200, 344, 34, tex.signShai, tex.glowGreen, 0x16a34a, physics);
   }
 
   _buildKiosk(perkId, label, cost, x, z, signTex, glowTex, accentHex, physics) {

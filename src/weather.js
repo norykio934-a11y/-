@@ -14,7 +14,11 @@ const RAGE_FOG    = new THREE.Color(0x28080a);
 const FLASH_BG    = new THREE.Color(0x8ba6d4);
 
 export class WeatherSystem {
-  constructor(scene, hemiLight, dirLight, audio, onWeatherChange) {
+  constructor(scene, hemiLight, dirLight, audio, onWeatherChange, isMobile = false) {
+    this.isMobile = isMobile;
+    this._tmpBg = new THREE.Color();
+    this._tmpFog = new THREE.Color();
+    this._tmpSunDir = new THREE.Vector3();
     this.scene = scene;
     this.hemiLight = hemiLight;
     this.dirLight = dirLight;
@@ -32,11 +36,10 @@ export class WeatherSystem {
     this.nextBoltTimer = 8.0;
     this.thunderDelay = -1;
 
-    this.boltLight = new THREE.DirectionalLight(0xdbeafe, 0);
-    this.boltLight.position.set(35, 95, -90);
-    scene.add(this.boltLight);
+    // Lightning flash boosts dirLight & hemiLight directly (avoids compiling a 2nd DirectionalLight into every shader!)
+    this.boltLight = { intensity: 0 };
 
-    const count = 650;
+    const count = isMobile ? 180 : 650;
     const pos = new Float32Array(count * 3);
     for (let i = 0; i < count; i++) {
       pos[i * 3]     = (Math.random() - 0.5) * 44;
@@ -66,9 +69,9 @@ export class WeatherSystem {
   getSunDirection() {
     if (!this.isNight()) {
       const sunAngle = ((this.timeHours - 6) / 12) * Math.PI;
-      return new THREE.Vector3(Math.cos(sunAngle), Math.max(0.14, Math.sin(sunAngle)), -0.62).normalize();
+      return this._tmpSunDir.set(Math.cos(sunAngle), Math.max(0.14, Math.sin(sunAngle)), -0.62).normalize();
     }
-    return new THREE.Vector3(-0.35, 0.34, -0.88).normalize();
+    return this._tmpSunDir.set(-0.35, 0.34, -0.88).normalize();
   }
 
   isNight() {
@@ -105,8 +108,8 @@ export class WeatherSystem {
   }
 
   _computeSkyForHour(h) {
-    const bg = new THREE.Color();
-    const fog = new THREE.Color();
+    const bg = this._tmpBg;
+    const fog = this._tmpFog;
     let hemiInt = 1.05;
     let dirInt = 1.35;
     let sunAngle = ((h - 6) / 12) * Math.PI; // 0 at 6am, PI/2 at noon, PI at 6pm
@@ -215,8 +218,8 @@ export class WeatherSystem {
 
     this.boltLight.intensity = flicker * 4.5;
     this.boltLine.material.opacity = flicker * 0.95;
-    this.hemiLight.intensity = sky.hemiInt + flicker * 1.6 - this.haboobLevel * 0.22;
-    this.dirLight.intensity = sky.dirInt + flicker * 1.15 - this.haboobLevel * 0.45;
+    this.hemiLight.intensity = sky.hemiInt + flicker * 2.2 - this.haboobLevel * 0.22;
+    this.dirLight.intensity = sky.dirInt + flicker * 2.4 - this.haboobLevel * 0.45;
 
     // Swirling Haboob Dust Field
     this.sandMat.opacity = this.haboobLevel * 0.72;

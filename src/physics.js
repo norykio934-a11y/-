@@ -11,32 +11,49 @@ export class PhysicsWorld {
     this.grenades = [];
     this.shockwaves = [];
 
-    this.mugranUnlocked = false;    // Unlocks Mission 5 (Al-Mugran & Burj Al-Fateh Grand Plaza)
+    this.mugranUnlocked = false;    // Unlocks Mission 5 (Al-Mugran, Burj Al-Fateh & Mak Nimr Bridge)
     this.bridgeUnlocked = false;    // Unlocks Mission 6 (Tuti Suspension Bridge & Tuti Island)
-    this.omdurmanUnlocked = false;  // Unlocks Mission 7 (Old Omdurman Bridge & Historic Souq)
+    this.omdurmanUnlocked = false;  // Unlocks Mission 7 (Old Omdurman, Shambat Bridge & Omdurman North)
     this.safeGateClosed = false;
 
-    // 7 Connected Sudanese Districts + 2 Driveable Bridges
-    // Every single junction overlaps by >= 8.0m so Hilux (r=1.65) & Raksha (r=1.15) NEVER snag!
+    // 20 Connected Greater Khartoum Districts + 5 Driveable Bridges (~3.5x larger map!)
     this.zones = {
-      nile:            { minX: -12.0,  maxX: 12.0,   minZ: -206.0, maxZ: 94.0 },
-      manshiya_road:   { minX: 4.0,    maxX: 68.0,   minZ: -1.0,   maxZ: 19.0 },
-      manshiya_bridge: { minX: 58.0,   maxX: 142.0,  minZ: 1.0,    maxZ: 17.0 },
-      fayhaa:          { minX: 132.0,  maxX: 198.0,  minZ: -26.0,  maxZ: 44.0 },
-      alnasr:          { minX: 186.0,  maxX: 274.0,  minZ: -34.0,  maxZ: 56.0 },
-      souq6:           { minX: 192.0,  maxX: 268.0,  minZ: -112.0, maxZ: -24.0 },
-      umdom:           { minX: 182.0,  maxX: 266.0,  minZ: 46.0,   maxZ: 126.0 },
+      nile:            { minX: -12.0,  maxX: 12.0,   minZ: -206.0, maxZ: 96.0 },
       university:      { minX: 4.0,    maxX: 56.0,   minZ: 30.0,   maxZ: 92.0 },
       souq:            { minX: 4.0,    maxX: 52.5,   minZ: -122.0, maxZ: -50.0 },
       museum:          { minX: 4.0,    maxX: 48.0,   minZ: -196.0, maxZ: -142.0 },
       mugran:          { minX: -56.0,  maxX: 16.0,   minZ: -268.0, maxZ: -194.0 },
+
+      // South Khartoum Expansion (Open from Start)
+      africa_st:       { minX: -14.0,  maxX: 14.0,   minZ: 84.0,   maxZ: 238.0 },
+      airport:         { minX: 6.0,    maxX: 166.0,  minZ: 146.0,  maxZ: 256.0 },
+      riyadh:          { minX: -126.0, maxX: -4.0,   minZ: 118.0,  maxZ: 238.0 },
+      saha_khadra:     { minX: -78.0,  maxX: 78.0,   minZ: 226.0,  maxZ: 336.0 },
+
+      // East Nile + Soba East Expansion (Open from Start)
+      manshiya_road:   { minX: 4.0,    maxX: 68.0,   minZ: -1.0,   maxZ: 19.0 },
+      manshiya_bridge: { minX: 58.0,   maxX: 142.0,  minZ: 1.0,    maxZ: 17.0 },
+      fayhaa:          { minX: 132.0,  maxX: 198.0,  minZ: -26.0,  maxZ: 44.0 },
+      alnasr:          { minX: 186.0,  maxX: 274.0,  minZ: -34.0,  maxZ: 56.0 },
+      souq6:           { minX: 192.0,  maxX: 268.0,  minZ: -116.0, maxZ: -24.0 },
+      umdom:           { minX: 182.0,  maxX: 266.0,  minZ: 46.0,   maxZ: 126.0 },
+      soba_road:       { minX: 256.0,  maxX: 312.0,  minZ: 46.0,   maxZ: 68.0 },
+      soba_east:       { minX: 300.0,  maxX: 436.0,  minZ: -48.0,  maxZ: 140.0 },
+
+      // Khartoum North / Bahri & Shambat (Open from Start via Souq 6)
+      bahri:           { minX: 128.0,  maxX: 276.0,  minZ: -266.0, maxZ: -104.0 },
+      bahri_north:     { minX: 128.0,  maxX: 276.0,  minZ: -396.0, maxZ: -254.0 },
+      mak_nimr_bridge: { minX: 6.0,    maxX: 140.0,  minZ: -228.0, maxZ: -210.0 },
+
+      // Tuti Island & Greater Omdurman
       bridge:          { minX: -116.0, maxX: -4.0,   minZ: -158.0, maxZ: -142.0 },
       tuti:            { minX: -162.0, maxX: -102.0, minZ: -184.0, maxZ: -116.0 },
       omd_bridge:      { minX: -234.0, maxX: -152.0, minZ: -158.0, maxZ: -142.0 },
-      omdurman:        { minX: -286.0, maxX: -222.0, minZ: -186.0, maxZ: -114.0 }
+      omdurman:        { minX: -286.0, maxX: -222.0, minZ: -188.0, maxZ: -114.0 },
+      shambat_bridge:  { minX: -242.0, maxX: 140.0,  minZ: -348.0, maxZ: -330.0 },
+      omdurman_north:  { minX: -396.0, maxX: -222.0, minZ: -396.0, maxZ: -176.0 }
     };
 
-    // Dynamic collider for Safe House sliding iron gate when closed
     this.safeGateBox = { minX: 245.75, maxX: 246.65, minZ: 5.6, maxZ: 14.4 };
 
     this.shellGeo = new THREE.CylinderGeometry(0.009, 0.009, 0.034, 6);
@@ -65,14 +82,36 @@ export class PhysicsWorld {
   }
 
   _getActiveZones() {
-    const list = [this.zones.nile, this.zones.manshiya_road, this.zones.manshiya_bridge, this.zones.fayhaa, this.zones.alnasr, this.zones.souq6, this.zones.umdom, this.zones.university, this.zones.souq, this.zones.museum];
-    if (this.mugranUnlocked) list.push(this.zones.mugran);
+    const list = [
+      this.zones.nile,
+      this.zones.africa_st,
+      this.zones.airport,
+      this.zones.riyadh,
+      this.zones.saha_khadra,
+      this.zones.manshiya_road,
+      this.zones.manshiya_bridge,
+      this.zones.fayhaa,
+      this.zones.alnasr,
+      this.zones.souq6,
+      this.zones.umdom,
+      this.zones.soba_road,
+      this.zones.soba_east,
+      this.zones.bahri,
+      this.zones.bahri_north,
+      this.zones.university,
+      this.zones.souq,
+      this.zones.museum
+    ];
+    if (this.mugranUnlocked) list.push(this.zones.mugran, this.zones.mak_nimr_bridge);
     if (this.bridgeUnlocked) list.push(this.zones.bridge, this.zones.tuti);
-    if (this.omdurmanUnlocked) list.push(this.zones.omd_bridge, this.zones.omdurman);
+    if (this.omdurmanUnlocked) list.push(this.zones.omd_bridge, this.zones.omdurman, this.zones.shambat_bridge, this.zones.omdurman_north);
     return list;
   }
 
   _pushOutOfBox(rx, rz, b, radius) {
+    if (rx + radius < b.minX || rx - radius > b.maxX || rz + radius < b.minZ || rz - radius > b.maxZ) {
+      return { x: rx, z: rz };
+    }
     const closestX = Math.max(b.minX, Math.min(rx, b.maxX));
     const closestZ = Math.max(b.minZ, Math.min(rz, b.maxZ));
     const dx = rx - closestX;
@@ -132,7 +171,9 @@ export class PhysicsWorld {
     if (!ignoreObstacles) {
       for (let pass = 0; pass < 2; pass++) {
         for (let i = 0; i < this.colliders.length; i++) {
-          const out = this._pushOutOfBox(rx, rz, this.colliders[i], radius);
+          const b = this.colliders[i];
+          if (rx + radius < b.minX || rx - radius > b.maxX || rz + radius < b.minZ || rz - radius > b.maxZ) continue;
+          const out = this._pushOutOfBox(rx, rz, b, radius);
           rx = out.x;
           rz = out.z;
         }
@@ -148,6 +189,17 @@ export class PhysicsWorld {
 
   getDistrictName(x, z) {
     if (x >= 245.8 && x <= 274 && z >= -2 && z <= 22) return 'المنزل الآمن • حي النصر مربع 26';
+    if (x >= 300) return 'سوبا شرق • محطة الكهرباء ومضمار الصحراء';
+    if (x >= 258 && z >= 46 && z <= 68) return 'طريق سوبا السريع • شرق النيل';
+    if (x >= 128 && z <= -256) return 'شمبات وحلفاية الملوك • بحري';
+    if (x >= 128 && z <= -108) return 'الخرطوم بحري • كوبر والمنطقة الصناعية';
+    if (x >= 14 && x <= 134 && z >= -230 && z <= -208) return 'كبري المك نمر • النيل الأزرق';
+    if (x >= -236 && x <= 134 && z >= -350 && z <= -328) return 'كبري شمبات • النيل الرئيسي';
+    if (x <= -222 && z <= -184) return 'أم درمان الثورة • الإستاد وسوق ليبيا';
+    if (z >= 228) return 'الساحة الخضراء • الخرطوم 2';
+    if (x >= 14 && z >= 146) return 'مطار الخرطوم الدولي • المدرج والبرج';
+    if (x <= -10 && z >= 118) return 'حي الرياض • عفراء مول وشارع المشتل';
+    if (x >= -14 && x <= 14 && z >= 92) return 'شارع أفريقيا السريع • الخرطوم جنوب';
     if (x >= 186 && z <= -30) return 'سوق ستة الحاج يوسف • شرق النيل';
     if (x >= 182 && z >= 52) return 'أم دوم • حي الهدى • الجريف شرق';
     if (x >= 190) return 'حي النصر مربع 26 • شرق النيل';
@@ -198,107 +250,131 @@ export class PhysicsWorld {
     this.tracers.push({ line, life: 0.065 });
   }
 
-  spawnBurst(pos, hex = 0xffaa33, count = 8, speed = 6.5) {
+  spawnBurst(pos, hex, count = 8, speed = 6.5) {
     const mat = this._getSparkMat(hex);
-    const allowed = Math.min(count, Math.max(0, 48 - this.particles.length));
-    for (let i = 0; i < allowed; i++) {
+    const addN = Math.min(count, 42 - this.particles.length);
+    for (let i = 0; i < addN; i++) {
       const m = new THREE.Mesh(this.sparkGeo, mat);
       m.position.copy(pos);
+      const vel = new THREE.Vector3(
+        (Math.random() - 0.5) * speed,
+        1.0 + Math.random() * (speed * 0.65),
+        (Math.random() - 0.5) * speed
+      );
       this.scene.add(m);
-      this.particles.push({
-        mesh: m,
-        vel: new THREE.Vector3((Math.random() - 0.5) * speed, 1.4 + Math.random() * speed * 0.75, (Math.random() - 0.5) * speed),
-        life: 0.34 + Math.random() * 0.24
-      });
+      this.particles.push({ mesh: m, vel, life: 0.35 + Math.random() * 0.25 });
     }
   }
 
   spawnGrenade(origin, dir, onExplode) {
-    const g = new THREE.Group();
-    g.position.copy(origin);
-    g.add(new THREE.Mesh(this.nadeGeo, this.nadeMat));
-    if (this.glowRedTex) {
-      const sp = new THREE.Sprite(new THREE.SpriteMaterial({
-        map: this.glowRedTex, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false
-      }));
-      sp.scale.set(0.85, 0.85, 1);
-      sp.position.y = 0.08;
-      g.add(sp);
-    }
-    this.scene.add(g);
-    this.grenades.push({
-      mesh: g,
-      vel: dir.clone().multiplyScalar(15.5).add(new THREE.Vector3(0, 4.6, 0)),
-      timer: 1.45,
-      onExplode
-    });
+    const m = new THREE.Mesh(this.nadeGeo, this.nadeMat);
+    m.position.copy(origin);
+    this.scene.add(m);
+    const vel = dir.clone().multiplyScalar(17.5);
+    vel.y += 4.6;
+    this.grenades.push({ mesh: m, vel, fuse: 1.45, onExplode });
   }
 
   spawnShockwave(pos) {
     const mat = new THREE.MeshBasicMaterial({
-      color: 0xff7b1a, transparent: true, opacity: 0.65,
-      blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide
+      color: 0xff7b29,
+      transparent: true,
+      opacity: 0.78,
+      wireframe: false,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false
     });
-    const m = new THREE.Mesh(this.shockGeo, mat);
-    m.position.copy(pos);
-    m.scale.setScalar(0.5);
-    this.scene.add(m);
-    this.shockwaves.push({ mesh: m, mat, life: 0.32, maxLife: 0.32 });
+    const sphere = new THREE.Mesh(this.shockGeo, mat);
+    sphere.position.copy(pos);
+    sphere.scale.setScalar(0.5);
+    this.scene.add(sphere);
+    this.shockwaves.push({ mesh: sphere, mat, life: 0.38, maxLife: 0.38 });
   }
 
   update(dt) {
-    for (let i = this.tracers.length - 1; i >= 0; i--) {
-      this.tracers[i].life -= dt;
-      if (this.tracers[i].life <= 0) {
-        this.scene.remove(this.tracers[i].line);
-        this.tracers[i].line.geometry.dispose();
-        this.tracers.splice(i, 1);
-      }
-    }
-    for (let i = this.particles.length - 1; i >= 0; i--) {
-      const p = this.particles[i];
-      p.life -= dt;
-      p.vel.y -= 14 * dt;
-      p.mesh.position.addScaledVector(p.vel, dt);
-      if (p.mesh.position.y < 0.05) { p.mesh.position.y = 0.05; p.vel.y *= -0.35; p.vel.x *= 0.6; p.vel.z *= 0.6; }
-      if (p.life <= 0) { this.scene.remove(p.mesh); this.particles.splice(i, 1); }
-    }
     for (let i = this.shells.length - 1; i >= 0; i--) {
       const s = this.shells[i];
       s.life -= dt;
-      s.vel.y -= 15.5 * dt;
+      s.vel.y -= 14 * dt;
       s.mesh.position.addScaledVector(s.vel, dt);
-      s.mesh.rotation.x += 18 * dt;
-      s.mesh.rotation.z += 14 * dt;
-      if (s.mesh.position.y < 0.025) { s.mesh.position.y = 0.025; s.vel.y *= -0.42; s.vel.x *= 0.62; s.vel.z *= 0.62; }
-      if (s.life <= 0) { this.scene.remove(s.mesh); this.shells.splice(i, 1); }
-    }
-    for (let i = this.grenades.length - 1; i >= 0; i--) {
-      const gr = this.grenades[i];
-      gr.timer -= dt;
-      gr.vel.y -= 17.5 * dt;
-      const nx = gr.mesh.position.x + gr.vel.x * dt;
-      const nz = gr.mesh.position.z + gr.vel.z * dt;
-      if (!this.isBlockedPoint(nx, nz, 0.2)) { gr.mesh.position.x = nx; gr.mesh.position.z = nz; }
-      else { gr.vel.x *= -0.45; gr.vel.z *= -0.45; }
-      gr.mesh.position.y += gr.vel.y * dt;
-      if (gr.mesh.position.y < 0.12) { gr.mesh.position.y = 0.12; gr.vel.y *= -0.38; gr.vel.x *= 0.72; gr.vel.z *= 0.72; }
-      gr.mesh.rotation.x += 8 * dt;
-      if (gr.timer <= 0) {
-        const pos = gr.mesh.position.clone();
-        this.scene.remove(gr.mesh);
-        this.grenades.splice(i, 1);
-        this.spawnShockwave(pos);
-        if (gr.onExplode) gr.onExplode(pos);
+      s.mesh.rotation.x += 12 * dt;
+      s.mesh.rotation.z += 9 * dt;
+      if (s.mesh.position.y < 0.04) {
+        s.mesh.position.y = 0.04;
+        s.vel.y *= -0.35;
+        s.vel.x *= 0.65;
+        s.vel.z *= 0.65;
+      }
+      if (s.life <= 0) {
+        this.scene.remove(s.mesh);
+        this.shells.splice(i, 1);
       }
     }
+
+    for (let i = this.tracers.length - 1; i >= 0; i--) {
+      const t = this.tracers[i];
+      t.life -= dt;
+      if (t.life <= 0) {
+        this.scene.remove(t.line);
+        t.line.geometry.dispose();
+        this.tracers.splice(i, 1);
+      }
+    }
+
+    for (let i = this.particles.length - 1; i >= 0; i--) {
+      const p = this.particles[i];
+      p.life -= dt;
+      p.vel.y -= 15 * dt;
+      p.mesh.position.addScaledVector(p.vel, dt);
+      p.mesh.scale.setScalar(Math.max(0.01, p.life * 2.2));
+      if (p.mesh.position.y < 0.04) {
+        p.mesh.position.y = 0.04;
+        p.vel.y *= -0.3;
+      }
+      if (p.life <= 0) {
+        this.scene.remove(p.mesh);
+        this.particles.splice(i, 1);
+      }
+    }
+
+    for (let i = this.grenades.length - 1; i >= 0; i--) {
+      const g = this.grenades[i];
+      g.fuse -= dt;
+      g.vel.y -= 18 * dt;
+      const nx = g.mesh.position.x + g.vel.x * dt;
+      const nz = g.mesh.position.z + g.vel.z * dt;
+      const resolved = this.resolveHorizontal(nx, nz, 0.2);
+      if (Math.abs(resolved.x - nx) > 0.02) g.vel.x *= -0.5;
+      if (Math.abs(resolved.z - nz) > 0.02) g.vel.z *= -0.5;
+      g.mesh.position.x = resolved.x;
+      g.mesh.position.z = resolved.z;
+      g.mesh.position.y += g.vel.y * dt;
+      if (g.mesh.position.y < 0.14) {
+        g.mesh.position.y = 0.14;
+        g.vel.y *= -0.45;
+        g.vel.x *= 0.72;
+        g.vel.z *= 0.72;
+      }
+      if (g.fuse <= 0) {
+        const blastPos = g.mesh.position.clone();
+        this.scene.remove(g.mesh);
+        this.grenades.splice(i, 1);
+        this.spawnShockwave(blastPos);
+        if (g.onExplode) g.onExplode(blastPos);
+      }
+    }
+
     for (let i = this.shockwaves.length - 1; i >= 0; i--) {
       const sw = this.shockwaves[i];
       sw.life -= dt;
-      const p = 1 - sw.life / sw.maxLife;
-      sw.mesh.scale.setScalar(0.5 + p * 8.5);
-      sw.mat.opacity = (1 - p) * 0.6;
-      if (sw.life <= 0) { this.scene.remove(sw.mesh); sw.mat.dispose(); this.shockwaves.splice(i, 1); }
+      const prog = 1 - sw.life / sw.maxLife;
+      sw.mesh.scale.setScalar(0.5 + prog * 8.5);
+      sw.mat.opacity = Math.max(0, (1 - prog) * 0.75);
+      if (sw.life <= 0) {
+        this.scene.remove(sw.mesh);
+        sw.mat.dispose();
+        this.shockwaves.splice(i, 1);
+      }
     }
   }
 }

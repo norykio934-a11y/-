@@ -76,7 +76,6 @@ export class MonsterManager {
 
   _rebuildHitboxes() {
     this.hitboxes = [];
-    this.customAssets = {};
     for (let i = 0; i < this.monsters.length; i++) {
       const m = this.monsters[i];
       if (!m.dead) this.hitboxes.push(m.bodyHit, m.headHit);
@@ -183,6 +182,7 @@ export class MonsterManager {
     if (onBossOrWardenHp) {
       if (anyBoss) onBossOrWardenHp('boss', anyBoss.hp, anyBoss.maxHp);
       else if (anyWarden) onBossOrWardenHp('warden', anyWarden.hp, anyWarden.maxHp);
+      else onBossOrWardenHp(null, 0, 1);
     }
   }
 

@@ -22,14 +22,21 @@ export class VehicleManager {
   }
 
   _spawnInitialFleet() {
-    this.spawnVehicle('hilux', 'بوكس هايلوكس — حي النصر (4x4)', 235.5, -2.5, -Math.PI / 2, 0xe2e6ec);
-    this.spawnVehicle('raksha', 'ركشة سوق ستة الحاج يوسف', 224.0, -56.0, 0, 0xdc2626);
-    this.spawnVehicle('hilux', 'بوكس طوارئ مستشفى شرق النيل', 162.0, 22.0, -Math.PI / 2, 0xdce4ec);
-    this.spawnVehicle('hilux', 'بوكس شارع النيل', 3.6, -16.0, Math.PI, 0xcbd5e1);
-    this.spawnVehicle('raksha', 'ركشة السوق العربي', -3.6, -46.0, Math.PI - 0.15, 0xdc2626);
-    this.spawnVehicle('hilux', 'بوكس طوارئ كبري توتي', 3.4, -144.0, Math.PI + 0.1, 0x475569);
-    this.spawnVehicle('hilux', 'بوكس جامعة الخرطوم', 20.0, 56.0, -Math.PI / 2, 0x1e3a5f);
-    this.spawnVehicle('hilux', 'بوكس دورية أم درمان', -240.0, -142.0, Math.PI / 2, 0xb89f78);
+    this.spawnVehicle('hilux',   'بوكس هايلوكس — حي النصر (4x4)',     235.5, -2.5,   -Math.PI / 2, 0xe2e6ec);
+    this.spawnVehicle('raksha',  'ركشة سوق ستة الحاج يوسف',            224.0, -56.0,  0,            0xdc2626);
+    this.spawnVehicle('hilux',   'بوكس طوارئ مستشفى شرق النيل',        162.0, 22.0,   -Math.PI / 2, 0xdce4ec);
+    this.spawnVehicle('hilux',   'بوكس شارع النيل',                    3.6,   -16.0,  Math.PI,      0xcbd5e1);
+    this.spawnVehicle('raksha',  'ركشة السوق العربي',                  -3.6,  -46.0,  Math.PI - 0.15, 0xdc2626);
+    this.spawnVehicle('hilux',   'بوكس طوارئ كبري توتي',               3.4,   -144.0, Math.PI + 0.1, 0x475569);
+    this.spawnVehicle('hilux',   'بوكس جامعة الخرطوم',                 20.0,  56.0,   -Math.PI / 2, 0x1e3a5f);
+    this.spawnVehicle('hilux',   'بوكس دورية أم درمان',                -240.0,-142.0, Math.PI / 2,  0xb89f78);
+    this.spawnVehicle('gt',      'سيارة سباق GT — حي النصر',           222.0, 20.0,   -Math.PI / 2, 0xe11d48);
+    this.spawnVehicle('gt',      'سيارة سباق GT — مطار الخرطوم',       26.0,  218.0,  Math.PI / 2,  0xf59e0b);
+    this.spawnVehicle('gt',      'سيارة سباق GT — حي الرياض',          -60.0, 174.0,  0,            0x2563eb);
+    this.spawnVehicle('cruiser', 'لاندكروزر V8 مدرّع — الساحة الخضراء', 18.0, 266.0,  Math.PI,      0x18181b);
+    this.spawnVehicle('cruiser', 'لاندكروزر V8 مدرّع — سوبا شرق',       348.0, 62.0,  0,            0x3f4e3c);
+    this.spawnVehicle('cruiser', 'لاندكروزر V8 — الخرطوم بحري',         202.0,-156.0, Math.PI,      0xe2e8f0);
+    this.spawnVehicle('cruiser', 'لاندكروزر V8 — إستاد أم درمان',      -268.0,-288.0, -Math.PI / 2, 0x7c2d12);
   }
 
   spawnVehicle(kind, name, x, z, rotY, colorHex) {
@@ -53,8 +60,35 @@ export class VehicleManager {
     const brakeLights = [];
     let armorRamMesh = null;
     const isHilux = kind === 'hilux';
+    const isCruiser = kind === 'cruiser';
+    const isGT = kind === 'gt';
 
-    if (isHilux) {
+    if (isGT) {
+      const chassis = new THREE.Mesh(new THREE.BoxGeometry(2.08, 0.44, 4.65), paint);
+      chassis.position.y = 0.52; bodyGroup.add(chassis);
+      const cabin = new THREE.Mesh(new THREE.BoxGeometry(1.78, 0.52, 2.05), glassMat);
+      cabin.position.set(0, 0.96, -0.15); bodyGroup.add(cabin);
+      const wing = new THREE.Mesh(new THREE.BoxGeometry(2.06, 0.08, 0.42), darkMat);
+      wing.position.set(0, 1.08, -2.18); bodyGroup.add(wing);
+      [-0.86, 0.86].forEach((sx) => {
+        const st = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.34, 0.14), darkMat);
+        st.position.set(sx, 0.88, -2.18); bodyGroup.add(st);
+      });
+      [[-1.02, 1.44, true], [1.02, 1.44, true], [-1.02, -1.42, false], [1.02, -1.42, false]].forEach(([wx, wz, isFront]) => {
+        const steerPivot = new THREE.Group();
+        steerPivot.position.set(wx, 0.36, wz);
+        const wSpin = new THREE.Group();
+        const tire = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.36, 0.32, 12), tireMat); tire.rotation.z = Math.PI / 2;
+        const rim = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.34, 8), chromeMat); rim.rotation.z = Math.PI / 2;
+        wSpin.add(tire, rim); steerPivot.add(wSpin); g.add(steerPivot);
+        wheels.push(wSpin);
+        if (isFront) frontSteerPivots.push(steerPivot);
+      });
+      [-0.74, 0.74].forEach((lx) => {
+        addGlowSprite(bodyGroup, this.tex.glowCyan, 2.4, lx, 0.56, 2.38);
+        brakeLights.push(addGlowSprite(bodyGroup, this.tex.glowRed, 1.75, lx, 0.62, -2.36));
+      });
+    } else if (isHilux || isCruiser) {
       // Sculpted Multi-Part Sudanese Toyota Hilux 4x4 Body
       const lowerBody = new THREE.Mesh(new THREE.BoxGeometry(2.04, 0.56, 4.92), paint);
       lowerBody.position.y = 0.68; lowerBody.castShadow = true; lowerBody.receiveShadow = true; bodyGroup.add(lowerBody);
@@ -181,15 +215,15 @@ export class VehicleManager {
       suspPitch: 0,
       paintMat: paint,
       armorRamMesh,
-      baseMaxSpeed: isHilux ? 23.5 : 17.5,
-      baseAccel: isHilux ? 14.8 : 13.2,
-      maxSpeed: isHilux ? 23.5 : 17.5,
-      maxReverse: isHilux ? -8.5 : -6.5,
-      accel: isHilux ? 14.8 : 13.2,
-      turnRate: isHilux ? 1.88 : 2.55,
-      radius: isHilux ? 1.65 : 1.15,
-      camDist: isHilux ? 7.6 : 5.6,
-      camHeight: isHilux ? 3.2 : 2.5,
+      baseMaxSpeed: isGT ? 32.0 : (isCruiser ? 26.8 : (isHilux ? 23.5 : 17.5)),
+      baseAccel: isGT ? 22.5 : (isCruiser ? 17.2 : (isHilux ? 14.8 : 13.2)),
+      maxSpeed: isGT ? 32.0 : (isCruiser ? 26.8 : (isHilux ? 23.5 : 17.5)),
+      maxReverse: isGT ? -10.5 : (isCruiser ? -9.5 : (isHilux ? -8.5 : -6.5)),
+      accel: isGT ? 22.5 : (isCruiser ? 17.2 : (isHilux ? 14.8 : 13.2)),
+      turnRate: isGT ? 2.25 : (isCruiser ? 1.95 : (isHilux ? 1.88 : 2.55)),
+      radius: isGT ? 1.55 : (isCruiser ? 1.72 : (isHilux ? 1.65 : 1.15)),
+      camDist: isGT ? 6.8 : (isCruiser ? 8.0 : (isHilux ? 7.6 : 5.6)),
+      camHeight: isGT ? 2.55 : (isCruiser ? 3.4 : (isHilux ? 3.2 : 2.5)),
       ramCooldown: 0,
       netTarget: null
     };

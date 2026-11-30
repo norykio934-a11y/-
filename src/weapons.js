@@ -13,6 +13,16 @@ export function createWeaponsCatalog() {
       dmg: 25, headMult: 1.8, rate: 0.72, magSize: 8, mag: 8, reserve: 32,
       pellets: 6, spread: 0.068, adsFov: 60, recoilAmt: 1.8, auto: false, pierce: false
     },
+    mp5: {
+      id: 'mp5', name: 'MP5 تكتيكي سريع', cost: 240, owned: false,
+      dmg: 21, headMult: 2.1, rate: 0.072, magSize: 40, mag: 40, reserve: 160,
+      pellets: 1, spread: 0.018, adsFov: 60, recoilAmt: 0.6, auto: true, pierce: false
+    },
+    pkm: {
+      id: 'pkm', name: 'رشاش PKM الثقيل', cost: 480, owned: false,
+      dmg: 36, headMult: 2.2, rate: 0.095, magSize: 75, mag: 75, reserve: 225,
+      pellets: 1, spread: 0.022, adsFov: 54, recoilAmt: 1.15, auto: true, pierce: true
+    },
     sniper: {
       id: 'sniper', name: 'قناصة كوش', cost: 380, owned: false,
       dmg: 130, headMult: 2.8, rate: 0.94, magSize: 5, mag: 5, reserve: 25,
@@ -175,9 +185,49 @@ export function buildWeaponRig(camera, tex) {
     meshes.sniper = g;
   }
 
-  const gunFill = new THREE.PointLight(0x526b96, 0.65, 1.8);
-  gunFill.position.set(-0.12, 0.12, -0.22);
-  camera.add(gunFill);
+  // ==================== 4. MP5 TACTICAL SMG ====================
+  {
+    const g = new THREE.Group();
+    g.visible = false;
+    const rec = new THREE.Mesh(new THREE.BoxGeometry(0.062, 0.085, 0.34), gripMat);
+    const brl = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.017, 0.24, 8), steelMat);
+    brl.rotation.x = Math.PI / 2; brl.position.set(0, 0.012, -0.26);
+    const mag = new THREE.Mesh(new THREE.BoxGeometry(0.032, 0.16, 0.045), metalMat);
+    mag.position.set(0, -0.10, -0.07); mag.rotation.x = 0.22;
+    const sight = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.03, 0.05), cyanGlow);
+    sight.position.set(0, 0.062, 0.02);
+    const leftHand = createFPArm(true); leftHand.position.set(-0.04, -0.045, -0.22);
+    const rightHand = createFPArm(false); rightHand.position.set(0.02, -0.085, 0.12);
+    const flash = addGlowSprite(g, tex.glowGold, 0.52, 0, 0.014, -0.42); flash.visible = false;
+    g.add(rec, brl, mag, sight, leftHand, rightHand);
+    g.userData = { flash, mag, leftHand, rightHand, baseMagPos: mag.position.clone(), baseLHPos: leftHand.position.clone() };
+    rig.add(g);
+    meshes.mp5 = g;
+  }
+
+  // ==================== 5. PKM HEAVY MACHINE GUN ====================
+  {
+    const g = new THREE.Group();
+    g.visible = false;
+    const rec = new THREE.Mesh(new THREE.BoxGeometry(0.088, 0.11, 0.52), metalMat);
+    const brl = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.022, 0.58, 8), steelMat);
+    brl.rotation.x = Math.PI / 2; brl.position.set(0, 0.018, -0.52);
+    const boxMag = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.14, 0.16), new THREE.MeshStandardMaterial({ color: 0x2f4428, roughness: 0.72 }));
+    boxMag.position.set(0.02, -0.11, -0.06);
+    const handle = new THREE.Mesh(new THREE.BoxGeometry(0.028, 0.06, 0.12), woodMat);
+    handle.position.set(0, 0.08, -0.26);
+    const rail = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.018, 0.24), goldGlow);
+    rail.position.set(0, 0.068, 0.04);
+    const leftHand = createFPArm(true); leftHand.position.set(-0.055, -0.065, -0.28);
+    const rightHand = createFPArm(false); rightHand.position.set(0.024, -0.092, 0.18);
+    const flash = addGlowSprite(g, tex.glowGold, 0.92, 0, 0.02, -0.86); flash.visible = false;
+    g.add(rec, brl, boxMag, handle, rail, leftHand, rightHand);
+    g.userData = { flash, mag: boxMag, leftHand, rightHand, baseMagPos: boxMag.position.clone(), baseLHPos: leftHand.position.clone() };
+    rig.add(g);
+    meshes.pkm = g;
+  }
+
+  // Rely on HemisphereLight + PMREM environment map for crisp metallic gun shading without an extra global PointLight!
 
   // Fluid Procedural Weapon Animation State (Spring Physics, Equip Draw, Pump Cycle, 3-Stage Reload!)
   const animState = {
