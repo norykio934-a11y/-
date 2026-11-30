@@ -1,4 +1,4 @@
-const CACHE_NAME = 'echoes-khartoum-v20-0';
+const CACHE_NAME = 'echoes-khartoum-v21-0';
 const CORE_ASSETS = [
   '/',
   '/index.html',
