@@ -142,6 +142,17 @@ export class VehicleManager {
     return v;
   }
 
+  applyCustomModel(kind, glbScene, modelLib) {
+    for (const v of this.vehicles) {
+      if (v.kind !== kind) continue;
+      const targetH = kind === 'hilux' ? 2.0 : 1.95;
+      const fitted = modelLib.fitModelToSize(glbScene.clone(true), targetH, true, 0);
+      // Hide procedural box chassis while keeping headlight/taillight sprites & collision intact!
+      v.mesh.children.forEach((ch) => { if (!ch.isSprite) ch.visible = false; });
+      v.mesh.add(fitted);
+    }
+  }
+
   findNearest(pos, maxDist = 4.6) {
     let best = null;
     let bestD = maxDist;

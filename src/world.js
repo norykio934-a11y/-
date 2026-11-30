@@ -1,3 +1,4 @@
+import { createNileWaterMaterial } from './graphics.js';
 import * as THREE from 'three';
 
 function loadTex(loader, path, { repeatX = 1, repeatY = 1, srgb = true } = {}) {
@@ -53,7 +54,9 @@ export function loadAllTextures() {
     glowGold:      loadTex(loader, '/textures/glow_gold.png', { srgb: true }),
     glowRed:       loadTex(loader, '/textures/glow_red.png', { srgb: true }),
     glowCyan:      loadTex(loader, '/textures/glow_cyan.png', { srgb: true }),
-    glowGreen:     loadTex(loader, '/textures/glow_green.png', { srgb: true })
+    glowGreen:     loadTex(loader, '/textures/glow_green.png', { srgb: true }),
+    smokePuff:     loadTex(loader, '/textures/smoke_puff.png', { srgb: true }),
+    bulletHole:    loadTex(loader, '/textures/bullet_hole.png', { srgb: true })
   };
 }
 
@@ -106,6 +109,8 @@ export function buildKhartoumWorld(scene, physics, tex) {
     riftGroup: null,
     dustPoints: null,
     nileNormal: tex.nileNormal,
+    nileUniforms: null,
+    worldHitMeshes: [],
     starsPoints: null,
     allLamps: [],
     flickerLamps: [],
@@ -155,6 +160,7 @@ export function buildKhartoumWorld(scene, physics, tex) {
   road.position.set(0, 0, -88);
   road.receiveShadow = true;
   scene.add(road);
+  animRefs.worldHitMeshes.push(road);
 
   const walkMat = new THREE.MeshStandardMaterial({ color: 0x262933, roughness: 0.86 });
   const curbMat = new THREE.MeshStandardMaterial({ map: tex.curbAlbedo, roughness: 0.72 });
@@ -179,16 +185,11 @@ export function buildKhartoumWorld(scene, physics, tex) {
   addCornicheSegment(-159, -204);
 
   // ==================== 3. SHIMMERING FROZEN NILE RIVER (Surrounding Bridge & Tuti Island!) ====================
+  const nileWater = createNileWaterMaterial();
+  animRefs.nileUniforms = nileWater.uniforms;
   const nile = new THREE.Mesh(
     new THREE.PlaneGeometry(360, 480),
-    new THREE.MeshStandardMaterial({
-      color: 0x061024,
-      normalMap: tex.nileNormal,
-      normalScale: new THREE.Vector2(0.75, 0.75),
-      roughness: 0.14,
-      metalness: 0.92,
-      envMapIntensity: 1.85
-    })
+    nileWater.material
   );
   nile.rotation.x = -Math.PI / 2;
   nile.position.set(-150, -1.25, -110);
@@ -392,11 +393,22 @@ export function buildKhartoumWorld(scene, physics, tex) {
     mesh.receiveShadow = true;
     grp.add(mesh);
 
+    animRefs.worldHitMeshes.push(mesh);
     if (x < 25) {
+      const acMat = new THREE.MeshStandardMaterial({ color: 0x8b909a, roughness: 0.65, metalness: 0.35 });
+      const fanMat = new THREE.MeshBasicMaterial({ color: 0x16181e });
       for (let by = 5.0; by < h - 1.5; by += 4.2) {
         const balc = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.9, d * 0.7), trimMat);
         balc.position.set(-w * 0.5 - 0.5, by, 0);
+        balc.castShadow = true;
         grp.add(balc);
+        // 3D External Split-AC Condenser Box on Khartoum facade
+        const ac = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.56, 0.78), acMat);
+        ac.position.set(-w * 0.5 - 0.22, by + 1.15, (idx % 2 === 0 ? 3.8 : -3.8));
+        const fan = new THREE.Mesh(new THREE.CircleGeometry(0.2, 8), fanMat);
+        fan.rotation.y = -Math.PI / 2;
+        fan.position.set(-w * 0.5 - 0.44, by + 1.15, (idx % 2 === 0 ? 3.8 : -3.8));
+        grp.add(ac, fan);
       }
       const tank = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 1.0, 1.9, 10), tankMat);
       tank.position.set(-2.2, h + 0.95, -2.5);
@@ -548,10 +560,86 @@ export function buildKhartoumWorld(scene, physics, tex) {
   scene.add(dust);
   animRefs.dustPoints = dust;
 
+
+  // ==================== 11. REALISTIC KHARTOUM WORLD DRESSING ====================
+  // A) Overhead Sagging Power Lines spanning Nile Street lamps!
+  const wireMat = new THREE.MeshBasicMaterial({ color: 0x161922 });
+  for (let i = 0; i < 6; i++) {
+    const z1 = 14 - i * 26;
+    const z2 = z1 - 26;
+    if (z2 < -136) break;
+    const x1 = (Math.abs(z1) % 52 < 26) ? -7.9 : 7.9;
+    const x2 = (Math.abs(z2) % 52 < 26) ? -7.9 : 7.9;
+    const mid = new THREE.Vector3((x1 + x2) * 0.5, 6.25, (z1 + z2) * 0.5);
+    const wireCurve = new THREE.QuadraticBezierCurve3(
+      new THREE.Vector3(x1, 7.25, z1),
+      mid,
+      new THREE.Vector3(x2, 7.25, z2)
+    );
+    scene.add(new THREE.Mesh(new THREE.TubeGeometry(wireCurve, 10, 0.032, 4, false), wireMat));
+  }
+
+  // B) Authentic Sudanese Nile Corniche Tea-Lady Seating (ست الشاي — بنابر + طاولة + ترمس)
+  const woodPropMat = new THREE.MeshStandardMaterial({ map: tex.gunWood, roughness: 0.78 });
+  const barrelMat = new THREE.MeshStandardMaterial({ color: 0x2f3b4a, metalness: 0.65, roughness: 0.45 });
+  const rustBarrelMat = new THREE.MeshStandardMaterial({ color: 0x6b3224, metalness: 0.5, roughness: 0.65 });
+
+  [[-9.8, -18], [-9.8, -76]].forEach(([tx, tz]) => {
+    const teaGrp = new THREE.Group();
+    teaGrp.position.set(tx, 0.24, tz);
+    const tbl = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.08, 0.75), woodPropMat);
+    tbl.position.y = 0.68;
+    const tLeg = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.66, 0.6), woodPropMat);
+    tLeg.position.y = 0.33;
+    const thermos = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.09, 0.34, 8), new THREE.MeshStandardMaterial({ color: 0xb91c1c, metalness: 0.5, roughness: 0.3 }));
+    thermos.position.set(0.2, 0.88, 0);
+    teaGrp.add(tbl, tLeg, thermos);
+    // 3 Small wooden Banabir stools around the table
+    [[-0.8, -0.45], [-0.8, 0.45], [0.85, 0.1]].forEach(([sx, sz]) => {
+      const stool = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.38, 0.42), woodPropMat);
+      stool.position.set(sx, 0.19, sz);
+      teaGrp.add(stool);
+    });
+    scene.add(teaGrp);
+  });
+
+  // C) Street Oil Barrels & Wooden Crates along Souq Al-Arabi & Nile Street Corners
+  const barrelSpots = [[11.2, -26], [11.2, -52], [22.0, -54], [46.0, -78], [22.5, -116], [-115, -142]];
+  barrelSpots.forEach(([bx, bz], i) => {
+    const b = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.38, 1.05, 10), i % 2 === 0 ? barrelMat : rustBarrelMat);
+    b.position.set(bx, 0.52, bz);
+    b.castShadow = true;
+    b.receiveShadow = true;
+    scene.add(b);
+    animRefs.worldHitMeshes.push(b);
+  });
+  [[24.5, -72], [34.5, -101], [11.0, -144]].forEach(([cx, cz]) => {
+    const cr = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.95, 1.1), woodPropMat);
+    cr.position.set(cx, 0.48, cz);
+    cr.rotation.y = 0.25;
+    cr.castShadow = true;
+    cr.receiveShadow = true;
+    scene.add(cr);
+    animRefs.worldHitMeshes.push(cr);
+  });
+
   return animRefs;
 }
 
-export function updateWorldAmbience(animRefs, elapsed, isNight = true) {
+export function updateWorldAmbience(animRefs, elapsed, isNight = true, weather = null, scene = null) {
+  if (animRefs.nileUniforms) {
+    animRefs.nileUniforms.uTime.value = elapsed;
+    if (weather) {
+      animRefs.nileUniforms.uSunDir.value.copy(weather.getSunDirection());
+      animRefs.nileUniforms.uSunColor.value.setHex(isNight ? 0xffb84d : 0xfff1cc);
+      animRefs.nileUniforms.uSkyColor.value.setHex(isNight ? 0x101c34 : 0x628fb8);
+      animRefs.nileUniforms.uDeepColor.value.setHex(isNight ? 0x040c18 : 0x103248);
+    }
+    if (scene && scene.fog) {
+      animRefs.nileUniforms.uFogColor.value.copy(scene.fog.color);
+      animRefs.nileUniforms.uFogDensity.value = scene.fog.density;
+    }
+  }
   if (animRefs.nileNormal) {
     animRefs.nileNormal.offset.y = elapsed * 0.032;
     animRefs.nileNormal.offset.x = Math.sin(elapsed * 0.35) * 0.03;

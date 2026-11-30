@@ -79,6 +79,31 @@ export class PlayerAvatar {
 
     scene.add(this.root);
     this.walkPhase = 0;
+    this.mixer = null;
+    this.clips = {};
+    this.activeAction = null;
+  }
+
+  applyMixamoModel(glbScene, animations, modelLib) {
+    const fitted = modelLib.fitModelToSize(glbScene, 1.78, true, Math.PI);
+    // Hide procedural avatar limbs
+    this.bodyPivot.visible = false;
+    this.legL.visible = false;
+    this.legR.visible = false;
+    this.root.add(fitted);
+
+    if (animations && animations.length > 0) {
+      this.mixer = new THREE.AnimationMixer(fitted);
+      for (const clip of animations) {
+        const n = (clip.name || '').toLowerCase();
+        if (n.includes('run') || n.includes('sprint')) this.clips.run = this.mixer.clipAction(clip);
+        else if (n.includes('walk')) this.clips.walk = this.mixer.clipAction(clip);
+        else if (n.includes('idle')) this.clips.idle = this.mixer.clipAction(clip);
+      }
+      if (!this.clips.idle) this.clips.idle = this.mixer.clipAction(animations[0]);
+      this.activeAction = this.clips.idle;
+      this.activeAction.play();
+    }
   }
 
   setOutfit(idx) {
@@ -113,6 +138,16 @@ export class PlayerAvatar {
     this.head.rotation.x = pitch * 0.55;
     this.armR.rotation.x = pitch * 0.65 + (ads ? 0.15 : 0);
 
+    if (this.mixer) {
+      const want = moving ? (sprinting && this.clips.run ? this.clips.run : (this.clips.walk || this.clips.run || this.clips.idle)) : this.clips.idle;
+      if (want && want !== this.activeAction) {
+        want.reset().fadeIn(0.18).play();
+        if (this.activeAction) this.activeAction.fadeOut(0.18);
+        this.activeAction = want;
+      }
+      this.mixer.update(dt);
+      return;
+    }
     if (moving) {
       this.walkPhase += dt * (sprinting ? 14 : (crouch ? 7 : 10));
       const sw = Math.sin(this.walkPhase);

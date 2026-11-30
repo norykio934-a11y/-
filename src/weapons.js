@@ -134,5 +134,13 @@ export function buildWeaponRig(camera, tex) {
     steelMat.color.setHex(0xf5b942);
     steelMat.needsUpdate = true;
   };
-  return { rig, meshes, applyGoldSkin };
+  const applyCustomWeaponModel = (wKey, glbScene, modelLib) => {
+    const grp = meshes[wKey];
+    if (!grp) return;
+    const fitted = modelLib.fitModelToSize(glbScene.clone(true), 0.24, false, Math.PI);
+    fitted.position.set(0, 0, -0.28);
+    grp.children.forEach((ch) => { if (!ch.isSprite) ch.visible = false; });
+    grp.add(fitted);
+  };
+  return { rig, meshes, applyGoldSkin, applyCustomWeaponModel };
 }

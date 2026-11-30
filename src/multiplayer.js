@@ -147,6 +147,9 @@ export class CoopManager {
     this.friendCrouch = false;
     this.friendMoving = false;
     this.walkPhase = 0;
+    this.friendMixer = null;
+    this.friendClips = {};
+    this.friendActiveAct = null;
 
     this.friendStats = { name: 'شريكك', hp: 100, maxHp: 100, kills: 0, cash: 0, downed: false, sleeping: false };
     this.lastSend = 0;
@@ -597,7 +600,15 @@ export class CoopManager {
     while (yawDiff < -Math.PI) yawDiff += Math.PI * 2;
     this.friendMesh.rotation.y += yawDiff * lerpF;
 
-    if (this.friendParts && this.friendMesh.visible) {
+    if (this.friendMixer && this.friendMesh.visible) {
+      const want = this.friendMoving ? (this.friendClips.move || this.friendActiveAct) : (this.friendClips.idle || this.friendActiveAct);
+      if (want && want !== this.friendActiveAct) {
+        want.reset().fadeIn(0.18).play();
+        if (this.friendActiveAct) this.friendActiveAct.fadeOut(0.18);
+        this.friendActiveAct = want;
+      }
+      this.friendMixer.update(dt);
+    } else if (this.friendParts && this.friendMesh.visible) {
       const targetBodyY = this.friendCrouch ? 0.62 : 0.9;
       this.friendParts.bodyPivot.position.y = THREE.MathUtils.lerp(this.friendParts.bodyPivot.position.y, targetBodyY, dt * 12);
 
@@ -658,6 +669,27 @@ export class CoopManager {
   sendGate(open) { this.send({ t: 'gate', open }); }
   sendTime(hours) { this.send({ t: 'time', hours: Number(hours.toFixed(2)) }); }
   sendVictory() { this.send({ t: 'victory' }); }
+
+  setCustomFriendAsset(glbScene, animations, modelLib) {
+    this._ensureFriendMesh();
+    const fitted = modelLib.fitModelToSize(glbScene, 1.78, true, Math.PI);
+    if (this.friendParts) {
+      this.friendParts.bodyPivot.visible = false;
+      this.friendParts.legL.visible = false;
+      this.friendParts.legR.visible = false;
+    }
+    this.friendMesh.add(fitted);
+    if (animations && animations.length > 0) {
+      this.friendMixer = new THREE.AnimationMixer(fitted);
+      for (const clip of animations) {
+        const n = (clip.name || '').toLowerCase();
+        if (n.includes('run') || n.includes('walk')) this.friendClips.move = this.friendMixer.clipAction(clip);
+        else if (n.includes('idle')) this.friendClips.idle = this.friendMixer.clipAction(clip);
+      }
+      this.friendActiveAct = this.friendClips.idle || this.friendMixer.clipAction(animations[0]);
+      this.friendActiveAct.play();
+    }
+  }
 
   attachVoice(voiceManager) {
     this.voice = voiceManager;

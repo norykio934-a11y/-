@@ -22,6 +22,7 @@ export class MonsterManager {
     this.audio = audio;
     this.monsters = [];
     this.hitboxes = [];
+    this.customAssets = {};
 
     this.stalkerMat = new THREE.MeshStandardMaterial({
       map: tex.monsterAlbedo,
@@ -65,8 +66,13 @@ export class MonsterManager {
     this.hitboxMat = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false });
   }
 
+  registerCustomModel(slot, url, modelLib) {
+    this.customAssets[slot] = { url, modelLib };
+  }
+
   _rebuildHitboxes() {
     this.hitboxes = [];
+    this.customAssets = {};
     for (let i = 0; i < this.monsters.length; i++) {
       const m = this.monsters[i];
       if (!m.dead) this.hitboxes.push(m.bodyHit, m.headHit);
@@ -248,6 +254,23 @@ export class MonsterManager {
     bodyHit.userData = { monster, isHead: false };
     headHit.userData = { monster, isHead: true };
 
+    // Attach optional Mixamo/GLB skeletal monster model if dropped into public/models/
+    const customSlot = isBoss ? this.customAssets.boss : this.customAssets.monster;
+    if (customSlot) {
+      customSlot.modelLib.loadGLTF(customSlot.url).then(({ scene: gScene, animations }) => {
+        if (monster.dead) return;
+        const fitted = customSlot.modelLib.fitModelToSize(gScene, 2.05 * s, true, 0);
+        bodyPivot.visible = false;
+        legL.visible = false;
+        legR.visible = false;
+        root.add(fitted);
+        if (animations && animations.length > 0) {
+          monster.mixer = new THREE.AnimationMixer(fitted);
+          monster.mixer.clipAction(animations[0]).play();
+        }
+      }).catch(() => {});
+    }
+
     this.monsters.push(monster);
     this._rebuildHitboxes();
     return monster;
@@ -310,6 +333,7 @@ export class MonsterManager {
         continue;
       }
 
+      if (m.mixer) m.mixer.update(mdt);
       const pos = m.mesh.position;
       const dist = Math.hypot(playerPos.x - pos.x, playerPos.z - pos.z);
 

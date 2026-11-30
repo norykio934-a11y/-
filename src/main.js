@@ -19,6 +19,8 @@ import { VoiceManager } from './voice.js';
 import { PlayerAvatar } from './playerModel.js';
 import { TimeShiftManager } from './timeshift.js';
 import { ModelLibrary } from './modelLoader.js';
+import { VolumetricSkyDome, CinematicPipeline } from './graphics.js';
+import { CombatVFX } from './vfx.js';
 import { SudanesePerksManager } from './perks.js';
 import { LeaderboardManager } from './leaderboard.js';
 import { SafeHouseManager } from './safehouse.js';
@@ -330,6 +332,9 @@ const citizens = new CitizenManager(scene, physics, audio);
 const perks = new SudanesePerksManager(scene, physics, textures);
 const playerAvatar = new PlayerAvatar(scene, textures);
 const modelLib = new ModelLibrary();
+const skyDome = new VolumetricSkyDome(scene);
+const gfx = new CinematicPipeline(renderer, scene, camera, riftDir);
+const vfx = new CombatVFX(scene, textures);
 
 // Restore saved Safe House level
 safeHouse.setHouseLevel(loadCareer().houseLevel || 1);
@@ -343,7 +348,7 @@ const timeShift = new TimeShiftManager(scene, audio, (active) => {
   }
 });
 
-modelLib.spawnKushiteRelics(scene, timeShift, textures.glowGold);
+// Deferred to full Draco/Mixamo loadAllConfiguredAssets below
 
 const weather = new WeatherSystem(scene, hemiLight, riftDir, audio, (mode) => {
   const wb = document.getElementById('weather-badge');
@@ -375,7 +380,7 @@ const monsters = new MonsterManager(scene, physics, textures, audio);
 const weapons = createWeaponsCatalog();
 const wpnOrder = ['akm', 'shotgun', 'sniper'];
 let currentWpn = weapons.akm;
-const { rig: weaponRig, meshes: wpnMeshes, applyGoldSkin } = buildWeaponRig(camera, textures);
+const { rig: weaponRig, meshes: wpnMeshes, applyGoldSkin, applyCustomWeaponModel } = buildWeaponRig(camera, textures);
 
 // ==================== MISSION OBJECTS, FUEL CANISTERS & CASSETTES ====================
 const pickups = [worldRefs.beacon];
@@ -649,6 +654,26 @@ const coop = new CoopManager(scene, textures, {
   }
 });
 coop.attachVoice(voice);
+
+// Load bundled Kushite Relic .GLB + any dropped-in Draco/Mixamo .GLB & .HDR assets!
+modelLib.loadAllConfiguredAssets({
+  renderer,
+  scene,
+  timeShift,
+  glowGoldTex: textures.glowGold,
+  vehicles,
+  weapons: { applyCustomWeaponModel },
+  playerAvatar,
+  monsters,
+  coop
+});
+
+// Initialize default quality preset (High on PC, Fast on Mobile for locked 60 FPS)
+gfx.setQuality(isTouch ? 'fast' : 'high', flashlight);
+if (isTouch) {
+  document.getElementById('q-fast').classList.add('sel');
+  document.getElementById('q-high').classList.remove('sel');
+}
 
 // ==================== SAFE HOUSE SLEEP (SOLO & CO-OP!) ====================
 function beginSleepAttempt() {
@@ -1363,6 +1388,11 @@ function fireWeapon() {
   fxLight.intensity = 32;
   setTimeout(() => { mFlash.visible = false; fxLight.intensity = 0; }, 48);
 
+  // Volumetric Gunsmoke Puff from Barrel!
+  const smokeDir = new THREE.Vector3();
+  camera.getWorldDirection(smokeDir);
+  vfx.spawnMuzzleSmoke(muzzlePos, smokeDir, currentWpn.id === 'shotgun' ? 3 : 1);
+
   const ch = document.getElementById('crosshair-wrap');
   ch.classList.add('spread');
   setTimeout(() => ch.classList.remove('spread'), 85);
@@ -1429,7 +1459,18 @@ function fireWeapon() {
     }
 
     if (!hitHandled && p < 3) {
-      const endPt = camera.position.clone().add(raycaster.ray.direction.clone().multiplyScalar(72));
+      let endPt = camera.position.clone().add(raycaster.ray.direction.clone().multiplyScalar(72));
+      if (p === 0 && worldRefs.worldHitMeshes && worldRefs.worldHitMeshes.length > 0) {
+        const wHits = raycaster.intersectObjects(worldRefs.worldHitMeshes, false);
+        if (wHits.length > 0 && wHits[0].distance < 78) {
+          endPt = wHits[0].point.clone();
+          const nrm = wHits[0].face
+            ? wHits[0].face.normal.clone().transformDirection(wHits[0].object.matrixWorld).normalize()
+            : new THREE.Vector3(0, 1, 0);
+          vfx.spawnSurfaceImpact(endPt, nrm, Math.abs(nrm.y) > 0.7);
+          physics.spawnBurst(endPt, 0xd8c8a8, 3, 4.2);
+        }
+      }
       physics.spawnTracer(muzzlePos, endPt, currentWpn.id === 'sniper' ? 0x38bdf8 : 0xffcf6e);
     }
   }
@@ -1819,6 +1860,11 @@ function updateDriving(dt, elapsed, pad) {
     state.pos.set(vehState.pos.x, 1.72, vehState.pos.z);
     state.yaw = vehState.rotY + Math.PI;
     document.getElementById('veh-kmh').textContent = String(vehState.kmh);
+    if (vehState.kmh > 18 || handbrake) {
+      const rearX = vehState.pos.x - Math.sin(vehState.rotY) * 2.1;
+      const rearZ = vehState.pos.z - Math.cos(vehState.rotY) * 2.1;
+      vfx.spawnTireDust(new THREE.Vector3(rearX, 0.2, rearZ), Math.min(1, vehState.kmh / 70));
+    }
 
     // Safe House Garage Auto-Repair when parked in courtyard at Level >= 2!
     if (safeHouse.houseLevel >= 2 && safeHouse.isInsideSafeZone(vehState.pos.x, vehState.pos.z) && state.hp < state.maxHp) {
@@ -2168,19 +2214,7 @@ function setQuality(mode) {
   document.getElementById('q-fast').classList.toggle('sel', mode === 'fast');
   document.getElementById('q-high').classList.toggle('sel', mode === 'high');
   document.getElementById('q-ultra').classList.toggle('sel', mode === 'ultra');
-  if (mode === 'fast') {
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 0.95));
-    renderer.shadowMap.enabled = false;
-    flashlight.castShadow = false;
-  } else if (mode === 'high') {
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.35));
-    renderer.shadowMap.enabled = false;
-    flashlight.castShadow = false;
-  } else {
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.65));
-    renderer.shadowMap.enabled = true;
-    flashlight.castShadow = true;
-  }
+  gfx.setQuality(mode, flashlight);
 }
 
 document.getElementById('q-fast').onclick = () => setQuality('fast');
@@ -2509,7 +2543,11 @@ function animate() {
   }
 
   const isNightNow = weather.isNight();
-  updateWorldAmbience(worldRefs, elapsed, isNightNow);
+  const focusNow = vehicles.activeVehicle ? vehicles.activeVehicle.mesh.position : state.pos;
+  skyDome.update(elapsed, phase === 'menu' ? camera.position : focusNow, weather);
+  updateWorldAmbience(worldRefs, elapsed, isNightNow, weather, scene);
+  vfx.update(dt);
+  gfx.updateShadowsAndGrade(dt, elapsed, phase === 'menu' ? new THREE.Vector3(8, 0, 8) : focusNow, weather, timeShift.blend);
   safeHouse.update(dt);
   if (phase === 'play' && coop.connected) {
     const fFocus = vehicles.activeVehicle ? vehicles.activeVehicle.mesh.position : state.pos;
@@ -2605,6 +2643,7 @@ function animate() {
         gamepad.rumble(isBoss ? 280 : 140, 0.7, 0.95);
         state.shake = isBoss ? 0.095 : 0.06;
         flashScreen('rgba(220, 38, 38, 0.72)');
+        gfx.pulseDamage(isBoss ? 1.0 : 0.7);
         let rem = finalDmg;
         if (state.armor > 0) {
           const abs = Math.min(state.armor, rem * 0.65);
@@ -2663,12 +2702,12 @@ function animate() {
     camera.lookAt(14, 3.2, 4);
   }
 
-  renderer.render(scene, camera);
+  gfx.render();
 }
 animate();
 
 window.addEventListener('resize', () => {
   camera.aspect = window.innerWidth / window.innerHeight;
   camera.updateProjectionMatrix();
-  renderer.setSize(window.innerWidth, window.innerHeight);
+  gfx.resize(window.innerWidth, window.innerHeight);
 });

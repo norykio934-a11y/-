@@ -63,6 +63,14 @@ export class WeatherSystem {
     scene.add(this.boltLine);
   }
 
+  getSunDirection() {
+    if (!this.isNight()) {
+      const sunAngle = ((this.timeHours - 6) / 12) * Math.PI;
+      return new THREE.Vector3(Math.cos(sunAngle), Math.max(0.14, Math.sin(sunAngle)), -0.62).normalize();
+    }
+    return new THREE.Vector3(-0.35, 0.34, -0.88).normalize();
+  }
+
   isNight() {
     return this.timeHours >= 19.0 || this.timeHours < 5.75;
   }
