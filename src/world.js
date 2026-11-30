@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { createNileWaterMaterial } from './graphics.js';
 
+let _mobileTexMode = false;
 function loadTex(loader, path, { repeatX = 1, repeatY = 1, srgb = true } = {}) {
   const tex = loader.load(path);
   if (repeatX !== 1 || repeatY !== 1) {
@@ -9,11 +10,12 @@ function loadTex(loader, path, { repeatX = 1, repeatY = 1, srgb = true } = {}) {
     tex.repeat.set(repeatX, repeatY);
   }
   if (srgb) tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 4;
+  tex.anisotropy = _mobileTexMode ? 1 : 4;
   return tex;
 }
 
-export function loadAllTextures() {
+export function loadAllTextures(isMobile = false) {
+  _mobileTexMode = !!isMobile;
   const loader = new THREE.TextureLoader();
   return {
     asphaltAlbedo: loadTex(loader, '/textures/asphalt_albedo.jpg', { repeatX: 1, repeatY: 34, srgb: true }),
@@ -114,7 +116,7 @@ export function addGlowSprite(parent, tex, scale, x, y, z) {
   return sp;
 }
 
-export function buildKhartoumWorld(scene, physics, tex) {
+export function buildKhartoumWorld(scene, physics, tex, isMobile = false) {
   const animRefs = {
     riftGroup: null,
     dustPoints: null,
@@ -137,8 +139,9 @@ export function buildKhartoumWorld(scene, physics, tex) {
 
   // ==================== 1. STARS & GOLDEN DIMENSIONAL RIFT OVER BURJ AL-FATEH ====================
   const starGeo = new THREE.BufferGeometry();
-  const starArr = new Float32Array(1300 * 3);
-  for (let i = 0; i < 1300; i++) {
+  const starCount = isMobile ? 320 : 1300;
+  const starArr = new Float32Array(starCount * 3);
+  for (let i = 0; i < starCount; i++) {
     starArr[i * 3] = -110 + (Math.random() - 0.5) * 720;
     starArr[i * 3 + 1] = 32 + Math.random() * 175;
     starArr[i * 3 + 2] = -90 + (Math.random() - 0.5) * 720;
@@ -161,15 +164,17 @@ export function buildKhartoumWorld(scene, physics, tex) {
   animRefs.riftGroup = rift;
 
   // ==================== 2. DISTRICT 1: GRAND NILE STREET (306m Long: z = 96 to -210) ====================
-  const roadMat = new THREE.MeshStandardMaterial({
-    map: tex.asphaltAlbedo,
-    normalMap: tex.asphaltNormal,
-    normalScale: new THREE.Vector2(0.85, 0.85),
-    roughnessMap: tex.asphaltRough,
-    roughness: 1.0,
-    metalness: 0.28,
-    envMapIntensity: 1.4
-  });
+  const roadMat = isMobile
+    ? new THREE.MeshLambertMaterial({ map: tex.asphaltAlbedo })
+    : new THREE.MeshStandardMaterial({
+        map: tex.asphaltAlbedo,
+        normalMap: tex.asphaltNormal,
+        normalScale: new THREE.Vector2(0.85, 0.85),
+        roughnessMap: tex.asphaltRough,
+        roughness: 1.0,
+        metalness: 0.28,
+        envMapIntensity: 1.4
+      });
   const road = new THREE.Mesh(new THREE.PlaneGeometry(16, 310), roadMat);
   road.rotation.x = -Math.PI / 2;
   road.position.set(0, 0, -57);
@@ -206,7 +211,7 @@ export function buildKhartoumWorld(scene, physics, tex) {
   scene.add(southEndBar);
 
   // ==================== 3. MASSIVE GLSL ANIMATED NILE RIVER (Surrounding All Bridges & Islands) ====================
-  const nileWater = createNileWaterMaterial();
+  const nileWater = createNileWaterMaterial(isMobile);
   animRefs.nileUniforms = nileWater.uniforms;
   const nile = new THREE.Mesh(new THREE.PlaneGeometry(860, 680), nileWater.material);
   nile.rotation.x = -Math.PI / 2;

@@ -39,30 +39,25 @@ const FilmicGradeShader = {
       vec2 dir = vUv - 0.5;
       float dist = length(dir);
 
-      // Subtle Chromatic Aberration (amplifies slightly on damage or Time-Shift)
       float ca = (0.0008 + uDamage * 0.0055 + uTimeShift * 0.0035) * dist;
       float r = texture2D(tDiffuse, vUv + dir * ca).r;
       float g = texture2D(tDiffuse, vUv).g;
       float b = texture2D(tDiffuse, vUv - dir * ca).b;
       vec3 col = vec3(r, g, b);
 
-      // Cinematic S-curve contrast & subtle warm desert/Khartoum highlights
       col = mix(col, col * col * (3.0 - 2.0 * col), 0.16);
       float lum = dot(col, vec3(0.299, 0.587, 0.114));
       col = mix(vec3(lum), col, 1.08);
       col *= vec3(1.03, 1.0, 0.96);
 
-      // Kushite Golden Time-Shift grade
       if (uTimeShift > 0.01) {
         vec3 goldTint = vec3(lum * 1.28, lum * 0.96, lum * 0.45);
         col = mix(col, goldTint, uTimeShift * 0.42);
       }
 
-      // Subtle cinema film grain
       float grain = (rand(vUv + fract(uTime * 0.37)) - 0.5) * uGrain;
       col += grain;
 
-      // Grounded radial lens vignette
       float vig = smoothstep(0.92, 0.34, dist);
       col *= mix(1.0 - uVignette, 1.0, vig);
 
@@ -73,7 +68,12 @@ const FilmicGradeShader = {
 
 // ==================== B. VOLUMETRIC GLSL ATMOSPHERIC SKY DOME + DRIFTING CLOUDS ====================
 export class VolumetricSkyDome {
-  constructor(scene) {
+  constructor(scene, isMobile = false) {
+    this.isMobile = isMobile;
+    this._tmpA = new THREE.Color();
+    this._tmpB = new THREE.Color();
+    this._tmpC = new THREE.Color();
+
     this.uniforms = {
       uTime: { value: 0 },
       uZenithColor: { value: new THREE.Color(0x28568a) },
@@ -82,7 +82,8 @@ export class VolumetricSkyDome {
       uSunColor: { value: new THREE.Color(0xfff1cc) },
       uCloudColor: { value: new THREE.Color(0xf2efe8) },
       uHaboob: { value: 0.0 },
-      uNight: { value: 0.0 }
+      uNight: { value: 0.0 },
+      uFastMode: { value: isMobile ? 1.0 : 0.0 }
     };
 
     const mat = new THREE.ShaderMaterial({
@@ -106,6 +107,7 @@ export class VolumetricSkyDome {
         uniform vec3 uCloudColor;
         uniform float uHaboob;
         uniform float uNight;
+        uniform float uFastMode;
         varying vec3 vWorldDir;
 
         float hash(vec2 p) {
@@ -136,25 +138,22 @@ export class VolumetricSkyDome {
           vec3 dir = normalize(vWorldDir);
           float h = clamp(dir.y, 0.0, 1.0);
 
-          // Rayleigh vertical atmospheric gradient
           vec3 sky = mix(uHorizonColor, uZenithColor, pow(h, 0.52));
 
-          // Mie Sun Disc + Golden Horizon Scatter
           float sunAmt = max(dot(dir, normalize(uSunDir)), 0.0);
           float sunHalo = pow(sunAmt, 14.0) * (1.0 - uNight * 0.72) * (1.0 - uHaboob * 0.8);
           float sunDisc = smoothstep(0.9975, 0.9992, sunAmt) * (1.0 - uNight) * (1.0 - uHaboob * 0.9);
           sky += uSunColor * (sunHalo * 0.55 + sunDisc * 1.85);
 
-          // Animated Volumetric Drifting Clouds overhead
-          if (dir.y > 0.02) {
+          // Lightweight 1-octave clouds on mobile, full 4-octave FBM on PC
+          if (dir.y > 0.03) {
             vec2 cloudUv = dir.xz / (dir.y + 0.22) * 1.35 + vec2(uTime * 0.012, uTime * 0.005);
-            float c = fbm(cloudUv);
-            float cMask = smoothstep(0.47, 0.78, c) * smoothstep(0.02, 0.24, dir.y);
+            float c = uFastMode > 0.5 ? noise(cloudUv * 1.35) : fbm(cloudUv);
+            float cMask = smoothstep(0.47, 0.78, c) * smoothstep(0.03, 0.24, dir.y);
             vec3 litCloud = mix(uCloudColor, uSunColor, pow(sunAmt, 4.0) * 0.45);
             sky = mix(sky, litCloud, cMask * (0.68 - uNight * 0.35) * (1.0 - uHaboob * 0.75));
           }
 
-          // Haboob Dust Veil on Lower Sky
           vec3 haboobCol = vec3(0.36, 0.2, 0.1);
           sky = mix(sky, haboobCol, uHaboob * smoothstep(0.65, 0.0, h) * 0.88);
 
@@ -163,7 +162,10 @@ export class VolumetricSkyDome {
       `
     });
 
-    this.mesh = new THREE.Mesh(new THREE.SphereGeometry(410, 28, 18), mat);
+    this.mesh = new THREE.Mesh(
+      new THREE.SphereGeometry(isMobile ? 190 : 410, isMobile ? 14 : 28, isMobile ? 9 : 18),
+      mat
+    );
     scene.add(this.mesh);
   }
 
@@ -176,7 +178,6 @@ export class VolumetricSkyDome {
     this.uniforms.uHaboob.value = weather.haboobLevel;
     this.uniforms.uNight.value = isNight ? 1.0 : 0.0;
 
-    // Smooth atmospheric zenith & horizon colors matching 24h cycle
     if (h >= 7.0 && h < 16.0) {
       this.uniforms.uZenithColor.value.setHex(0x214f85);
       this.uniforms.uHorizonColor.value.setHex(0x98b9d6);
@@ -184,14 +185,14 @@ export class VolumetricSkyDome {
       this.uniforms.uCloudColor.value.setHex(0xeef2f6);
     } else if (h >= 16.0 && h < 19.2) {
       const t = (h - 16.0) / 3.2;
-      this.uniforms.uZenithColor.value.setHex(0x214f85).lerp(new THREE.Color(0x161b33), t);
-      this.uniforms.uHorizonColor.value.setHex(0xd97736).lerp(new THREE.Color(0x522518), t);
+      this.uniforms.uZenithColor.value.setHex(0x214f85).lerp(this._tmpA.setHex(0x161b33), t);
+      this.uniforms.uHorizonColor.value.setHex(0xd97736).lerp(this._tmpB.setHex(0x522518), t);
       this.uniforms.uSunColor.value.setHex(0xff9c3b);
       this.uniforms.uCloudColor.value.setHex(0xf2a566);
     } else if (h >= 5.0 && h < 7.0) {
       const t = (h - 5.0) / 2.0;
-      this.uniforms.uZenithColor.value.setHex(0x0b1328).lerp(new THREE.Color(0x2d5b8c), t);
-      this.uniforms.uHorizonColor.value.setHex(0xc96c32).lerp(new THREE.Color(0xdba06e), t);
+      this.uniforms.uZenithColor.value.setHex(0x0b1328).lerp(this._tmpA.setHex(0x2d5b8c), t);
+      this.uniforms.uHorizonColor.value.setHex(0xc96c32).lerp(this._tmpB.setHex(0xdba06e), t);
       this.uniforms.uSunColor.value.setHex(0xffc069);
       this.uniforms.uCloudColor.value.setHex(0xe8b58a);
     } else {
@@ -202,8 +203,8 @@ export class VolumetricSkyDome {
     }
 
     if (weather.lightningFlash > 0.08) {
-      this.uniforms.uZenithColor.value.lerp(new THREE.Color(0x9bb8e8), weather.lightningFlash * 0.55);
-      this.uniforms.uHorizonColor.value.lerp(new THREE.Color(0xc8dcf7), weather.lightningFlash * 0.45);
+      this.uniforms.uZenithColor.value.lerp(this._tmpC.setHex(0x9bb8e8), weather.lightningFlash * 0.55);
+      this.uniforms.uHorizonColor.value.lerp(this._tmpB.setHex(0xc8dcf7), weather.lightningFlash * 0.45);
     }
 
     const sunAngle = ((h - 6) / 12) * Math.PI;
@@ -216,7 +217,7 @@ export class VolumetricSkyDome {
 }
 
 // ==================== C. REAL GLSL ANIMATED NILE WATER SHADER ====================
-export function createNileWaterMaterial() {
+export function createNileWaterMaterial(isMobile = false) {
   const uniforms = {
     uTime: { value: 0 },
     uSunDir: { value: new THREE.Vector3(-0.35, 0.35, -0.85).normalize() },
@@ -224,7 +225,8 @@ export function createNileWaterMaterial() {
     uSkyColor: { value: new THREE.Color(0x121c33) },
     uDeepColor: { value: new THREE.Color(0x05101c) },
     uFogColor: { value: new THREE.Color(0x060a16) },
-    uFogDensity: { value: 0.0135 }
+    uFogDensity: { value: 0.0135 },
+    uFastMode: { value: isMobile ? 1.0 : 0.0 }
   };
 
   const mat = new THREE.ShaderMaterial({
@@ -245,35 +247,45 @@ export function createNileWaterMaterial() {
       uniform vec3 uDeepColor;
       uniform vec3 uFogColor;
       uniform float uFogDensity;
+      uniform float uFastMode;
       varying vec3 vWorldPos;
 
       void main() {
         vec2 p = vWorldPos.xz * 0.14;
-        // Multi-directional Nile river ripples flowing Northward (-Z)
-        float w1 = sin(p.x * 1.9 + uTime * 0.7) * cos(p.y * 1.4 + uTime * 0.95);
-        float w2 = sin(p.x * 4.2 - uTime * 0.85 + p.y * 2.6) * 0.5;
-        float w3 = cos(p.x * 7.8 + p.y * 6.4 + uTime * 1.6) * 0.22;
-        vec3 N = normalize(vec3((w1 + w2 + w3) * 0.09, 1.0, (w1 - w2 + w3) * 0.09));
+        vec3 toCam = cameraPosition - vWorldPos;
+        float dist = length(toCam);
+        vec3 V = toCam / max(dist, 0.001);
 
-        vec3 V = normalize(cameraPosition - vWorldPos);
-        float fresnel = pow(1.0 - max(dot(V, N), 0.0), 4.0);
+        vec3 waterCol;
+        if (uFastMode > 0.5) {
+          float w = sin(p.x * 2.1 + uTime * 0.8) * cos(p.y * 1.5 + uTime * 0.95);
+          vec3 N = normalize(vec3(w * 0.09, 1.0, w * 0.07));
+          float fresnel = clamp(1.0 - max(dot(V, N), 0.0), 0.0, 1.0);
+          fresnel = fresnel * fresnel * fresnel;
+          vec3 H = normalize(normalize(uSunDir) + V);
+          float spec = pow(max(dot(N, H), 0.0), 28.0) * 0.75;
+          waterCol = mix(uDeepColor, uSkyColor, clamp(fresnel * 0.88 + 0.1, 0.0, 1.0));
+          waterCol += uSunColor * spec;
+        } else {
+          float w1 = sin(p.x * 1.9 + uTime * 0.7) * cos(p.y * 1.4 + uTime * 0.95);
+          float w2 = sin(p.x * 4.2 - uTime * 0.85 + p.y * 2.6) * 0.5;
+          float w3 = cos(p.x * 7.8 + p.y * 6.4 + uTime * 1.6) * 0.22;
+          vec3 N = normalize(vec3((w1 + w2 + w3) * 0.09, 1.0, (w1 - w2 + w3) * 0.09));
 
-        // Specular Sun / Moon / Golden Rift shimmer path on water surface
-        vec3 L = normalize(uSunDir);
-        vec3 H = normalize(L + V);
-        float specSharp = pow(max(dot(N, H), 0.0), 96.0);
-        float specBroad = pow(max(dot(N, H), 0.0), 18.0) * 0.28;
+          float fresnel = pow(1.0 - max(dot(V, N), 0.0), 4.0);
+          vec3 L = normalize(uSunDir);
+          vec3 H = normalize(L + V);
+          float specSharp = pow(max(dot(N, H), 0.0), 96.0);
+          float specBroad = pow(max(dot(N, H), 0.0), 18.0) * 0.28;
 
-        // Golden Burj Al-Fateh landmark reflection streak in water
-        vec3 burjDir = normalize(vec3(-72.0, 42.0, -248.0) - vWorldPos);
-        vec3 Hb = normalize(burjDir + V);
-        float burjSpec = pow(max(dot(N, Hb), 0.0), 42.0) * 0.55;
+          vec3 burjDir = normalize(vec3(-72.0, 42.0, -248.0) - vWorldPos);
+          vec3 Hb = normalize(burjDir + V);
+          float burjSpec = pow(max(dot(N, Hb), 0.0), 42.0) * 0.55;
 
-        vec3 waterCol = mix(uDeepColor, uSkyColor, clamp(fresnel * 0.92 + 0.08, 0.0, 1.0));
-        waterCol += uSunColor * (specSharp * 1.55 + specBroad) + vec3(1.0, 0.72, 0.28) * burjSpec;
+          waterCol = mix(uDeepColor, uSkyColor, clamp(fresnel * 0.92 + 0.08, 0.0, 1.0));
+          waterCol += uSunColor * (specSharp * 1.55 + specBroad) + vec3(1.0, 0.72, 0.28) * burjSpec;
+        }
 
-        // Match scene FogExp2 seamlessly
-        float dist = length(cameraPosition - vWorldPos);
         float fogF = 1.0 - exp(-pow(dist * uFogDensity, 2.0));
         waterCol = mix(waterCol, uFogColor, clamp(fogF, 0.0, 1.0));
 
@@ -287,20 +299,21 @@ export function createNileWaterMaterial() {
 
 // ==================== D. CINEMATIC POST-PROCESSING & DYNAMIC SUN SHADOW PIPELINE ====================
 export class CinematicPipeline {
-  constructor(renderer, scene, camera, sunLight) {
+  constructor(renderer, scene, camera, sunLight, isMobile = false) {
     this.renderer = renderer;
     this.scene = scene;
     this.camera = camera;
     this.sunLight = sunLight;
+    this.isMobile = isMobile;
 
-    // Configure Sun Directional Shadow Camera (dynamically follows player across Khartoum!)
     this.sunTarget = new THREE.Object3D();
     scene.add(this.sunTarget);
     sunLight.target = this.sunTarget;
-    sunLight.shadow.mapSize.set(2048, 2048);
+    const shadowRes = isMobile ? 512 : 2048;
+    sunLight.shadow.mapSize.set(shadowRes, shadowRes);
     sunLight.shadow.camera.near = 10;
-    sunLight.shadow.camera.far = 220;
-    const d = 52;
+    sunLight.shadow.camera.far = isMobile ? 140 : 220;
+    const d = isMobile ? 32 : 52;
     sunLight.shadow.camera.left = -d;
     sunLight.shadow.camera.right = d;
     sunLight.shadow.camera.top = d;
@@ -308,16 +321,34 @@ export class CinematicPipeline {
     sunLight.shadow.bias = -0.0005;
     sunLight.shadow.normalBias = 0.04;
 
-    this.composer = new EffectComposer(renderer);
-    this.renderPass = new RenderPass(scene, camera);
+    // Lazy-init EffectComposer so mobile 'fast' mode allocates ZERO post-processing FBOs!
+    this.composer = null;
+    this.renderPass = null;
+    this.bloomPass = null;
+    this.outputPass = null;
+    this.gradePass = null;
+
+    this.mode = isMobile ? 'fast' : 'high';
+    this.damagePulse = 0;
+    this.dynamicDpr = isMobile ? 0.72 : 1.3;
+    this.lowFpsStreak = 0;
+    this.highFpsStreak = 0;
+
+    if (!isMobile) this._ensureComposer();
+  }
+
+  _ensureComposer() {
+    if (this.composer) return;
+    this.composer = new EffectComposer(this.renderer);
+    this.renderPass = new RenderPass(this.scene, this.camera);
     this.composer.addPass(this.renderPass);
 
-    // Subtle selective Bloom (only bright lights, muzzle flash, golden rift & signs glow!)
+    const bloomScale = this.isMobile ? 0.5 : 1.0;
     this.bloomPass = new UnrealBloomPass(
-      new THREE.Vector2(window.innerWidth, window.innerHeight),
-      0.34,   // strength
-      0.42,   // radius
-      0.82    // high threshold so daylight sky never blows out!
+      new THREE.Vector2(Math.max(1, Math.floor(window.innerWidth * bloomScale)), Math.max(1, Math.floor(window.innerHeight * bloomScale))),
+      0.34,
+      0.42,
+      0.82
     );
     this.composer.addPass(this.bloomPass);
 
@@ -326,34 +357,67 @@ export class CinematicPipeline {
 
     this.gradePass = new ShaderPass(FilmicGradeShader);
     this.composer.addPass(this.gradePass);
-
-    this.mode = 'high'; // 'fast' | 'high' | 'ultra'
-    this.damagePulse = 0;
   }
 
   setQuality(mode, flashlight) {
     this.mode = mode;
     const dpr = window.devicePixelRatio || 1;
     if (mode === 'fast') {
-      this.renderer.setPixelRatio(Math.min(dpr, 0.95));
+      this.dynamicDpr = this.isMobile ? Math.min(dpr, 0.72) : Math.min(dpr, 0.95);
+      this.renderer.setPixelRatio(this.dynamicDpr);
       this.renderer.shadowMap.enabled = false;
       this.sunLight.castShadow = false;
       if (flashlight) flashlight.castShadow = false;
+      this.camera.far = this.isMobile ? 195 : 340;
+      this.camera.updateProjectionMatrix();
     } else if (mode === 'high') {
-      this.renderer.setPixelRatio(Math.min(dpr, 1.3));
-      this.renderer.shadowMap.enabled = true;
-      this.sunLight.castShadow = true;
+      this._ensureComposer();
+      this.dynamicDpr = this.isMobile ? Math.min(dpr, 0.85) : Math.min(dpr, 1.3);
+      this.renderer.setPixelRatio(this.dynamicDpr);
+      this.renderer.shadowMap.enabled = !this.isMobile;
+      this.sunLight.castShadow = !this.isMobile;
       if (flashlight) flashlight.castShadow = false;
-      this.bloomPass.strength = 0.28;
+      this.bloomPass.strength = this.isMobile ? 0.18 : 0.28;
       this.gradePass.enabled = true;
+      this.camera.far = this.isMobile ? 250 : 460;
+      this.camera.updateProjectionMatrix();
     } else {
-      // ULTRA: Crisp Dynamic Sun Shadows + Flashlight Shadows + Full Filmic Bloom & Grade
-      this.renderer.setPixelRatio(Math.min(dpr, 1.55));
+      this._ensureComposer();
+      this.dynamicDpr = this.isMobile ? Math.min(dpr, 1.0) : Math.min(dpr, 1.55);
+      this.renderer.setPixelRatio(this.dynamicDpr);
       this.renderer.shadowMap.enabled = true;
       this.sunLight.castShadow = true;
-      if (flashlight) flashlight.castShadow = true;
-      this.bloomPass.strength = 0.42;
+      if (flashlight) flashlight.castShadow = !this.isMobile;
+      this.bloomPass.strength = this.isMobile ? 0.28 : 0.42;
       this.gradePass.enabled = true;
+      this.camera.far = this.isMobile ? 310 : 480;
+      this.camera.updateProjectionMatrix();
+    }
+    this.resize(window.innerWidth, window.innerHeight);
+  }
+
+  adaptMobileResolution(currentFps) {
+    if (!this.isMobile || this.mode !== 'fast') return;
+    if (currentFps < 32) {
+      this.lowFpsStreak++;
+      this.highFpsStreak = 0;
+      if (this.lowFpsStreak >= 2 && this.dynamicDpr > 0.54) {
+        this.lowFpsStreak = 0;
+        this.dynamicDpr = Math.max(0.54, Number((this.dynamicDpr - 0.06).toFixed(2)));
+        this.renderer.setPixelRatio(this.dynamicDpr);
+      }
+    } else if (currentFps > 52) {
+      this.highFpsStreak++;
+      this.lowFpsStreak = 0;
+      if (this.highFpsStreak >= 4 && this.dynamicDpr < 0.86) {
+        this.highFpsStreak = 0;
+        const maxCap = Math.min(window.devicePixelRatio || 1, 0.86);
+        this.dynamicDpr = Math.min(maxCap, Number((this.dynamicDpr + 0.04).toFixed(2)));
+        this.renderer.setPixelRatio(this.dynamicDpr);
+      }
+    } else {
+      this.lowFpsStreak = 0;
+      this.highFpsStreak = 0;
     }
   }
 
@@ -362,7 +426,6 @@ export class CinematicPipeline {
   }
 
   updateShadowsAndGrade(dt, elapsed, focusPos, weather, timeShiftBlend) {
-    // Keep Directional Sun Shadow Frustum centered around player/vehicle for razor-sharp shadows everywhere!
     if (this.sunLight.castShadow) {
       this.sunTarget.position.set(focusPos.x, 0, focusPos.z);
       const offsetDir = weather.getSunDirection();
@@ -377,22 +440,23 @@ export class CinematicPipeline {
       this.damagePulse = Math.max(0, this.damagePulse - dt * 2.2);
     }
 
-    this.gradePass.uniforms.uTime.value = elapsed;
-    this.gradePass.uniforms.uDamage.value = this.damagePulse;
-    this.gradePass.uniforms.uTimeShift.value = timeShiftBlend || 0;
+    if (this.gradePass) {
+      this.gradePass.uniforms.uTime.value = elapsed;
+      this.gradePass.uniforms.uDamage.value = this.damagePulse;
+      this.gradePass.uniforms.uTimeShift.value = timeShiftBlend || 0;
+    }
   }
 
   render() {
     this.renderer.setScissorTest(false);
     this.renderer.setViewport(0, 0, window.innerWidth, window.innerHeight);
-    if (this.mode === 'fast') {
+    if (this.mode === 'fast' || !this.composer) {
       this.renderer.render(this.scene, this.camera);
     } else {
       this.composer.render();
     }
   }
 
-  // Crisp 50/50 Local PC Split-Screen Renderer (P1 Left Half | P2 Right Half at locked 60 FPS!)
   renderSplitScreen(cam1, cam2, beforeP1, beforeP2) {
     const w = window.innerWidth;
     const h = window.innerHeight;
@@ -400,7 +464,6 @@ export class CinematicPipeline {
 
     this.renderer.setScissorTest(true);
 
-    // Viewport 1: Player 1 (Left Half)
     if (cam1.aspect !== halfW / h) {
       cam1.aspect = halfW / h;
       cam1.updateProjectionMatrix();
@@ -410,7 +473,6 @@ export class CinematicPipeline {
     if (beforeP1) beforeP1();
     this.renderer.render(this.scene, cam1);
 
-    // Viewport 2: Player 2 (Right Half)
     const rightW = w - halfW;
     if (cam2.aspect !== rightW / h) {
       cam2.aspect = rightW / h;
@@ -427,7 +489,10 @@ export class CinematicPipeline {
 
   resize(w, h) {
     this.renderer.setSize(w, h);
-    this.composer.setSize(w, h);
-    this.bloomPass.resolution.set(w, h);
+    if (this.composer) this.composer.setSize(w, h);
+    if (this.bloomPass) {
+      const s = this.isMobile ? 0.5 : 1.0;
+      this.bloomPass.resolution.set(Math.max(1, Math.floor(w * s)), Math.max(1, Math.floor(h * s)));
+    }
   }
 }

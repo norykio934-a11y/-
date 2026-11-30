@@ -204,6 +204,7 @@ export class CitizenManager {
     if (!this.salmaTarget) return;
     this.salmaTarget.active = true;
     this.salmaTarget.following = false;
+    this.salmaTarget.remoteEscort = false;
     this.salmaTarget.rescued = false;
     this.salmaTarget.rig.root.position.set(x, 0, z);
     this.salmaTarget.rig.root.visible = true;
@@ -213,6 +214,7 @@ export class CitizenManager {
     if (!this.rescueTarget) return;
     this.rescueTarget.active = true;
     this.rescueTarget.following = false;
+    this.rescueTarget.remoteEscort = false;
     this.rescueTarget.rescued = false;
     this.rescueTarget.rig.root.position.set(x, 0, z);
     this.rescueTarget.rig.root.visible = true;
@@ -328,7 +330,7 @@ export class CitizenManager {
     const s = this.rescueTarget;
     if (s && s.active && !s.rescued) {
       if (s.rig.marker) s.rig.marker.rotation.y = elapsed * 2.5;
-      if (s.following) {
+      if (s.following && !s.remoteEscort) {
         if (inVehicle) {
           // Riding safely inside the player's Hilux/Raksha!
           s.rig.root.visible = false;
@@ -368,7 +370,7 @@ export class CitizenManager {
     const sm = this.salmaTarget;
     if (sm && sm.active && !sm.rescued) {
       if (sm.rig.marker) sm.rig.marker.rotation.y = elapsed * 2.5;
-      if (sm.following) {
+      if (sm.following && !sm.remoteEscort) {
         if (inVehicle) {
           sm.rig.root.visible = false;
           sm.rig.root.position.set(playerPos.x, 0, playerPos.z);
