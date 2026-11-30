@@ -8,7 +8,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="الأصداء 3D" />
-  <title>الأصداء: الخرطوم 00:00 — توسعة شرق النيل V11.0</title>
+  <title>الأصداء: الخرطوم 00:00 — الإصدار الاحترافي V12.0</title>
   <link rel="manifest" href="/manifest.json" />
   <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png" />
   <link rel="apple-touch-icon" href="/icons/icon-192.png" />
@@ -76,6 +76,10 @@
       </div>
 
       <div class="top-center">
+        <div class="compass-strip" id="compass-strip">
+          <span class="compass-lbl" id="compass-dir">شمال • 000°</span>
+          <div class="compass-scale" id="compass-scale">غرب • شمال غرب • <b>شمال</b> • شمال شرق • شرق</div>
+        </div>
         <div class="panel sys-strip">
           <span class="clock-pill" id="hud-clock">15:30 عصراً</span>
           <span class="cash-pill"><b id="cash-val">150</b> CP</span>
@@ -359,17 +363,21 @@
     </div>
   </div>
 
-  <!-- Expandable 7-District Khartoum & Omdurman Tactical Map Modal -->
+  <!-- AAA Interactive Metropolitan Tactical GPS Map Modal -->
   <div id="map-modal">
-    <div class="shop-card" style="max-width:740px;">
+    <div class="shop-card map-card" style="max-width:780px;">
       <div class="shop-head">
         <div>
-          <div class="shop-title">الخريطة التكتيكية — شرق النيل، الخرطوم، توتي، وأم درمان (11 منطقة)</div>
-          <div class="shop-sub">الأزرق: الهدف الحالي • الأخضر: المنزل الآمن وشريكك • الأصفر: المركبات • الأحمر: الأصداء</div>
+          <div class="shop-title">الخريطة التكتيكية GPS — شرق النيل، الخرطوم، توتي، وأم درمان</div>
+          <div class="shop-sub">اضغط على أي موقع في الخريطة لتثبيت علامة GPS صفراء • الأزرق: المهمة • الأخضر: منزلك وشريكك • الأصفر: المركبات</div>
         </div>
-        <button class="btn-sec btn-auto" id="close-map-modal" type="button">إغلاق [Tab]</button>
+        <div class="shop-head-r">
+          <button class="hud-btn" id="btn-fast-travel-home" type="button">انتقال للمنزل الآمن</button>
+          <button class="btn-sec btn-auto" id="btn-clear-pin" type="button">مسح العلامة</button>
+          <button class="btn-sec btn-auto" id="close-map-modal" type="button">إغلاق [Tab / Esc]</button>
+        </div>
       </div>
-      <canvas id="full-map-canvas" width="680" height="420" style="width:100%;height:auto;border-radius:8px;border:1px solid rgba(204,164,96,0.35);display:block;"></canvas>
+      <canvas id="full-map-canvas" width="720" height="430" style="width:100%;height:auto;border-radius:8px;border:1px solid rgba(212,168,83,0.45);display:block;cursor:crosshair;"></canvas>
     </div>
   </div>
 

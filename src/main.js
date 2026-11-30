@@ -21,7 +21,7 @@ import { TimeShiftManager } from './timeshift.js';
 import { ModelLibrary } from './modelLoader.js';
 import { VolumetricSkyDome, CinematicPipeline } from './graphics.js';
 import { CombatVFX } from './vfx.js';
-import { drawFullCityMap } from './worldMap.js';
+import { drawFullCityMap, mapCanvasPointToWorld } from './worldMap.js';
 import { SudanesePerksManager } from './perks.js';
 import { LeaderboardManager } from './leaderboard.js';
 import { SafeHouseManager } from './safehouse.js';
@@ -419,7 +419,7 @@ const monsters = new MonsterManager(scene, physics, textures, audio);
 const weapons = createWeaponsCatalog();
 const wpnOrder = ['akm', 'shotgun', 'sniper'];
 let currentWpn = weapons.akm;
-const { rig: weaponRig, meshes: wpnMeshes, applyGoldSkin, applyCustomWeaponModel } = buildWeaponRig(camera, textures);
+const { rig: weaponRig, meshes: wpnMeshes, applyGoldSkin, applyCustomWeaponModel, triggerEquip, triggerShotAnim, triggerLandingDip, updateRig } = buildWeaponRig(camera, textures);
 
 // ==================== MISSION OBJECTS, FUEL CANISTERS & CASSETTES ====================
 const pickups = [worldRefs.beacon, worldRefs.omdBeacon, worldRefs.mugranTerminal];
@@ -622,6 +622,9 @@ const state = {
   cutsceneTimer: 0,
   reloading: false,
   reloadTimer: 0,
+  reloadDuration: 1.22,
+  customWaypoint: null,
+  camRoll: 0,
   fireCd: 0,
   dashCd: 0,
   dashVel: new THREE.Vector3(),
@@ -840,36 +843,66 @@ function showMissionPassedBanner(title, rewardCp) {
   bannerTimer = setTimeout(() => el.classList.remove('show'), 4200);
 }
 
+function redrawOpenMap() {
+  const mapCanvas = document.getElementById('full-map-canvas');
+  if (!mapCanvas) return;
+  const focus = vehicles.activeVehicle ? vehicles.activeVehicle.mesh.position : state.pos;
+  drawFullCityMap(mapCanvas, {
+    playerPos: focus,
+    playerYaw: state.yaw,
+    friendPos: coop.getFriendPos(),
+    vehicles: vehicles.vehicles,
+    objectivePos: getActiveObjectivePosition(),
+    customWaypoint: state.customWaypoint,
+    physics,
+    monsters: monsters.monsters
+  });
+}
+
 function toggleMapModal(force) {
   if (phase !== 'play' || noteOpen || state.sleeping) return;
   mapModalOpen = (typeof force === 'boolean') ? force : !mapModalOpen;
-  document.getElementById('map-modal').style.display = mapModalOpen ? 'flex' : 'none';
   if (mapModalOpen) {
-    shopOpen = false; missionModalOpen = false;
+    shopOpen = false;
+    missionModalOpen = false;
     document.getElementById('shop-modal').style.display = 'none';
     document.getElementById('mission-modal').style.display = 'none';
-  document.getElementById('map-modal').style.display = 'none';
-  document.getElementById('race-pill').style.display = 'none';
+    document.getElementById('map-modal').style.display = 'flex';
     mouseDown = false; mouseAds = false; touchAds = false; touchFiring = false; state.ads = false;
     document.exitPointerLock?.();
-    const mapCanvas = document.getElementById('full-map-canvas');
-    const focus = vehicles.activeVehicle ? vehicles.activeVehicle.mesh.position : state.pos;
-    drawFullCityMap(mapCanvas, {
-      playerPos: focus,
-      playerYaw: state.yaw,
-      friendPos: coop.getFriendPos(),
-      vehicles: vehicles.vehicles,
-      objectivePos: getActiveObjectivePosition(),
-      physics,
-      monsters: monsters.monsters
-    });
-  } else if (!isTouch && !gamepad.connected) {
-    canvas.requestPointerLock?.();
+    redrawOpenMap();
+  } else {
+    document.getElementById('map-modal').style.display = 'none';
+    if (!isTouch && !gamepad.connected) canvas.requestPointerLock?.();
   }
 }
 
-document.getElementById('open-map-btn').onclick = () => toggleMapModal(true);
+document.getElementById('open-map-btn').onclick = () => toggleMapModal();
 document.getElementById('close-map-modal').onclick = () => toggleMapModal(false);
+document.getElementById('map-modal').addEventListener('click', (e) => {
+  if (e.target && e.target.id === 'map-modal') toggleMapModal(false);
+});
+document.getElementById('full-map-canvas').addEventListener('click', (e) => {
+  const pt = mapCanvasPointToWorld(e.currentTarget, e.clientX, e.clientY);
+  state.customWaypoint = new THREE.Vector3(pt.x, 1.0, pt.z);
+  audio.playClick();
+  showToast('تم تثبيت علامة GPS على الخريطة', '#fde047');
+  redrawOpenMap();
+});
+document.getElementById('btn-clear-pin').onclick = () => {
+  state.customWaypoint = null;
+  audio.playClick();
+  redrawOpenMap();
+};
+document.getElementById('btn-fast-travel-home').onclick = () => {
+  if (vehicles.activeVehicle) exitActiveVehicle();
+  state.pos.copy(safeHouse.getSpawnPos());
+  state.yaw = Math.PI / 2;
+  state.pitch = 0;
+  toggleMapModal(false);
+  audio.play('sleep_chime', { volume: 0.55 });
+  showToast('تم الانتقال السريع إلى منزلك الآمن بحي النصر (مربع 26)', '#86efac');
+};
 
 // ==================== FULL 10-MISSION STORY CAMPAIGN + 4 SIDE MISSIONS ====================
 function getActiveObjectivePosition() {
@@ -1415,7 +1448,11 @@ function updateWaypointAndLocation() {
   const inHome = safeHouse.isInsideSafeZone(focusPos.x, focusPos.z);
   document.getElementById('safezone-tag').style.display = inHome ? 'inline-block' : 'none';
 
-  const wp = getActiveObjectivePosition();
+  if (state.customWaypoint && Math.hypot(state.customWaypoint.x - focusPos.x, state.customWaypoint.z - focusPos.z) < 7.0) {
+    state.customWaypoint = null;
+    showToast('وصلت إلى علامة GPS المحددة', '#86efac');
+  }
+  const wp = state.customWaypoint || getActiveObjectivePosition();
   if (wp && worldRefs.waypointBeam) {
     const showBeam = gameMode === 'story' && state.mission <= 9 && !state.siegeStarted;
     worldRefs.waypointBeam.visible = showBeam;
@@ -1505,6 +1542,7 @@ function selectWeapon(id) {
   currentWpn = weapons[id];
   state.reloading = false;
   for (const k of wpnOrder) wpnMeshes[k].visible = (k === id);
+  triggerEquip();
   audio.playClick();
   updateHUD();
 }
@@ -1519,7 +1557,8 @@ function cycleWeapon() {
 function startReload() {
   if (vehicles.activeVehicle || state.reloading || currentWpn.mag === currentWpn.magSize || currentWpn.reserve <= 0) return;
   state.reloading = true;
-  state.reloadTimer = perks.hasJabana ? 0.62 : 1.22;
+  state.reloadDuration = perks.hasJabana ? 0.62 : 1.22;
+  state.reloadTimer = state.reloadDuration;
   state.ads = false;
   audio.play('reload', { volume: 0.85, rate: perks.hasJabana ? 1.45 : 1.0 });
   document.getElementById('wpn-name').textContent = 'جاري التعمير...';
@@ -1658,6 +1697,8 @@ function fireWeapon() {
   currentWpn.mag--;
   state.fireCd = currentWpn.rate * (state.goldSkin ? 0.85 : 1.0);
   state.recoil = currentWpn.recoilAmt;
+  triggerShotAnim(currentWpn.recoilAmt);
+  playerAvatar.triggerRecoil();
   state.shake = 0.017 * currentWpn.recoilAmt;
   audio.play(currentWpn.id, { volume: 0.92, pitchVar: 0.035 });
   citizens.triggerGunfirePanic(state.pos);
@@ -1876,9 +1917,9 @@ function toggleShop(force) {
   document.getElementById('shop-modal').style.display = shopOpen ? 'flex' : 'none';
   if (shopOpen) {
     missionModalOpen = false;
+    mapModalOpen = false;
     document.getElementById('mission-modal').style.display = 'none';
-  document.getElementById('map-modal').style.display = 'none';
-  document.getElementById('race-pill').style.display = 'none';
+    document.getElementById('map-modal').style.display = 'none';
     mouseDown = false; mouseAds = false; touchAds = false; touchFiring = false; state.ads = false;
     document.exitPointerLock?.();
     renderShop();
@@ -2417,6 +2458,9 @@ function updatePlayer(dt, elapsed, pad) {
   state.velY -= 17.5 * dt;
   state.pos.y += state.velY * dt;
   if (state.pos.y <= state.eyeH) {
+    if (!state.onGround && state.velY < -3.0) {
+      triggerLandingDip(Math.min(0.1, Math.abs(state.velY) * 0.01));
+    }
     state.pos.y = state.eyeH;
     state.velY = 0;
     state.onGround = true;
@@ -2443,8 +2487,6 @@ function updatePlayer(dt, elapsed, pad) {
 
   if (state.reloading) {
     state.reloadTimer -= dt;
-    weaponRig.rotation.x = THREE.MathUtils.lerp(weaponRig.rotation.x, -0.6, dt * 10);
-    weaponRig.rotation.z = THREE.MathUtils.lerp(weaponRig.rotation.z, 0.36, dt * 10);
     if (state.reloadTimer <= 0) {
       const take = Math.min(currentWpn.magSize - currentWpn.mag, currentWpn.reserve);
       currentWpn.mag += take;
@@ -2454,17 +2496,24 @@ function updatePlayer(dt, elapsed, pad) {
     }
   } else {
     state.recoil = THREE.MathUtils.lerp(state.recoil, 0, dt * 14);
-    const tx = state.ads ? 0 : 0.26;
-    const ty = state.ads ? -0.142 : -0.23;
-    const tz = (state.ads ? -0.34 : -0.44) + state.recoil * 0.088;
-    weaponRig.position.set(
-      THREE.MathUtils.lerp(weaponRig.position.x, tx + state.swayX + (moving && !state.ads ? Math.cos(state.bob * 0.5) * 0.015 : 0), dt * 16),
-      THREE.MathUtils.lerp(weaponRig.position.y, ty + state.swayY + (moving && !state.ads ? Math.abs(Math.sin(state.bob)) * -0.018 : Math.sin(elapsed * 2) * 0.004), dt * 16),
-      THREE.MathUtils.lerp(weaponRig.position.z, tz, dt * 18)
-    );
-    weaponRig.rotation.x = THREE.MathUtils.lerp(weaponRig.rotation.x, state.recoil * 0.17, dt * 16);
-    weaponRig.rotation.z = THREE.MathUtils.lerp(weaponRig.rotation.z, sprinting ? 0.15 : 0, dt * 10);
   }
+
+  const relProg = state.reloading ? (1 - Math.max(0, state.reloadTimer) / Math.max(0.1, state.reloadDuration)) : 0;
+  updateRig(dt, elapsed, {
+    wpnId: currentWpn.id,
+    ads: state.ads,
+    moving,
+    sprinting,
+    strafeInput: str,
+    reloading: state.reloading,
+    reloadProgress: relProg,
+    swayX: state.swayX,
+    swayY: state.swayY,
+    bob: state.bob
+  });
+
+  // Subtle AAA Camera Bank/Roll on Strafing for Fluid Weighted Motion
+  state.camRoll = THREE.MathUtils.lerp(state.camRoll, -str * (state.ads ? 0.005 : 0.022), dt * 9);
 
   if ((mouseDown || touchFiring || padFire) && (currentWpn.auto || state.fireCd <= 0)) fireWeapon();
 
@@ -2488,7 +2537,7 @@ function updatePlayer(dt, elapsed, pad) {
       state.pos.y + (moving && state.onGround ? Math.sin(state.bob) * 0.045 : 0) + shY,
       state.pos.z
     );
-    camera.rotation.set(state.pitch + state.recoil * 0.022, state.yaw, 0, 'YXZ');
+    camera.rotation.set(state.pitch + state.recoil * 0.022, state.yaw, state.camRoll, 'YXZ');
   }
 
   playerAvatar.update(dt, {
@@ -2499,7 +2548,9 @@ function updatePlayer(dt, elapsed, pad) {
     moving,
     sprinting,
     crouch: state.crouch,
-    ads: state.ads
+    ads: state.ads,
+    onGround: state.onGround,
+    elapsed
   });
 
   flashlight.intensity = state.flashOn ? 68 : 0;
@@ -2906,6 +2957,7 @@ function animate() {
     else if (phase === 'play') {
       if (state.sleeping && pad.back) cancelSleep();
       else if (noteOpen && (pad.confirm || pad.back)) closeLoreNote();
+      else if (mapModalOpen && pad.back) toggleMapModal(false);
       else if (missionModalOpen && pad.back) toggleMissionModal(false);
       else if (pad.shopToggle) toggleShop();
       else if (shopOpen) {
@@ -3089,6 +3141,16 @@ function animate() {
       safeHouse
     );
     drawMinimap(elapsed);
+    // Live AAA Tactical Compass Bearing (N/E/S/W + Degrees)
+    const deg = (((Math.round((-state.yaw * 180) / Math.PI) % 360) + 360) % 360);
+    const dirs = ['شمال', 'شمال شرق', 'شرق', 'جنوب شرق', 'جنوب', 'جنوب غرب', 'غرب', 'شمال غرب'];
+    const dIdx = Math.round(deg / 45) % 8;
+    const cDirEl = document.getElementById('compass-dir');
+    const cScEl = document.getElementById('compass-scale');
+    if (cDirEl && cScEl) {
+      cDirEl.textContent = `${dirs[dIdx]} • ${String(deg).padStart(3, '0')}°`;
+      cScEl.innerHTML = `${dirs[(dIdx + 6) % 8]} • ${dirs[(dIdx + 7) % 8]} • <b>${dirs[dIdx]}</b> • ${dirs[(dIdx + 1) % 8]} • ${dirs[(dIdx + 2) % 8]}`;
+    }
   } else if (phase === 'cutscene') {
     state.cutsceneTimer += dt;
     const p = Math.min(1, state.cutsceneTimer / 5.5);

@@ -329,8 +329,14 @@ export class MonsterManager {
 
       if (m.dead) {
         m.deathTimer -= mdt;
-        m.mesh.rotation.x = THREE.MathUtils.lerp(m.mesh.rotation.x, -Math.PI / 2, mdt * 8.5);
-        m.mesh.position.y -= 0.36 * mdt;
+        // Multi-stage realistic collapse: knees buckle first, then torso slams to asphalt!
+        m.bodyPivot.position.y = THREE.MathUtils.lerp(m.bodyPivot.position.y, 0.25 * m.scale, mdt * 9);
+        m.legL.rotation.x = THREE.MathUtils.lerp(m.legL.rotation.x, 1.1, mdt * 10);
+        m.legR.rotation.x = THREE.MathUtils.lerp(m.legR.rotation.x, -0.8, mdt * 10);
+        m.armL.rotation.x = THREE.MathUtils.lerp(m.armL.rotation.x, -2.1, mdt * 9);
+        m.armR.rotation.x = THREE.MathUtils.lerp(m.armR.rotation.x, -1.8, mdt * 9);
+        m.mesh.rotation.x = THREE.MathUtils.lerp(m.mesh.rotation.x, -Math.PI / 2, mdt * 7.5);
+        m.mesh.position.y = Math.max(-0.22, m.mesh.position.y - 0.35 * mdt);
         if (m.deathTimer <= 0) {
           this.scene.remove(m.mesh);
           this.monsters.splice(i, 1);
