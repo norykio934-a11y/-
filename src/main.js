@@ -320,12 +320,12 @@ const isTouch = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0);
 const renderer = new THREE.WebGLRenderer({
   canvas,
   antialias: !isTouch,
-  powerPreference: isTouch ? 'low-power' : 'high-performance',
-  precision: isTouch ? 'mediump' : 'highp',
+  powerPreference: 'high-performance',
+  precision: 'highp',
   stencil: false
 });
 renderer.setSize(window.innerWidth, window.innerHeight);
-renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isTouch ? 0.72 : 1.45));
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isTouch ? 1.15 : 1.45));
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.18;
 renderer.shadowMap.enabled = false;
@@ -340,11 +340,11 @@ const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x6c96c2);
 scene.fog = new THREE.FogExp2(0x95b2cc, 0.0055);
 
-const camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, 0.08, isTouch ? 195 : 480);
+const camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, 0.08, isTouch ? 380 : 480);
 camera.rotation.order = 'YXZ';
 scene.add(camera);
 
-if (!isTouch) applyKhartoumEnvironment(renderer, scene);
+applyKhartoumEnvironment(renderer, scene);
 
 const hemiLight = new THREE.HemisphereLight(0x8cb4e0, 0x3b2e20, 2.0);
 scene.add(hemiLight);
@@ -1105,22 +1105,8 @@ modelLib.loadAllConfiguredAssets({
   coop
 });
 
-// Strip expensive shadow flags on mobile meshes for locked FPS
-if (isTouch) {
-  scene.traverse((obj) => {
-    if (obj.isMesh) {
-      obj.castShadow = false;
-      obj.receiveShadow = false;
-    }
-  });
-}
-
-// Initialize default quality preset (High on PC, Fast on Mobile for locked 60 FPS)
-gfx.setQuality(isTouch ? 'fast' : 'high', flashlight);
-if (isTouch) {
-  document.getElementById('q-fast').classList.add('sel');
-  document.getElementById('q-high').classList.remove('sel');
-}
+// Initialize default quality preset (Crisp HD 'high' on both PC & Mobile — Ultra shadows stay intact!)
+gfx.setQuality('high', flashlight);
 
 // ==================== SAFE HOUSE SLEEP (SOLO & CO-OP!) ====================
 function beginSleepAttempt() {
@@ -1929,6 +1915,7 @@ function enterVehicle(v) {
 
 function exitActiveVehicle() {
   if (!vehicles.activeVehicle) return;
+  driveTouch.left = driveTouch.right = driveTouch.gas = driveTouch.brake = false;
   const v = vehicles.exit(state.pos);
   state.yaw = v.mesh.rotation.y + Math.PI;
   state.pitch = 0;
@@ -3556,11 +3543,12 @@ document.getElementById('t-interact').onclick = handleContextInteract;
 
 function bindHoldBtn(id, prop) {
   const el = document.getElementById(id);
-  el.addEventListener('touchstart', (e) => { e.preventDefault(); driveTouch[prop] = true; });
-  el.addEventListener('touchend', () => { driveTouch[prop] = false; });
+  el.addEventListener('touchstart', (e) => { e.preventDefault(); driveTouch[prop] = true; }, { passive: false });
+  el.addEventListener('touchend', (e) => { e.preventDefault(); driveTouch[prop] = false; }, { passive: false });
   el.addEventListener('touchcancel', () => { driveTouch[prop] = false; });
   el.addEventListener('mousedown', () => { driveTouch[prop] = true; });
   el.addEventListener('mouseup', () => { driveTouch[prop] = false; });
+  el.addEventListener('mouseleave', () => { driveTouch[prop] = false; });
 }
 bindHoldBtn('dt-left', 'left');
 bindHoldBtn('dt-right', 'right');

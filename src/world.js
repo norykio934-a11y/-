@@ -10,7 +10,7 @@ function loadTex(loader, path, { repeatX = 1, repeatY = 1, srgb = true } = {}) {
     tex.repeat.set(repeatX, repeatY);
   }
   if (srgb) tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = _mobileTexMode ? 1 : 4;
+  tex.anisotropy = 4;
   return tex;
 }
 
@@ -139,7 +139,7 @@ export function buildKhartoumWorld(scene, physics, tex, isMobile = false) {
 
   // ==================== 1. STARS & GOLDEN DIMENSIONAL RIFT OVER BURJ AL-FATEH ====================
   const starGeo = new THREE.BufferGeometry();
-  const starCount = isMobile ? 320 : 1300;
+  const starCount = isMobile ? 750 : 1300;
   const starArr = new Float32Array(starCount * 3);
   for (let i = 0; i < starCount; i++) {
     starArr[i * 3] = -110 + (Math.random() - 0.5) * 720;
@@ -164,17 +164,15 @@ export function buildKhartoumWorld(scene, physics, tex, isMobile = false) {
   animRefs.riftGroup = rift;
 
   // ==================== 2. DISTRICT 1: GRAND NILE STREET (306m Long: z = 96 to -210) ====================
-  const roadMat = isMobile
-    ? new THREE.MeshLambertMaterial({ map: tex.asphaltAlbedo })
-    : new THREE.MeshStandardMaterial({
-        map: tex.asphaltAlbedo,
-        normalMap: tex.asphaltNormal,
-        normalScale: new THREE.Vector2(0.85, 0.85),
-        roughnessMap: tex.asphaltRough,
-        roughness: 1.0,
-        metalness: 0.28,
-        envMapIntensity: 1.4
-      });
+  const roadMat = new THREE.MeshStandardMaterial({
+    map: tex.asphaltAlbedo,
+    normalMap: tex.asphaltNormal,
+    normalScale: new THREE.Vector2(0.85, 0.85),
+    roughnessMap: tex.asphaltRough,
+    roughness: 1.0,
+    metalness: 0.28,
+    envMapIntensity: 1.4
+  });
   const road = new THREE.Mesh(new THREE.PlaneGeometry(16, 310), roadMat);
   road.rotation.x = -Math.PI / 2;
   road.position.set(0, 0, -57);
@@ -674,27 +672,46 @@ export function buildKhartoumWorld(scene, physics, tex, isMobile = false) {
     [-236, -134], [-236, -166], [-268, -134], [-268, -166]  // Old Omdurman Plaza
   );
 
+  // Merge East Nile lamp coordinates right here so ALL 63 streetlamps & pools use InstancedMesh!
+  const eastLampCoords = [
+    [36, 1], [36, 17], [82, 1.4], [118, 1.4],
+    [146, 2], [178, 2], [146, 20], [178, 20],
+    [220, 2], [220, 26], [236, -18], [236, 36],
+    [220, -48], [236, -78], [220, -102],
+    [220, 68], [236, 98], [220, 116]
+  ];
+  lampCoords.push(...eastLampCoords);
+
   const poleMat = new THREE.MeshStandardMaterial({ color: 0x2b313e, metalness: 0.78, roughness: 0.35 });
   const poleInst = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.1, 0.16, 7.5, 7), poleMat, lampCoords.length);
-  const dummy = new THREE.Object3D();
   const poolMat = new THREE.MeshBasicMaterial({ map: tex.glowGold, transparent: true, opacity: 0.28, blending: THREE.AdditiveBlending, depthWrite: false });
+  const poolInst = new THREE.InstancedMesh(new THREE.PlaneGeometry(11, 11), poolMat, lampCoords.length);
+  const dummy = new THREE.Object3D();
 
   lampCoords.forEach(([lx, lz], i) => {
     dummy.position.set(lx, 3.75, lz);
+    dummy.rotation.set(0, 0, 0);
+    dummy.scale.set(1, 1, 1);
     dummy.updateMatrix();
     poleInst.setMatrixAt(i, dummy.matrix);
-    const bulb = addGlowSprite(scene, tex.glowGold, 5.6, lx, 7.45, lz);
-    const pool = new THREE.Mesh(new THREE.PlaneGeometry(11, 11), poolMat);
-    pool.rotation.x = -Math.PI / 2;
-    pool.position.set(lx, 0.05, lz);
-    scene.add(pool);
-    animRefs.allLamps.push({ bulb, pool });
-    if (i % 5 === 1) animRefs.flickerLamps.push({ bulb, pool, phase: i * 2.1 });
+
+    dummy.position.set(lx, 0.05, lz);
+    dummy.rotation.set(-Math.PI / 2, 0, 0);
+    dummy.updateMatrix();
+    poolInst.setMatrixAt(i, dummy.matrix);
+
+    const bulb = addGlowSprite(scene, tex.glowGold, 5.5, lx, 7.45, lz);
+    animRefs.allLamps.push({ bulb });
+    if (i % 5 === 1) animRefs.flickerLamps.push({ bulb, phase: i * 2.1 });
   });
   poleInst.instanceMatrix.needsUpdate = true;
+  poolInst.instanceMatrix.needsUpdate = true;
   scene.add(poleInst);
+  scene.add(poolInst);
+  animRefs.poolInst = poolInst;
+  animRefs._lastNight = null;
 
-  // Palm Trees along Nile Corniche, University, Tuti & Old Omdurman
+  // Instanced Palm Trees across ALL districts (30 palms = 2 draw calls instead of 240!)
   const trunkMat = new THREE.MeshStandardMaterial({ color: 0x332418, roughness: 0.94 });
   const leafMat = new THREE.MeshStandardMaterial({ color: 0x102a1b, roughness: 0.82, side: THREE.DoubleSide });
   const palmSpots = [];
@@ -705,28 +722,42 @@ export function buildKhartoumWorld(scene, physics, tex, isMobile = false) {
   palmSpots.push(
     [18, 36], [48, 36], [18, 86], [48, 86],
     [-114, -122], [-134, -120], [-156, -124], [-114, -178], [-156, -176],
-    [-234, -120], [-276, -120], [-234, -180], [-276, -180]
+    [-234, -120], [-276, -120], [-234, -180], [-276, -180],
+    [192, 64], [192, 98], [240, 66], [240, 114], [196, 28], [240, -28]
   );
 
-  palmSpots.forEach(([px, pz]) => {
-    const palm = new THREE.Group();
-    palm.position.set(px, 0.2, pz);
-    const curve = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(0, 0, 0),
-      new THREE.Vector3(-0.25, 3.4, 0.15),
-      new THREE.Vector3(-0.75, 6.8, 0.25)
-    ]);
-    palm.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 7, 0.2, 6, false), trunkMat));
+  const sharedCurve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(0, 0, 0),
+    new THREE.Vector3(-0.25, 3.4, 0.15),
+    new THREE.Vector3(-0.75, 6.8, 0.25)
+  ]);
+  const trunkGeo = new THREE.TubeGeometry(sharedCurve, 7, 0.2, 6, false);
+  const frondGeo = new THREE.ConeGeometry(0.75, 3.5, 4);
+  const trunkInst = new THREE.InstancedMesh(trunkGeo, trunkMat, palmSpots.length);
+  const frondInst = new THREE.InstancedMesh(frondGeo, leafMat, palmSpots.length * 7);
+  const frondObj = new THREE.Object3D();
+  let fIdx = 0;
+
+  palmSpots.forEach(([px, pz], idx) => {
+    dummy.position.set(px, 0.2, pz);
+    dummy.rotation.set(0, 0, 0);
+    dummy.scale.set(1, 1, 1);
+    dummy.updateMatrix();
+    trunkInst.setMatrixAt(idx, dummy.matrix);
+
     for (let k = 0; k < 7; k++) {
-      const frond = new THREE.Mesh(new THREE.ConeGeometry(0.75, 3.5, 4), leafMat);
-      frond.position.set(-0.75, 6.75, 0.25);
-      frond.rotation.y = (k / 7) * Math.PI * 2;
-      frond.rotation.x = 1.08 + (k % 2) * 0.2;
-      frond.translateY(1.3);
-      palm.add(frond);
+      frondObj.position.set(px - 0.75, 6.95, pz + 0.25);
+      frondObj.rotation.set(0, (k / 7) * Math.PI * 2, 0);
+      frondObj.rotateX(1.08 + (k % 2) * 0.2);
+      frondObj.translateY(1.3);
+      frondObj.updateMatrix();
+      frondInst.setMatrixAt(fIdx++, frondObj.matrix);
     }
-    scene.add(palm);
   });
+  trunkInst.instanceMatrix.needsUpdate = true;
+  frondInst.instanceMatrix.needsUpdate = true;
+  scene.add(trunkInst);
+  scene.add(frondInst);
 
   // ==================== 12. REALISTIC KHARTOUM STREET DRESSING & WAYPOINT BEAM ====================
   const wireMat = new THREE.MeshBasicMaterial({ color: 0x161922 });
@@ -985,41 +1016,7 @@ export function buildKhartoumWorld(scene, physics, tex, isMobile = false) {
     physics.addBox(hx, hz, hw, hd);
   });
 
-  // East Nile Streetlamps & Palm Groves
-  const eastLamps = [
-    [36, 1], [36, 17], [82, 1.4], [118, 1.4],
-    [146, 2], [178, 2], [146, 20], [178, 20],
-    [220, 2], [220, 26], [236, -18], [236, 36],
-    [220, -48], [236, -78], [220, -102],
-    [220, 68], [236, 98], [220, 116]
-  ];
-  eastLamps.forEach(([lx, lz]) => {
-    const p = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.16, 7.5, 6), poleMat);
-    p.position.set(lx, 3.75, lz);
-    scene.add(p);
-    const bulb = addGlowSprite(scene, tex.glowGold, 5.4, lx, 7.45, lz);
-    const pool = new THREE.Mesh(new THREE.PlaneGeometry(10.5, 10.5), poolMat);
-    pool.rotation.x = -Math.PI / 2;
-    pool.position.set(lx, 0.05, lz);
-    scene.add(pool);
-    animRefs.allLamps.push({ bulb, pool });
-  });
-
-  [[192, 64], [192, 98], [240, 66], [240, 114], [196, 28], [240, -28]].forEach(([px, pz]) => {
-    const palm = new THREE.Group();
-    palm.position.set(px, 0.2, pz);
-    const curve = new THREE.CatmullRomCurve3([new THREE.Vector3(0, 0, 0), new THREE.Vector3(-0.2, 3.4, 0.15), new THREE.Vector3(-0.65, 6.8, 0.25)]);
-    palm.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 7, 0.2, 6, false), trunkMat));
-    for (let k = 0; k < 7; k++) {
-      const frond = new THREE.Mesh(new THREE.ConeGeometry(0.75, 3.5, 4), leafMat);
-      frond.position.set(-0.65, 6.75, 0.25);
-      frond.rotation.y = (k / 7) * Math.PI * 2;
-      frond.rotation.x = 1.08 + (k % 2) * 0.2;
-      frond.translateY(1.3);
-      palm.add(frond);
-    }
-    scene.add(palm);
-  });
+  // East Nile Streetlamps & Palm Groves are already batched in InstancedMesh above!
 
   return animRefs;
 }
@@ -1052,16 +1049,17 @@ export function updateWorldAmbience(animRefs, elapsed, isNight = true, weather =
     animRefs.waypointBeam.rotation.y = elapsed * 1.4;
     animRefs.waypointBeam.material.opacity = 0.18 + Math.sin(elapsed * 4) * 0.08;
   }
-  for (let i = 0; i < animRefs.allLamps.length; i++) {
-    animRefs.allLamps[i].bulb.visible = isNight;
-    animRefs.allLamps[i].pool.visible = isNight;
+  if (animRefs._lastNight !== isNight) {
+    animRefs._lastNight = isNight;
+    if (animRefs.poolInst) animRefs.poolInst.visible = isNight;
+    for (let i = 0; i < animRefs.allLamps.length; i++) {
+      animRefs.allLamps[i].bulb.visible = isNight;
+    }
   }
   if (isNight) {
     for (let i = 0; i < animRefs.flickerLamps.length; i++) {
       const l = animRefs.flickerLamps[i];
-      const on = Math.sin(elapsed * 14 + l.phase) > -0.82;
-      l.bulb.visible = on;
-      l.pool.visible = on;
+      l.bulb.visible = Math.sin(elapsed * 14 + l.phase) > -0.82;
     }
   }
 }

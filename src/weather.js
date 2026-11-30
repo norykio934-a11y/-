@@ -36,9 +36,8 @@ export class WeatherSystem {
     this.nextBoltTimer = 8.0;
     this.thunderDelay = -1;
 
-    this.boltLight = new THREE.DirectionalLight(0xdbeafe, 0);
-    this.boltLight.position.set(35, 95, -90);
-    scene.add(this.boltLight);
+    // Lightning flash boosts dirLight & hemiLight directly (avoids compiling a 2nd DirectionalLight into every shader!)
+    this.boltLight = { intensity: 0 };
 
     const count = isMobile ? 180 : 650;
     const pos = new Float32Array(count * 3);
@@ -219,8 +218,8 @@ export class WeatherSystem {
 
     this.boltLight.intensity = flicker * 4.5;
     this.boltLine.material.opacity = flicker * 0.95;
-    this.hemiLight.intensity = sky.hemiInt + flicker * 1.6 - this.haboobLevel * 0.22;
-    this.dirLight.intensity = sky.dirInt + flicker * 1.15 - this.haboobLevel * 0.45;
+    this.hemiLight.intensity = sky.hemiInt + flicker * 2.2 - this.haboobLevel * 0.22;
+    this.dirLight.intensity = sky.dirInt + flicker * 2.4 - this.haboobLevel * 0.45;
 
     // Swirling Haboob Dust Field
     this.sandMat.opacity = this.haboobLevel * 0.72;
