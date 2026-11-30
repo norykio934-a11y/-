@@ -35,6 +35,8 @@ import { ActivitiesManager } from './activities.js';
 import { KhartoumRealismManager } from './khartoumRealism.js';
 import { InteriorsAndDistrictsManager } from './interiorsAndDistricts.js';
 import { LivingCityManager } from './livingCity.js';
+import { KhartoumCityStreamer } from './cityStreamer.js';
+import { RealKhartoumGeoManager } from './realKhartoumGeo.js';
 
 // ==================== PWA SERVICE WORKER & INSTALL ====================
 let deferredInstallPrompt = null;
@@ -377,12 +379,17 @@ scene.add(fxLight);
 const audio = new AudioManager();
 const textures = loadAllTextures(isTouch);
 const physics = new PhysicsWorld(scene, textures.glowRed);
-const worldRefs = buildKhartoumWorld(scene, physics, textures, isTouch);
-const realism = new KhartoumRealismManager(scene, physics, textures, isTouch);
-const interiors = new InteriorsAndDistrictsManager(scene, physics, textures, isTouch);
-const safeHouse = new SafeHouseManager(scene, physics, textures, audio);
-const citizens = new CitizenManager(scene, physics, audio);
-const perks = new SudanesePerksManager(scene, physics, textures);
+const storyWorldRoot = new THREE.Group();
+scene.add(storyWorldRoot);
+const worldRefs = buildKhartoumWorld(storyWorldRoot, physics, textures, isTouch);
+const realism = new KhartoumRealismManager(storyWorldRoot, physics, textures, isTouch);
+const interiors = new InteriorsAndDistrictsManager(storyWorldRoot, physics, textures, isTouch);
+const safeHouse = new SafeHouseManager(storyWorldRoot, physics, textures, audio);
+const citizens = new CitizenManager(storyWorldRoot, physics, audio);
+const perks = new SudanesePerksManager(storyWorldRoot, physics, textures);
+const cityStreamer = new KhartoumCityStreamer(scene, physics, textures, isTouch);
+const realGeo = new RealKhartoumGeoManager(scene, physics, textures, isTouch);
+cityStreamer.attachGeoManager(realGeo);
 const playerAvatar = new PlayerAvatar(scene, textures);
 const modelLib = new ModelLibrary();
 const skyDome = new VolumetricSkyDome(scene, isTouch);
@@ -429,7 +436,7 @@ const voice = new VoiceManager(audio, (st) => {
 });
 
 const vehicles = new VehicleManager(scene, physics, textures, audio);
-const traffic = new TrafficManager(scene, textures, audio);
+const traffic = new TrafficManager(storyWorldRoot, textures, audio);
 const carRadio = new CarRadio(audio);
 
 const TUNING_KEY = 'echoes_khartoum_tuning_v13';
@@ -1130,7 +1137,7 @@ const coop = new CoopManager(scene, textures, {
 coop.attachVoice(voice);
 
 // ==================== AAA OPEN-WORLD ACTIVITIES ENGINE (RACES, AIRDROPS, BOUNTIES, TAXI, RANKS!) ====================
-const livingCity = new LivingCityManager(scene, physics, textures, monsters, audio, isTouch, {
+const livingCity = new LivingCityManager(storyWorldRoot, physics, textures, monsters, audio, isTouch, {
   addCash: (amt, reason) => addCash(amt, reason),
   addXp: (amt) => activities.addXp(amt),
   showToast: (txt, col) => showToast(txt, col),
@@ -1316,6 +1323,24 @@ function refreshGpsRoute(force = false) {
   lastGpsCalcTime = nowSec;
 
   const focus = vehicles.activeVehicle ? vehicles.activeVehicle.mesh.position : state.pos;
+  if (gameMode === 'real_khartoum') {
+    if (!state.customWaypoint) {
+      activeGpsRoute = { points: [], distance: 0 };
+      gpsLine3D.visible = false;
+      return activeGpsRoute;
+    }
+    const d = Math.round(Math.hypot(state.customWaypoint.x - focus.x, state.customWaypoint.z - focus.z));
+    activeGpsRoute = {
+      points: [{ x: focus.x, z: focus.z }, { x: state.customWaypoint.x, z: state.customWaypoint.z }],
+      distance: d
+    };
+    const arr = new Float32Array([focus.x, 0.35, focus.z, state.customWaypoint.x, 0.35, state.customWaypoint.z]);
+    gpsLineGeo.setAttribute('position', new THREE.BufferAttribute(arr, 3));
+    gpsLineGeo.computeBoundingSphere();
+    gpsLine3D.visible = (phase === 'play');
+    return activeGpsRoute;
+  }
+
   const target = state.customWaypoint || activities.getActiveWaypoint() || getActiveObjectivePosition();
   if (!target) {
     activeGpsRoute = { points: [], distance: 0 };
@@ -1358,6 +1383,24 @@ function redrawOpenMap() {
   if (!mapCanvas) return;
   const focus = vehicles.activeVehicle ? vehicles.activeVehicle.mesh.position : state.pos;
   const route = refreshGpsRoute(true);
+  if (gameMode === 'real_khartoum') {
+    cityStreamer.drawRealFullMap(mapCanvas, {
+      playerPos: focus,
+      playerYaw: state.yaw,
+      customWaypoint: state.customWaypoint,
+      vehicles: vehicles.vehicles,
+      view: gtaMapView,
+      cursorWorld: gtaMapCursor.active ? gtaMapCursor : null
+    });
+    const infoEl = document.getElementById('gps-route-readout');
+    if (infoEl) {
+      const st = cityStreamer.getStatusSummary();
+      infoEl.textContent = state.customWaypoint
+        ? `🟣 مسار GPS نحو الوجهة (${route.distance}م) • قطاعات محمّلة: ${st.loadedChunks} (${st.totalBldgs} مبنى حقيقي)`
+        : `🌍 الخرطوم الحقيقية 1:1 — اضغط على الخريطة لتثبيت وجهة GPS أو اختر أي حي بالأسفل للانتقال الفوري`;
+    }
+    return;
+  }
   drawFullCityMap(mapCanvas, {
     playerPos: focus,
     playerYaw: state.yaw,
@@ -1470,10 +1513,12 @@ window.addEventListener('mousemove', (e) => {
   const dx = e.clientX - mapDragStartX;
   const dy = e.clientY - mapDragStartY;
   if (Math.hypot(dx, dy) > 5) mapDragMoved = true;
-  if (mapDragMoved && gtaMapView.zoom > 1.01) {
+  if (mapDragMoved && (gameMode === 'real_khartoum' || gtaMapView.zoom > 1.01)) {
     const rect = fullMapEl.getBoundingClientRect();
-    const spanX = 870 / gtaMapView.zoom;
-    const spanZ = 815 / gtaMapView.zoom;
+    const baseSpanX = gameMode === 'real_khartoum' ? 1600 : 870;
+    const baseSpanZ = gameMode === 'real_khartoum' ? 950 : 815;
+    const spanX = baseSpanX / Math.max(0.08, gtaMapView.zoom);
+    const spanZ = baseSpanZ / Math.max(0.08, gtaMapView.zoom);
     gtaMapView.camX = mapStartCamX - (dx / Math.max(1, rect.width)) * spanX;
     gtaMapView.camZ = mapStartCamZ - (dy / Math.max(1, rect.height)) * spanZ;
     redrawOpenMap();
@@ -1483,19 +1528,25 @@ window.addEventListener('mouseup', () => { mapDragging = false; });
 
 fullMapEl.addEventListener('wheel', (e) => {
   e.preventDefault();
-  const delta = e.deltaY < 0 ? 0.3 : -0.3;
-  gtaMapView.zoom = Math.max(1.0, Math.min(3.0, Number((gtaMapView.zoom + delta).toFixed(2))));
+  const minZ = gameMode === 'real_khartoum' ? 0.12 : 1.0;
+  const step = gameMode === 'real_khartoum' ? (gtaMapView.zoom < 0.5 ? 0.08 : 0.25) : 0.3;
+  const delta = e.deltaY < 0 ? step : -step;
+  gtaMapView.zoom = Math.max(minZ, Math.min(3.5, Number((gtaMapView.zoom + delta).toFixed(2))));
   redrawOpenMap();
 }, { passive: false });
 
 fullMapEl.addEventListener('click', (e) => {
   if (mapDragMoved) { mapDragMoved = false; return; }
-  const pt = mapCanvasPointToWorld(e.currentTarget, e.clientX, e.clientY, gtaMapView);
+  const focus = vehicles.activeVehicle ? vehicles.activeVehicle.mesh.position : state.pos;
+  const pt = (gameMode === 'real_khartoum')
+    ? cityStreamer.mapCanvasToRealWorld(e.currentTarget, e.clientX, e.clientY, focus, gtaMapView)
+    : mapCanvasPointToWorld(e.currentTarget, e.clientX, e.clientY, gtaMapView);
   state.customWaypoint = new THREE.Vector3(pt.x, 1.0, pt.z);
   gtaMapCursor.x = pt.x; gtaMapCursor.z = pt.z; gtaMapCursor.active = true;
   audio.playClick();
   const rt = refreshGpsRoute(true);
-  showToast(`تم تحديد مسار GPS (${rt.distance}م) إلى ${physics.getDistrictName(pt.x, pt.z)}`, '#f0abfc');
+  const placeLbl = (gameMode === 'real_khartoum') ? cityStreamer.getPlaceNameAt(pt.x, pt.z) : physics.getDistrictName(pt.x, pt.z);
+  showToast(`تم تحديد مسار GPS (${rt.distance}م) إلى ${placeLbl}`, '#f0abfc');
   redrawOpenMap();
 });
 
@@ -1504,7 +1555,9 @@ document.getElementById('btn-map-zoom-in').onclick = () => {
   redrawOpenMap();
 };
 document.getElementById('btn-map-zoom-out').onclick = () => {
-  gtaMapView.zoom = Math.max(1.0, Number((gtaMapView.zoom - 0.4).toFixed(2)));
+  const minZ = gameMode === 'real_khartoum' ? 0.12 : 1.0;
+  const step = (gameMode === 'real_khartoum' && gtaMapView.zoom <= 0.5) ? 0.1 : 0.35;
+  gtaMapView.zoom = Math.max(minZ, Number((gtaMapView.zoom - step).toFixed(2)));
   redrawOpenMap();
 };
 document.getElementById('btn-map-center').onclick = () => {
@@ -1549,9 +1602,55 @@ function fastTravelTo(hubKey) {
   audio.play('sleep_chime', { volume: 0.55 });
   showToast(`تم الانتقال السريع إلى «${hub.name}»`, '#86efac');
 }
-document.getElementById('btn-fast-travel-home').onclick = () => fastTravelTo('home');
+function summonRealWorldFleetAround(wx, wz) {
+  const picks = [
+    vehicles.vehicles.find((v) => v.kind === 'gt'),
+    vehicles.vehicles.find((v) => v.kind === 'cruiser'),
+    vehicles.vehicles.find((v) => v.kind === 'hilux'),
+    vehicles.vehicles.find((v) => v.kind === 'raksha')
+  ].filter(Boolean);
+  const offsets = [[6, 0], [-6, 0], [0, 8], [0, -8]];
+  picks.forEach((v, i) => {
+    const [ox, oz] = offsets[i];
+    const safe = physics.resolveHorizontal(wx + ox, wz + oz, v.radius + 0.5);
+    v.mesh.position.set(safe.x, 0, safe.z);
+    v.mesh.rotation.y = 0;
+    v.speed = 0;
+  });
+}
+
+function fastTravelRealKhartoum(hubKey) {
+  if (vehicles.activeVehicle) exitActiveVehicle();
+  if (vehicles.gunnerVehicle) exitTruckBed();
+  const dest = cityStreamer.getHubWorldPos(hubKey);
+  state.pos.set(dest.x, 1.72, dest.z);
+  state.yaw = 0;
+  state.pitch = 0;
+  gtaMapView.camX = dest.x;
+  gtaMapView.camZ = dest.z;
+  cityStreamer.update(clock.getElapsedTime(), state.pos, true);
+  summonRealWorldFleetAround(dest.x, dest.z);
+  closeGtaPause();
+  audio.play('sleep_chime', { volume: 0.6 });
+  showSub(`الخرطوم الحقيقية 1:1 — ${dest.name}`, `تم الانتقال إلى الإحداثيات الحقيقية (${dest.lat.toFixed(4)}°N, ${dest.lon.toFixed(4)}°E) وجاري تحميل شوارع ومباني المنطقة!`, 5200, false);
+}
+
+document.getElementById('btn-fast-travel-home').onclick = () => {
+  if (gameMode === 'real_khartoum') fastTravelRealKhartoum('alnasr');
+  else fastTravelTo('home');
+};
+document.getElementById('btn-summon-cars').onclick = () => {
+  const focus = vehicles.activeVehicle ? vehicles.activeVehicle.mesh.position : state.pos;
+  summonRealWorldFleetAround(focus.x, focus.z);
+  closeGtaPause();
+  audio.play('horn', { volume: 0.65 });
+  showToast('تم استدعاء سياراتك (GT، لاندكروزر، هايلوكس، ركشة) بجانبك!', '#4ade80');
+};
 document.querySelectorAll('.ft-hub-btn').forEach((btn) => {
   btn.onclick = () => fastTravelTo(btn.getAttribute('data-hub'));
+});
+document.querySelectorAll('.real-ft-btn').forEach((btn) => {
+  btn.onclick = () => fastTravelRealKhartoum(btn.getAttribute('data-rhub'));
 });
 const taxiBtn = document.getElementById('btn-start-taxi');
 if (taxiBtn) {
@@ -2502,6 +2601,32 @@ let _lastSafeTag = null;
 let _lastDistTxt = '';
 function updateWaypointAndLocation() {
   const focusPos = vehicles.activeVehicle ? vehicles.activeVehicle.mesh.position : state.pos;
+  if (gameMode === 'real_khartoum') {
+    const locName = cityStreamer.currentPlaceName || 'حي النصر مربع 26 — الخرطوم 1:1';
+    if (locName !== _lastLocName) {
+      _lastLocName = locName;
+      document.getElementById('loc-badge').textContent = locName;
+    }
+    if (_lastSafeTag !== false) {
+      _lastSafeTag = false;
+      document.getElementById('safezone-tag').style.display = 'none';
+    }
+    if (state.customWaypoint && Math.hypot(state.customWaypoint.x - focusPos.x, state.customWaypoint.z - focusPos.z) < 14.0) {
+      state.customWaypoint = null;
+      refreshGpsRoute(true);
+      audio.play('cash', { volume: 0.55 });
+      showToast('وصلت إلى وجهتك المحددة على خريطة الخرطوم الحقيقية!', '#f0abfc');
+    }
+    const gpsR = refreshGpsRoute(false);
+    const st = cityStreamer.getStatusSummary();
+    const distTxt = state.customWaypoint ? `GPS: ${gpsR.distance}م` : `${st.totalBldgs} مبنى • ${st.totalRoads} شارع`;
+    if (distTxt !== _lastDistTxt) {
+      _lastDistTxt = distTxt;
+      document.getElementById('dist-badge').textContent = distTxt;
+    }
+    if (worldRefs.waypointBeam) worldRefs.waypointBeam.visible = false;
+    return;
+  }
   const locName = physics.getDistrictName(focusPos.x, focusPos.z);
   if (locName !== _lastLocName) {
     _lastLocName = locName;
@@ -3111,6 +3236,11 @@ function checkInteractables() {
 
   if (bestPickup) {
     activeAction = { kind: 'pickup', ref: bestPickup, label: bestPickup.label };
+  } else if (gameMode === 'real_khartoum') {
+    const veh = vehicles.findNearest(state.pos, 4.8);
+    if (veh) {
+      activeAction = { kind: 'vehicle', ref: veh, label: `قيادة ${veh.name}` };
+    }
   } else {
     // 2. Check Safe House Interactive Stations (Beds, Gate, Generator, Mission Desk, Wardrobe)
     const houseAct = safeHouse.findNearbyAction(state.pos);
@@ -3934,6 +4064,16 @@ function drawMinimap(elapsed) {
   if (elapsed - lastMap < (isTouch ? 0.16 : 0.08)) return;
   lastMap = elapsed;
   const focus = vehicles.activeVehicle ? vehicles.activeVehicle.mesh.position : state.pos;
+  if (gameMode === 'real_khartoum') {
+    cityStreamer.drawRealMinimap(mapC, {
+      playerPos: focus,
+      playerYaw: state.yaw,
+      vehicles: vehicles.vehicles.filter((v) => v !== vehicles.activeVehicle),
+      customWaypoint: state.customWaypoint,
+      allFriends: coop.connected ? coop.getAllFriendPositions() : []
+    });
+    return;
+  }
   drawGtaMinimap(mapC, {
     playerPos: focus,
     playerYaw: state.yaw,
@@ -3990,7 +4130,42 @@ function startGame(mode = 'story', enableSplit = false) {
   phase = 'play';
   weaponRig.visible = !state.thirdPerson;
 
-  if (gameMode === 'endless') {
+  const isRealWorld = (gameMode === 'real_khartoum');
+  storyWorldRoot.visible = !isRealWorld;
+  const storyFt = document.getElementById('story-ft-bar');
+  const realFt = document.getElementById('real-ft-bar');
+  const summonBtn = document.getElementById('btn-summon-cars');
+  if (storyFt) storyFt.style.display = isRealWorld ? 'none' : 'flex';
+  if (realFt) realFt.style.display = isRealWorld ? 'flex' : 'none';
+  if (summonBtn) summonBtn.style.display = isRealWorld ? 'inline-block' : 'none';
+
+  if (isRealWorld) {
+    monsters.clearAll();
+    for (const p of pickups) { p.collected = true; if (p.mesh) p.mesh.visible = false; }
+    weather.setTime(15.2);
+    state.cash = Math.max(state.cash, 2000);
+    state.pos.set(0, 1.72, 0);
+    state.yaw = 0;
+    state.pitch = 0;
+    gtaMapView.camX = 0;
+    gtaMapView.camZ = 0;
+    gtaMapView.zoom = 1.0;
+    cityStreamer.enable(0, 0);
+    realGeo.setActive(true);
+    camera.far = isTouch ? 450 : 720;
+    camera.updateProjectionMatrix();
+    summonRealWorldFleetAround(0, 0);
+    document.getElementById('chapter-badge').textContent = 'الخرطوم الحقيقية 1:1';
+    document.getElementById('obj-text').textContent = 'استكشف كامل ولاية الخرطوم بشوارعها ومبانيها الحقيقية — افتح الخريطة [Start/Tab] للانتقال لأي حي!';
+    showSub(
+      'الخرطوم الحقيقية 1:1 — البث الجغرافي الحيّ',
+      'أنت الآن في حي النصر مربع 26 (15.579°N, 32.640°E) — سياراتك (GT ولاندكروزر وهايلوكس وركشة) جاهزة بجانبك! افتح الخريطة للانتقال الفوري لأي منطقة في الخرطوم وبحري وأم درمان.',
+      7500,
+      false
+    );
+  } else if (gameMode === 'endless') {
+    cityStreamer.disable();
+    realGeo.setActive(false);
     weather.setTime(22.0);
     physics.setMugranUnlocked(true);
     physics.setBridgeUnlocked(true);
@@ -4007,6 +4182,8 @@ function startGame(mode = 'story', enableSplit = false) {
     state.cash = 250;
     startEndlessWave(1);
   } else {
+    cityStreamer.disable();
+    realGeo.setActive(false);
     weather.setTime(15.5); // Start at Golden Khartoum Afternoon (15:30)!
     updateMissionHUD();
     const m1 = MAIN_MISSIONS[1];
@@ -4089,6 +4266,7 @@ document.getElementById('btn-resume').onclick = () => {
     showToast(`تم استئناف القصة من المهمة ${sv.mission}/15`, '#86efac');
   }
 };
+document.getElementById('btn-real-khartoum').onclick = () => startGame('real_khartoum', false);
 document.getElementById('btn-play').onclick = () => { clearStorySave(); startGame('story'); };
 document.getElementById('btn-splitscreen').onclick = () => { clearStorySave(); startGame('story', true); };
 document.getElementById('btn-endless').onclick = () => startGame('endless', false);
@@ -4352,7 +4530,7 @@ function animate() {
             dirty = true;
           }
           if (pad.r2Held) { gtaMapView.zoom = Math.min(3.0, gtaMapView.zoom + 1.4 * dt); dirty = true; }
-          if (pad.l2Held) { gtaMapView.zoom = Math.max(1.0, gtaMapView.zoom - 1.4 * dt); dirty = true; }
+          if (pad.l2Held) { gtaMapView.zoom = Math.max(gameMode === 'real_khartoum' ? 0.12 : 1.0, gtaMapView.zoom - 1.4 * dt); dirty = true; }
           if (pad.confirm) {
             state.customWaypoint = new THREE.Vector3(gtaMapCursor.x, 1.0, gtaMapCursor.z);
             audio.playClick();
@@ -4521,9 +4699,13 @@ function animate() {
     checkInteractables();
 
     // Update Living Street Citizens + Mission 2 Rescue Escort (Salem)!
-    // Open-World Activities Tick (Races, Taxi, Airdrops, Speed Traps & Drift Combo!)
-    activities.update(dt, elapsed, focusPos, vehicles.activeVehicle, !!(keys['Space'] || (pad && pad.handbrakeHeld)));
-    livingCity.update(dt, elapsed, focusPos, isNightNow, vehicles.activeVehicle, safeHouse);
+    if (gameMode === 'real_khartoum') {
+      cityStreamer.update(elapsed, focusPos, false);
+      realGeo.update(elapsed, focusPos, isNightNow, weather, scene);
+    } else {
+      activities.update(dt, elapsed, focusPos, vehicles.activeVehicle, !!(keys['Space'] || (pad && pad.handbrakeHeld)));
+      livingCity.update(dt, elapsed, focusPos, isNightNow, vehicles.activeVehicle, safeHouse);
+    }
 
     // Mission 14 Grand Return Race Countdown (120s across bridges to Al-Mugran!)
     if (gameMode === 'story' && state.mission === 14 && state.raceTimer > 0) {
@@ -4540,29 +4722,31 @@ function animate() {
       }
     }
 
-    traffic.update(dt, focusPos, vehicles.vehicles, isNightNow);
-    if (splitScreen) {
-      player2.update(dt, elapsed, focusPos, pickups, isNightNow);
-    }
-
-    citizens.update(
-      dt, elapsed, focusPos, isNightNow, !!vehicles.activeVehicle, safeHouse,
-      () => {
-        audio.play('mission_complete', { volume: 0.95 });
-        addCash(MAIN_MISSIONS[3].rewardCp, 'تم إنقاذ المهندس سالم وإيصاله للمنزل الآمن');
-        broadcastStoryEvent({ type: 'salem_saved', by: getPlayerName() });
-        if (gameMode === 'story' && state.mission === 3) advanceToMission(4, true);
-      },
-      () => {
-        audio.play('mission_complete', { volume: 0.95 });
-        addCash(MAIN_MISSIONS[5].rewardCp, 'تم إنقاذ د. سلمى وإيصالها للمنزل الآمن');
-        broadcastStoryEvent({ type: 'salma_saved', by: getPlayerName() });
-        if (gameMode === 'story' && state.mission === 5) advanceToMission(6, true);
+    if (gameMode !== 'real_khartoum') {
+      traffic.update(dt, focusPos, vehicles.vehicles, isNightNow);
+      if (splitScreen) {
+        player2.update(dt, elapsed, focusPos, pickups, isNightNow);
       }
-    );
 
-    if (gameMode === 'story') updateChapter4Siege(dt, elapsed);
-    else updateEndlessMode(dt);
+      citizens.update(
+        dt, elapsed, focusPos, isNightNow, !!vehicles.activeVehicle, safeHouse,
+        () => {
+          audio.play('mission_complete', { volume: 0.95 });
+          addCash(MAIN_MISSIONS[3].rewardCp, 'تم إنقاذ المهندس سالم وإيصاله للمنزل الآمن');
+          broadcastStoryEvent({ type: 'salem_saved', by: getPlayerName() });
+          if (gameMode === 'story' && state.mission === 3) advanceToMission(4, true);
+        },
+        () => {
+          audio.play('mission_complete', { volume: 0.95 });
+          addCash(MAIN_MISSIONS[5].rewardCp, 'تم إنقاذ د. سلمى وإيصالها للمنزل الآمن');
+          broadcastStoryEvent({ type: 'salma_saved', by: getPlayerName() });
+          if (gameMode === 'story' && state.mission === 5) advanceToMission(6, true);
+        }
+      );
+
+      if (gameMode === 'story') updateChapter4Siege(dt, elapsed);
+      else if (gameMode === 'endless') updateEndlessMode(dt);
+    }
     updateWaypointAndLocation();
 
     // Authoritative Monster Sync: Guest smoothly renders Host's monsters; Host/Solo/Split-Screen runs AI!

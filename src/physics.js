@@ -16,6 +16,12 @@ export class PhysicsWorld {
     this.omdurmanUnlocked = false;  // Unlocks Mission 7 (Old Omdurman, Shambat Bridge & Omdurman North)
     this.safeGateClosed = false;
 
+    // V25 Real 1:1 Greater Khartoum Free-World Mode + Spatial Hash Grid (O(1) collision for 10,000+ buildings!)
+    this.freeWorldMode = false;
+    this.gridCellSize = 24;
+    this.chunkColliders = new Map(); // chunkKey -> Array<{minX,maxX,minZ,maxZ}>
+    this.spatialGrid = new Map();    // "gx,gz" -> Array<{minX,maxX,minZ,maxZ}>
+
     // 20 Connected Greater Khartoum Districts + 5 Driveable Bridges (~3.5x larger map!)
     this.zones = {
       nile:            { minX: -12.0,  maxX: 12.0,   minZ: -206.0, maxZ: 96.0 },
@@ -90,6 +96,64 @@ export class PhysicsWorld {
     });
   }
 
+  setFreeWorldMode(enabled) {
+    this.freeWorldMode = !!enabled;
+  }
+
+  _gridKey(gx, gz) { return `${gx},${gz}`; }
+
+  setChunkColliders(chunkKey, boxes) {
+    this.removeChunkColliders(chunkKey);
+    if (!boxes || boxes.length === 0) return;
+    this.chunkColliders.set(chunkKey, boxes);
+    const cs = this.gridCellSize;
+    for (let i = 0; i < boxes.length; i++) {
+      const b = boxes[i];
+      const gx0 = Math.floor(b.minX / cs);
+      const gx1 = Math.floor(b.maxX / cs);
+      const gz0 = Math.floor(b.minZ / cs);
+      const gz1 = Math.floor(b.maxZ / cs);
+      for (let gx = gx0; gx <= gx1; gx++) {
+        for (let gz = gz0; gz <= gz1; gz++) {
+          const k = this._gridKey(gx, gz);
+          let arr = this.spatialGrid.get(k);
+          if (!arr) { arr = []; this.spatialGrid.set(k, arr); }
+          arr.push(b);
+        }
+      }
+    }
+  }
+
+  removeChunkColliders(chunkKey) {
+    const old = this.chunkColliders.get(chunkKey);
+    if (!old) return;
+    this.chunkColliders.delete(chunkKey);
+    const oldSet = new Set(old);
+    const cs = this.gridCellSize;
+    for (let i = 0; i < old.length; i++) {
+      const b = old[i];
+      const gx0 = Math.floor(b.minX / cs);
+      const gx1 = Math.floor(b.maxX / cs);
+      const gz0 = Math.floor(b.minZ / cs);
+      const gz1 = Math.floor(b.maxZ / cs);
+      for (let gx = gx0; gx <= gx1; gx++) {
+        for (let gz = gz0; gz <= gz1; gz++) {
+          const k = this._gridKey(gx, gz);
+          const arr = this.spatialGrid.get(k);
+          if (!arr) continue;
+          const kept = arr.filter((item) => !oldSet.has(item));
+          if (kept.length === 0) this.spatialGrid.delete(k);
+          else this.spatialGrid.set(k, kept);
+        }
+      }
+    }
+  }
+
+  clearAllChunkColliders() {
+    this.chunkColliders.clear();
+    this.spatialGrid.clear();
+  }
+
   _getActiveZones() {
     const list = [
       this.zones.nile,
@@ -154,6 +218,36 @@ export class PhysicsWorld {
   resolveHorizontal(x, z, radius = 0.52, ignoreObstacles = false) {
     let rx = x;
     let rz = z;
+
+    // V25 Real 1:1 Khartoum Mode: Infinite Open State + Fast O(1) Spatial Hash Grid Collisions!
+    if (this.freeWorldMode) {
+      // Soft Khartoum State outer safety bounds (~48km x 48km)
+      rx = Math.max(-24000, Math.min(24000, rx));
+      rz = Math.max(-24000, Math.min(24000, rz));
+      if (!ignoreObstacles && this.spatialGrid.size > 0) {
+        const cs = this.gridCellSize;
+        for (let pass = 0; pass < 2; pass++) {
+          const gx0 = Math.floor((rx - radius) / cs);
+          const gx1 = Math.floor((rx + radius) / cs);
+          const gz0 = Math.floor((rz - radius) / cs);
+          const gz1 = Math.floor((rz + radius) / cs);
+          for (let gx = gx0; gx <= gx1; gx++) {
+            for (let gz = gz0; gz <= gz1; gz++) {
+              const cell = this.spatialGrid.get(this._gridKey(gx, gz));
+              if (!cell) continue;
+              for (let i = 0; i < cell.length; i++) {
+                const b = cell[i];
+                if (rx + radius < b.minX || rx - radius > b.maxX || rz + radius < b.minZ || rz - radius > b.maxZ) continue;
+                const out = this._pushOutOfBox(rx, rz, b, radius);
+                rx = out.x;
+                rz = out.z;
+              }
+            }
+          }
+        }
+      }
+      return { x: rx, z: rz };
+    }
 
     const activeZones = this._getActiveZones();
     let insideAny = false;
