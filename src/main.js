@@ -583,27 +583,44 @@ const coop = new CoopManager(scene, textures, {
       }
     }
   },
-  onStatus: (status, code) => {
+  onStatus: (status, code, reason = '') => {
     const msg = document.getElementById('coop-msg');
     const tag = document.getElementById('room-tag');
-    if (status === 'connecting') msg.textContent = `جاري الاتصال بالغرفة ${code}...`;
-    else if (status === 'hosting') {
+    if (status === 'connecting') {
+      msg.style.color = '#fde047';
+      msg.textContent = `جاري الاتصال بخادم الغرف (${code})...`;
+    } else if (status === 'handshaking') {
+      msg.style.color = '#7dd3fc';
+      msg.textContent = `جاري ربط الاتصال المباشر مع الغرفة ${code} (انتظر ثوانٍ)...`;
+    } else if (status === 'hosting') {
+      msg.style.color = '#86efac';
+      msg.textContent = `تم فتح الغرفة ${code} — في انتظار شريكك`;
       tag.style.display = 'inline';
-      tag.textContent = `غرفة ${code}`;
-      showSub('اللعب الجماعي أونلاين', `أرسل الكود (${code}) لصديقك لينضم إليك في منزلك الآمن ومهمات الخرطوم.`, 6800);
+      tag.textContent = `غرفة ${code} • بانتظار شريكك`;
+      showSub('اللعب الجماعي أونلاين', `أرسل الكود (${code}) لصديقك — سيظهر أمامك مباشرة عند انضمامه.`, 7000);
     } else if (status === 'connected') {
+      msg.style.color = '#86efac';
+      msg.textContent = `تم الاتصال بالغرفة ${code} بنجاح!`;
       tag.style.display = 'inline';
       tag.textContent = `غرفة ${code} • متصل`;
-      showSub('انضم شريكك', 'يمكنكما التشارك في المنزل الآمن، النوم معاً حتى الصباح، وتنفيذ المهمات!', 6000);
+      showSub('انضم شريكك!', 'شريكك الآن معك في شارع النيل — ابحث عن العلامة الخضراء فوق رأسه وعلى الرادار.', 6200);
+      // Immediately send our current position & name so both players appear instantly!
+      coop.lastSend = -1;
+      coop.sendTransform(
+        0, state.pos, state.yaw, state.flashOn, state.hp, state.maxHp,
+        state.kills, state.cash, state.downed, !!vehicles.activeVehicle, state.crouch, getPlayerName()
+      );
       if (coop.isHost && gameMode === 'story') {
         coop.sendChapter(state.mission, state.beaconCharge, state.siegeStarted);
         coop.sendTime(weather.timeHours);
+        coop.sendGate(safeHouse.gateOpen);
       }
     } else if (status === 'disconnected') {
       tag.textContent = `غرفة ${code} • منفصل`;
       showSub('تنبيه الشبكة', 'انفصل شريكك عن الغرفة — يمكنك إكمال اللعب وحدك.', 3500);
     } else if (status === 'error') {
-      msg.textContent = 'تعذر الاتصال بالغرفة — تأكد من الكود أو ابدأ فردياً.';
+      msg.style.color = '#fca5a5';
+      msg.textContent = reason || 'تعذر الاتصال بالغرفة — تأكد من الكود وحاول مجدداً.';
     }
   },
   onChapterSync: (ch, charge, siegeStarted) => {
@@ -1846,7 +1863,7 @@ function updateDriving(dt, elapsed, pad) {
       lastVehNet = elapsed;
       coop.sendVehicle(vehState.id, vehState.pos.x, vehState.pos.z, vehState.rotY);
     }
-    coop.sendTransform(elapsed, state.pos, state.yaw, true, state.hp, state.kills, state.cash, false, true);
+    coop.sendTransform(elapsed, state.pos, state.yaw, true, state.hp, state.maxHp, state.kills, state.cash, false, true, false, getPlayerName());
   }
 }
 
@@ -1877,7 +1894,7 @@ function updatePlayer(dt, elapsed, pad) {
       showToast('عدت إلى المعركة بجانب شريكك', '#86efac');
       updateHUD();
     }
-    coop.sendTransform(elapsed, state.pos, state.yaw, false, 0, state.kills, state.cash, true, false);
+    coop.sendTransform(elapsed, state.pos, state.yaw, false, 0, state.maxHp, state.kills, state.cash, true, false, false, getPlayerName());
     return;
   }
 
@@ -2069,7 +2086,7 @@ function updatePlayer(dt, elapsed, pad) {
   });
 
   flashlight.intensity = state.flashOn ? 68 : 0;
-  coop.sendTransform(elapsed, state.pos, state.yaw, state.flashOn, state.hp, state.kills, state.cash, state.downed, false);
+  coop.sendTransform(elapsed, state.pos, state.yaw, state.flashOn, state.hp, state.maxHp, state.kills, state.cash, state.downed, false, state.crouch, getPlayerName());
 }
 
 // ==================== RADAR MINIMAP ====================
@@ -2265,7 +2282,15 @@ document.getElementById('btn-host').onclick = () => coop.host(() => startGame('s
 document.getElementById('btn-join').onclick = () => {
   const code = document.getElementById('join-code').value.trim();
   if (code.length !== 4) { document.getElementById('coop-msg').textContent = 'أدخل كود الغرفة المكوّن من 4 أرقام.'; return; }
-  coop.join(code, () => startGame('story'));
+  coop.join(code, () => {
+    // Spawn Guest facing Host right outside the Safe House so both see each other immediately!
+    state.pos.set(5.0, 1.72, 7.5);
+    state.yaw = -2.27;
+    state.pitch = 0;
+    startGame('story');
+    coop.lastSend = -1;
+    coop.sendTransform(0, state.pos, state.yaw, state.flashOn, state.hp, state.maxHp, state.kills, state.cash, false, false, false, getPlayerName());
+  });
 };
 
 document.getElementById('fs-btn').onclick = () => {
@@ -2470,12 +2495,30 @@ function animate() {
     fpsT = now;
     if (phase === 'play') {
       document.getElementById('hud-clock').textContent = weather.getFormattedClock();
+      if (coop.connected) {
+        const fp = coop.getFriendPos();
+        const lp = vehicles.activeVehicle ? vehicles.activeVehicle.mesh.position : state.pos;
+        const fd = fp ? Math.round(Math.hypot(fp.x - lp.x, fp.z - lp.z)) : 0;
+        const tagEl = document.getElementById('room-tag');
+        if (tagEl) {
+          tagEl.style.display = 'inline';
+          tagEl.textContent = `غرفة ${coop.roomCode} • ${coop.friendStats.name} (${fd}م)`;
+        }
+      }
     }
   }
 
   const isNightNow = weather.isNight();
   updateWorldAmbience(worldRefs, elapsed, isNightNow);
   safeHouse.update(dt);
+  if (phase === 'play' && coop.connected) {
+    const fFocus = vehicles.activeVehicle ? vehicles.activeVehicle.mesh.position : state.pos;
+    coop.update(dt, fFocus);
+    // Keep sending position heartbeat even while shop/mission/sleep modal is open!
+    if (shopOpen || noteOpen || missionModalOpen || padModalOpen || state.sleeping) {
+      coop.sendTransform(elapsed, state.pos, state.yaw, state.flashOn, state.hp, state.maxHp, state.kills, state.cash, state.downed, !!vehicles.activeVehicle, state.crouch, getPlayerName());
+    }
+  }
 
   for (let i = 0; i < pickups.length; i++) {
     const p = pickups[i];
