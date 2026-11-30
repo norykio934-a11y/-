@@ -8,7 +8,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="الأصداء 3D" />
-  <title>الأصداء: الخرطوم 00:00 — المحرك السينمائي V9.0</title>
+  <title>الأصداء: الخرطوم 00:00 — توسعة شرق النيل V11.0</title>
   <link rel="manifest" href="/manifest.json" />
   <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png" />
   <link rel="apple-touch-icon" href="/icons/icon-192.png" />
@@ -50,6 +50,7 @@
   </div>
   <div id="hitmarker"></div>
   <div id="combat-toast"></div>
+  <div id="mission-banner"><div class="mb-sub">اكتملت المهمة</div><div class="mb-title" id="mb-title"></div><div class="mb-reward" id="mb-reward"></div></div>
   <div id="interact-prompt">[E] تفاعل</div>
 
   <!-- Clean AAA Realistic HUD (SVG Icons — Zero Emojis) -->
@@ -67,7 +68,7 @@
           <span id="weather-badge">سماء صافية</span>
         </div>
         <div class="m-c">
-          <span>الشرائط <b id="c-notes">0/4</b></span>
+          <span>التسجيلات <b id="c-notes">0/8</b></span>
           <span>الأصداء <b id="c-kills">0</b></span>
           <span>قنابل <b id="c-nades">2</b></span>
           <span>إسعاف <b id="c-meds">2</b></span>
@@ -78,6 +79,7 @@
         <div class="panel sys-strip">
           <span class="clock-pill" id="hud-clock">15:30 عصراً</span>
           <span class="cash-pill"><b id="cash-val">150</b> CP</span>
+          <button class="hud-btn" id="open-map-btn" type="button">الخريطة [Tab]</button>
           <button class="hud-btn" id="open-missions-btn" type="button">المهمات [M]</button>
           <button class="hud-btn" id="open-shop-btn" type="button">المتجر [B]</button>
           <button class="hud-btn alt" id="ts-hud-btn" type="button" title="شق الزمن [T]">الزمن [T]</button>
@@ -93,6 +95,7 @@
         </div>
 
         <!-- Side Mission Timer Pill -->
+        <div id="race-pill" style="display:none;">سباق العودة إلى المقرن: 95ث</div>
         <div id="side-mission-pill" style="display:none;"></div>
 
         <!-- Chapter 4: Beacon Charge Progress -->
@@ -299,7 +302,7 @@
           </div>
         </div>
         <p class="game-sub">
-          استكشف شوارع الخرطوم في دورة <b>نهار وغروب وليل حقيقية</b> مع مواطنين وحركة في الشوارع. أدر قاعدتك في <b>منزلك الآمن بحوش النيل</b> (بوابة حديدية، سرير لك ولسرير لشريكك للنوم الجماعي حتى الصباح، مرآب صيانة، وطاولة مهمات)، نفّذ مهمات الإنقاذ والإمدادات والتسلل، قُد البوكس والركشة، ونجُ مع صديقك أونلاين.
+          استكشف شوارع الخرطوم في دورة <b>نهار وغروب وليل حقيقية</b> مع مواطنين وحركة في الشوارع. أدر قاعدتك في <b>منزلك الآمن بحي النصر مربع 26 — شرق النيل (15°34'44"N 32°38'24"E)</b> (بوابة حديدية، سرير لك ولسرير لشريكك للنوم الجماعي حتى الصباح، مرآب صيانة، وطاولة مهمات)، نفّذ مهمات الإنقاذ والإمدادات والتسلل، قُد البوكس والركشة، ونجُ مع صديقك أونلاين.
         </p>
         <div class="status-strip-row">
           <span class="career-strip" id="career-strip">أعلى رصيد: 0 CP • الأصداء: 0</span>
@@ -320,7 +323,8 @@
           <button class="q-btn" id="q-ultra" type="button">Ultra ظلال</button>
         </div>
 
-        <button class="btn-primary" id="btn-play" type="button">بدء الحملة الواقعية (منزلك + 5 مهمات)</button>
+        <button class="btn-primary" id="btn-resume" type="button" style="display:none;">متابعة القصة المحفوظة (المهمة 1/10)</button>
+        <button class="btn-primary" id="btn-play" type="button">بدء طور القصة الكامل (10 مهمات — 3 فصول)</button>
         <button class="btn-endless" id="btn-endless" type="button">طور البقاء اللانهائي — موجات المقرن</button>
 
         <div class="row">
@@ -352,6 +356,20 @@
         <button class="btn-sec btn-auto" id="close-lb-modal" type="button">إغلاق</button>
       </div>
       <div id="lb-list" class="lb-list"></div>
+    </div>
+  </div>
+
+  <!-- Expandable 7-District Khartoum & Omdurman Tactical Map Modal -->
+  <div id="map-modal">
+    <div class="shop-card" style="max-width:740px;">
+      <div class="shop-head">
+        <div>
+          <div class="shop-title">الخريطة التكتيكية — شرق النيل، الخرطوم، توتي، وأم درمان (11 منطقة)</div>
+          <div class="shop-sub">الأزرق: الهدف الحالي • الأخضر: المنزل الآمن وشريكك • الأصفر: المركبات • الأحمر: الأصداء</div>
+        </div>
+        <button class="btn-sec btn-auto" id="close-map-modal" type="button">إغلاق [Tab]</button>
+      </div>
+      <canvas id="full-map-canvas" width="680" height="420" style="width:100%;height:auto;border-radius:8px;border:1px solid rgba(204,164,96,0.35);display:block;"></canvas>
     </div>
   </div>
 

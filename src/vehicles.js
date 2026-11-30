@@ -21,12 +21,22 @@ export class VehicleManager {
   }
 
   _spawnInitialFleet() {
-    // 1. Sudanese White Toyota Hilux Pickup (بوكس هايلوكس) right near Start on Nile St!
-    this.spawnVehicle('hilux', 'بوكس هايلوكس (4x4)', 3.6, -4, Math.PI, 0xe2e6ec);
-    // 2. Classic Sudanese Red Raksha (ركشة سودانية) near Souq Al-Arabi entrance!
-    this.spawnVehicle('raksha', 'ركشة الخرطوم الحمراء', -3.6, -46, Math.PI - 0.15, 0xdc2626);
-    // 3. Tactical Grey Hilux Pickup near Museum & Tuti Bridge ramp!
-    this.spawnVehicle('hilux', 'بوكس طوارئ كبري توتي', 3.4, -144, Math.PI + 0.1, 0x475569);
+    // 1. Your White Toyota Hilux 4x4 parked right outside your Al-Nasr Block 26 Safe House!
+    this.spawnVehicle('hilux', 'بوكس هايلوكس — حي النصر (4x4)', 235.5, -2.5, -Math.PI / 2, 0xe2e6ec);
+    // 2. Red Sudanese Raksha in Souq 6 Haj Yousif
+    this.spawnVehicle('raksha', 'ركشة سوق ستة الحاج يوسف', 224.0, -56.0, 0, 0xdc2626);
+    // 3. East Nile Hospital Emergency Hilux (Al-Fayhaa)
+    this.spawnVehicle('hilux', 'بوكس طوارئ مستشفى شرق النيل', 162.0, 22.0, -Math.PI / 2, 0xdce4ec);
+    // 4. Nile Street Khartoum Pickup
+    this.spawnVehicle('hilux', 'بوكس شارع النيل', 3.6, -16.0, Math.PI, 0xcbd5e1);
+    // 5. Souq Al-Arabi Red Raksha
+    this.spawnVehicle('raksha', 'ركشة السوق العربي', -3.6, -46.0, Math.PI - 0.15, 0xdc2626);
+    // 6. Museum & Tuti Bridge Grey Hilux
+    this.spawnVehicle('hilux', 'بوكس طوارئ كبري توتي', 3.4, -144.0, Math.PI + 0.1, 0x475569);
+    // 7. University of Khartoum Navy Hilux
+    this.spawnVehicle('hilux', 'بوكس جامعة الخرطوم', 20.0, 56.0, -Math.PI / 2, 0x1e3a5f);
+    // 8. Old Omdurman Sand Desert Patrol Hilux (Ready for Mission 9 Return Race!)
+    this.spawnVehicle('hilux', 'بوكس دورية أم درمان', -240.0, -142.0, Math.PI / 2, 0xb89f78);
   }
 
   spawnVehicle(kind, name, x, z, rotY, colorHex) {

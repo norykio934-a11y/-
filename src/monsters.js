@@ -83,14 +83,19 @@ export class MonsterManager {
     return this.monsters.find((m) => m.kind === 'boss' && !m.dead) || null;
   }
 
+  getWarden() {
+    return this.monsters.find((m) => m.kind === 'warden' && !m.dead) || null;
+  }
+
   spawn(kind, x, z) {
     const isBoss = kind === 'boss';
+    const isWarden = kind === 'warden';
     const isMimic = kind === 'mimic';
     const isImpostor = kind === 'impostor';
-    const s = isBoss ? 1.78 : (isMimic ? 1.08 : 1.02);
-    const skin = isBoss ? this.bossMat : (isImpostor ? this.impostorJacketMat : (isMimic ? this.mimicMat : this.stalkerMat));
-    const eyeHex = isBoss ? 0xff2a2a : (isImpostor ? 0xffd166 : (isMimic ? 0x38bdf8 : 0xffbe33));
-    const eyeGlow = isBoss ? this.tex.glowRed : (isMimic ? this.tex.glowCyan : this.tex.glowGold);
+    const s = isBoss ? 1.78 : (isWarden ? 1.44 : (isMimic ? 1.08 : 1.02));
+    const skin = (isBoss || isWarden) ? this.bossMat : (isImpostor ? this.impostorJacketMat : (isMimic ? this.mimicMat : this.stalkerMat));
+    const eyeHex = isBoss ? 0xff2a2a : (isWarden ? 0x38bdf8 : (isImpostor ? 0xffd166 : (isMimic ? 0x38bdf8 : 0xffbe33)));
+    const eyeGlow = isBoss ? this.tex.glowRed : ((isMimic || isWarden) ? this.tex.glowCyan : this.tex.glowGold);
 
     const root = new THREE.Group();
     root.position.set(x, 0, z);
@@ -172,7 +177,7 @@ export class MonsterManager {
     headGroup.add(eL, eR);
     addGlowSprite(headGroup, eyeGlow, isBoss ? 2.6 : 1.15, 0, 0.04 * s, 0.25 * s);
 
-    if (isBoss || isMimic) {
+    if (isBoss || isWarden || isMimic) {
       [-1, 1].forEach((side) => {
         const horn = new THREE.Mesh(new THREE.ConeGeometry(0.068 * s, (isBoss ? 0.56 : 0.28) * s, 6), this.boneMat);
         horn.position.set(side * 0.2 * s, 0.24 * s, -0.02 * s);
@@ -239,14 +244,14 @@ export class MonsterManager {
 
     this.scene.add(root);
 
-    const maxHp = isBoss ? 980 : (isImpostor ? 175 : (isMimic ? 125 : 90));
+    const maxHp = isBoss ? 1050 : (isWarden ? 520 : (isImpostor ? 175 : (isMimic ? 125 : 90)));
     const monster = {
       kind, mesh: root, bodyPivot, headGroup, armL, armR, legL, legR,
       hpBg, hpBar, bodyHit, headHit, scale: s,
       hp: maxHp, maxHp,
-      speed: isBoss ? 4.85 : (isImpostor ? 5.85 : (isMimic ? 5.6 : 5.0)),
-      dmg: isBoss ? 25 : (isImpostor ? 18 : (isMimic ? 15 : 12)),
-      cashReward: isBoss ? 500 : (isImpostor ? 140 : (isMimic ? 90 : 60)),
+      speed: isBoss ? 4.85 : (isWarden ? 5.55 : (isImpostor ? 5.85 : (isMimic ? 5.6 : 5.0))),
+      dmg: isBoss ? 25 : (isWarden ? 21 : (isImpostor ? 18 : (isMimic ? 15 : 12))),
+      cashReward: isBoss ? 500 : (isWarden ? 320 : (isImpostor ? 140 : (isMimic ? 90 : 60))),
       walkPhase: Math.random() * 6,
       atkCd: 0, atkAnim: 0, blinkCd: 3.6, growlCd: 3 + Math.random() * 5,
       flinch: 0, enraged: false, dead: false, deathTimer: 0
@@ -354,7 +359,7 @@ export class MonsterManager {
 
       m.headGroup.rotation.z = Math.sin(elapsed * (m.kind === 'mimic' || m.kind === 'impostor' ? 16 : 7.5) + m.walkPhase) * 0.14;
 
-      const aggro = (m.kind === 'boss' || m.kind === 'impostor') ? 175 : 48;
+      const aggro = (m.kind === 'boss' || m.kind === 'warden' || m.kind === 'impostor') ? 175 : 48;
       if (dist < aggro) {
         m.growlCd -= mdt;
         if (m.growlCd <= 0 && dist < 26) {
@@ -387,7 +392,9 @@ export class MonsterManager {
 
         // Monsters respect your Safe House sanctuary and cannot enter!
         if (safeHouse && safeHouse.isInsideSafeZone(playerPos.x, playerPos.z)) {
-          if (pos.x > 10.2 && pos.z > -3 && pos.z < 23) pos.x -= 3.5 * mdt;
+          if (pos.x > safeHouse.bounds.minX - 1.8 && pos.x < safeHouse.bounds.maxX + 1.5 && pos.z > safeHouse.bounds.minZ - 2 && pos.z < safeHouse.bounds.maxZ + 2) {
+            pos.x -= 3.5 * mdt;
+          }
           continue;
         }
         const stopDist = m.kind === 'boss' ? 2.9 : 1.9;
@@ -398,7 +405,7 @@ export class MonsterManager {
           const stepZ = (dz / dist) * m.speed * mdt;
           let targetX = pos.x + stepX;
           let targetZ = pos.z + stepZ;
-          if (safeHouse && safeHouse.isInsideSafeZone(targetX, targetZ)) targetX = 10.6;
+          if (safeHouse && safeHouse.isInsideSafeZone(targetX, targetZ)) targetX = safeHouse.bounds.minX - 1.2;
           const resolved = this.physics.resolveHorizontal(targetX, targetZ, 0.55);
           pos.x = resolved.x;
           pos.z = resolved.z;

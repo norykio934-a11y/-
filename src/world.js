@@ -1,5 +1,5 @@
-import { createNileWaterMaterial } from './graphics.js';
 import * as THREE from 'three';
+import { createNileWaterMaterial } from './graphics.js';
 
 function loadTex(loader, path, { repeatX = 1, repeatY = 1, srgb = true } = {}) {
   const tex = loader.load(path);
@@ -16,13 +16,15 @@ function loadTex(loader, path, { repeatX = 1, repeatY = 1, srgb = true } = {}) {
 export function loadAllTextures() {
   const loader = new THREE.TextureLoader();
   return {
-    asphaltAlbedo: loadTex(loader, '/textures/asphalt_albedo.jpg', { repeatX: 1, repeatY: 26, srgb: true }),
-    asphaltNormal: loadTex(loader, '/textures/asphalt_normal.png', { repeatX: 1, repeatY: 26, srgb: false }),
-    asphaltRough:  loadTex(loader, '/textures/asphalt_roughness.jpg', { repeatX: 1, repeatY: 26, srgb: false }),
+    asphaltAlbedo: loadTex(loader, '/textures/asphalt_albedo.jpg', { repeatX: 1, repeatY: 34, srgb: true }),
+    asphaltNormal: loadTex(loader, '/textures/asphalt_normal.png', { repeatX: 1, repeatY: 34, srgb: false }),
+    asphaltRough:  loadTex(loader, '/textures/asphalt_roughness.jpg', { repeatX: 1, repeatY: 34, srgb: false }),
     bridgeAlbedo:  loadTex(loader, '/textures/asphalt_albedo.jpg', { repeatX: 1, repeatY: 12, srgb: true }),
-    sandGround:    loadTex(loader, '/textures/sand_ground.jpg', { repeatX: 6, repeatY: 6, srgb: true }),
+    sandGround:    loadTex(loader, '/textures/sand_ground.jpg', { repeatX: 7, repeatY: 7, srgb: true }),
     kushStone:     loadTex(loader, '/textures/kush_stone.jpg', { repeatX: 1, repeatY: 3, srgb: true }),
-    curbAlbedo:    loadTex(loader, '/textures/curb_albedo.jpg', { repeatX: 48, repeatY: 1, srgb: true }),
+    omdurmanClay:  loadTex(loader, '/textures/omdurman_clay.jpg', { repeatX: 3, repeatY: 2, srgb: true }),
+    uniFacade:     loadTex(loader, '/textures/university_facade.jpg', { repeatX: 3, repeatY: 1, srgb: true }),
+    curbAlbedo:    loadTex(loader, '/textures/curb_albedo.jpg', { repeatX: 60, repeatY: 1, srgb: true }),
     bldg1Albedo:   loadTex(loader, '/textures/building_albedo_1.jpg', { srgb: true }),
     bldg1Emissive: loadTex(loader, '/textures/building_emissive_1.jpg', { srgb: true }),
     bldg2Albedo:   loadTex(loader, '/textures/building_albedo_2.jpg', { srgb: true }),
@@ -35,9 +37,17 @@ export function loadAllTextures() {
     signTuti:      loadTex(loader, '/textures/sign_tuti.jpg', { srgb: true }),
     signMuseum:    loadTex(loader, '/textures/sign_museum.jpg', { srgb: true }),
     signTutiIsl:   loadTex(loader, '/textures/sign_tuti_island.jpg', { srgb: true }),
+    signUniversity:loadTex(loader, '/textures/sign_university.jpg', { srgb: true }),
+    signBurjPlaza: loadTex(loader, '/textures/sign_burj_plaza.jpg', { srgb: true }),
+    signOmdurman:  loadTex(loader, '/textures/sign_omdurman.jpg', { srgb: true }),
+    signManshiya:  loadTex(loader, '/textures/sign_manshiya.jpg', { srgb: true }),
+    signEastHosp:  loadTex(loader, '/textures/sign_east_hosp.jpg', { srgb: true }),
+    signAlnasr:    loadTex(loader, '/textures/sign_alnasr.jpg', { srgb: true }),
+    signSouq6:     loadTex(loader, '/textures/sign_souq6.jpg', { srgb: true }),
+    signUmdom:     loadTex(loader, '/textures/sign_umdom.jpg', { srgb: true }),
     burjAlbedo:    loadTex(loader, '/textures/burj_albedo.jpg', { repeatX: 3, repeatY: 4, srgb: true }),
     burjEmissive:  loadTex(loader, '/textures/burj_emissive.jpg', { repeatX: 3, repeatY: 4, srgb: true }),
-    nileNormal:    loadTex(loader, '/textures/nile_normal.png', { repeatX: 24, repeatY: 32, srgb: false }),
+    nileNormal:    loadTex(loader, '/textures/nile_normal.png', { repeatX: 28, repeatY: 36, srgb: false }),
     monsterAlbedo: loadTex(loader, '/textures/monster_flesh_albedo.jpg', { srgb: true }),
     monsterNormal: loadTex(loader, '/textures/monster_flesh_normal.png', { srgb: false }),
     bossAlbedo:    loadTex(loader, '/textures/boss_albedo.jpg', { srgb: true }),
@@ -114,38 +124,43 @@ export function buildKhartoumWorld(scene, physics, tex) {
     starsPoints: null,
     allLamps: [],
     flickerLamps: [],
+    mugranGate: null,
     bridgeGate: null,
+    omdGate: null,
     waypointBeam: null,
     beacon: null,
-    skyBeam: null
+    skyBeam: null,
+    omdBeacon: null,
+    omdSkyBeam: null,
+    mugranTerminal: null
   };
 
   // ==================== 1. STARS & GOLDEN DIMENSIONAL RIFT OVER BURJ AL-FATEH ====================
   const starGeo = new THREE.BufferGeometry();
-  const starArr = new Float32Array(1100 * 3);
-  for (let i = 0; i < 1100; i++) {
-    starArr[i * 3] = -60 + (Math.random() - 0.5) * 560;
-    starArr[i * 3 + 1] = 30 + Math.random() * 165;
-    starArr[i * 3 + 2] = -90 + (Math.random() - 0.5) * 560;
+  const starArr = new Float32Array(1300 * 3);
+  for (let i = 0; i < 1300; i++) {
+    starArr[i * 3] = -110 + (Math.random() - 0.5) * 720;
+    starArr[i * 3 + 1] = 32 + Math.random() * 175;
+    starArr[i * 3 + 2] = -90 + (Math.random() - 0.5) * 720;
   }
   starGeo.setAttribute('position', new THREE.BufferAttribute(starArr, 3));
   const starsPts = new THREE.Points(starGeo, new THREE.PointsMaterial({ color: 0xffebd0, size: 0.9, transparent: true, opacity: 0.85 }));
   scene.add(starsPts);
   animRefs.starsPoints = starsPts;
 
-  // Positioned prominently over Burj Al-Fateh visible from Nile St, Bridge, AND Tuti Island!
+  // Golden Dimensional Rift hovering directly above Burj Al-Fateh (-32, 82, -256)
   const rift = new THREE.Group();
-  rift.position.set(-72, 72, -248);
-  const coreTear = new THREE.Mesh(new THREE.PlaneGeometry(88, 2.8), new THREE.MeshBasicMaterial({ color: 0xfff9e2 }));
-  coreTear.rotation.z = 0.2;
+  rift.position.set(-32, 82, -256);
+  const coreTear = new THREE.Mesh(new THREE.PlaneGeometry(92, 2.8), new THREE.MeshBasicMaterial({ color: 0xfff9e2 }));
+  coreTear.rotation.z = 0.18;
   rift.add(coreTear);
-  addGlowSprite(rift, tex.glowGold, 130, 0, 0, -1);
-  addGlowSprite(rift, tex.glowGold, 72, -30, -6, -1);
-  addGlowSprite(rift, tex.glowGold, 72, 30, 6, -1);
+  addGlowSprite(rift, tex.glowGold, 138, 0, 0, -1);
+  addGlowSprite(rift, tex.glowGold, 76, -32, -6, -1);
+  addGlowSprite(rift, tex.glowGold, 76, 32, 6, -1);
   scene.add(rift);
   animRefs.riftGroup = rift;
 
-  // ==================== 2. DISTRICT A: EXPANDED NILE STREET (x: -12..12, z: 22..-198) ====================
+  // ==================== 2. DISTRICT 1: GRAND NILE STREET (306m Long: z = 96 to -210) ====================
   const roadMat = new THREE.MeshStandardMaterial({
     map: tex.asphaltAlbedo,
     normalMap: tex.asphaltNormal,
@@ -155,9 +170,9 @@ export function buildKhartoumWorld(scene, physics, tex) {
     metalness: 0.28,
     envMapIntensity: 1.4
   });
-  const road = new THREE.Mesh(new THREE.PlaneGeometry(16, 232), roadMat);
+  const road = new THREE.Mesh(new THREE.PlaneGeometry(16, 310), roadMat);
   road.rotation.x = -Math.PI / 2;
-  road.position.set(0, 0, -88);
+  road.position.set(0, 0, -57);
   road.receiveShadow = true;
   scene.add(road);
   animRefs.worldHitMeshes.push(road);
@@ -165,8 +180,9 @@ export function buildKhartoumWorld(scene, physics, tex) {
   const walkMat = new THREE.MeshStandardMaterial({ color: 0x262933, roughness: 0.86 });
   const curbMat = new THREE.MeshStandardMaterial({ map: tex.curbAlbedo, roughness: 0.72 });
   const wallMat = new THREE.MeshStandardMaterial({ color: 0x303440, roughness: 0.88 });
+  const steelMat = new THREE.MeshStandardMaterial({ color: 0x454e5e, roughness: 0.42, metalness: 0.72 });
 
-  // Corniche Sidewalk & Wall split into 2 segments to leave clean 16m opening for Tuti Bridge at z: -158..-142!
+  // Corniche Sidewalk & Wall split cleanly around Tuti Bridge (-158..-142) and stopping before Al-Mugran Plaza (-196)
   const addCornicheSegment = (zStart, zEnd) => {
     const len = Math.abs(zEnd - zStart);
     const cz = (zStart + zEnd) * 0.5;
@@ -181,21 +197,72 @@ export function buildKhartoumWorld(scene, physics, tex) {
     wall.position.set(-12.6, 0.55, cz);
     scene.add(wall);
   };
-  addCornicheSegment(24, -141);
-  addCornicheSegment(-159, -204);
+  addCornicheSegment(95, -141);
+  addCornicheSegment(-159, -195);
 
-  // ==================== 3. SHIMMERING FROZEN NILE RIVER (Surrounding Bridge & Tuti Island!) ====================
+  // South Nile Street End Barrier (z = 95)
+  const southEndBar = new THREE.Mesh(new THREE.BoxGeometry(24, 1.4, 1.2), wallMat);
+  southEndBar.position.set(0, 0.7, 95);
+  scene.add(southEndBar);
+
+  // ==================== 3. MASSIVE GLSL ANIMATED NILE RIVER (Surrounding All Bridges & Islands) ====================
   const nileWater = createNileWaterMaterial();
   animRefs.nileUniforms = nileWater.uniforms;
-  const nile = new THREE.Mesh(
-    new THREE.PlaneGeometry(360, 480),
-    nileWater.material
-  );
+  const nile = new THREE.Mesh(new THREE.PlaneGeometry(860, 680), nileWater.material);
   nile.rotation.x = -Math.PI / 2;
-  nile.position.set(-150, -1.25, -110);
+  nile.position.set(-20, -1.25, -90);
   scene.add(nile);
 
-  // ==================== 4. DISTRICT B: EXPANDED SOUQ AL-ARABI PLAZA (x: 10..53, z: -50..-122) ====================
+  // ==================== 4. DISTRICT 2: UNIVERSITY OF KHARTOUM — SCIENCE CAMPUS (x: 10..56, z: 30..92) ====================
+  const uniFloor = new THREE.Mesh(
+    new THREE.PlaneGeometry(50, 66),
+    new THREE.MeshStandardMaterial({ map: tex.courtyardTile, roughness: 0.82, metalness: 0.06 })
+  );
+  uniFloor.rotation.x = -Math.PI / 2;
+  uniFloor.position.set(33, 0.02, 61);
+  uniFloor.receiveShadow = true;
+  scene.add(uniFloor);
+
+  const uniMat = new THREE.MeshStandardMaterial({ map: tex.uniFacade, roughness: 0.82, metalness: 0.06 });
+  // Main Arched Science Hall Building (East side of Campus)
+  const uniHall = new THREE.Mesh(new THREE.BoxGeometry(10, 14, 58), uniMat);
+  uniHall.position.set(59, 7, 61);
+  uniHall.castShadow = true;
+  uniHall.receiveShadow = true;
+  scene.add(uniHall);
+  animRefs.worldHitMeshes.push(uniHall);
+  physics.addBox(59, 61, 10, 58);
+
+  // North & South Campus Wing Walls
+  const uniNorth = new THREE.Mesh(new THREE.BoxGeometry(46, 9, 8), uniMat);
+  uniNorth.position.set(35, 4.5, 26);
+  scene.add(uniNorth);
+  physics.addBox(35, 26, 46, 8);
+  const uniSouth = new THREE.Mesh(new THREE.BoxGeometry(46, 9, 8), uniMat);
+  uniSouth.position.set(35, 4.5, 96);
+  scene.add(uniSouth);
+  physics.addBox(35, 96, 46, 8);
+
+  // Science Campus Entrance Archway + Nameplate Sign (x=12.4, z=61)
+  const uniArchL = new THREE.Mesh(new THREE.BoxGeometry(1.2, 6.2, 1.2), wallMat); uniArchL.position.set(12.4, 3.1, 49);
+  const uniArchR = uniArchL.clone(); uniArchR.position.z = 73;
+  const uniSign = new THREE.Mesh(new THREE.PlaneGeometry(7.2, 2.2), new THREE.MeshBasicMaterial({ map: tex.signUniversity }));
+  uniSign.rotation.y = -Math.PI / 2;
+  uniSign.position.set(12.2, 5.4, 61);
+  scene.add(uniArchL, uniArchR, uniSign);
+
+  // Central Campus Stone Monument & Research Dish (x=34, z=61)
+  const uniDishBase = new THREE.Mesh(new THREE.CylinderGeometry(2.2, 2.6, 1.2, 12), wallMat);
+  uniDishBase.position.set(34, 0.6, 61);
+  const uniDishPole = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.25, 5.5, 8), steelMat);
+  uniDishPole.position.set(34, 3.6, 61);
+  const uniDishBowl = new THREE.Mesh(new THREE.SphereGeometry(1.6, 14, 8, 0, Math.PI * 2, 0, Math.PI * 0.45), steelMat);
+  uniDishBowl.position.set(34, 6.6, 61);
+  uniDishBowl.rotation.x = 0.65;
+  scene.add(uniDishBase, uniDishPole, uniDishBowl);
+  physics.addBox(34, 61, 4.4, 4.4);
+
+  // ==================== 5. DISTRICT 3: SOUQ AL-ARABI PLAZA (x: 10..53, z: -50..-122) ====================
   const souqFloor = new THREE.Mesh(
     new THREE.PlaneGeometry(46, 78),
     new THREE.MeshStandardMaterial({ map: tex.asphaltAlbedo, normalMap: tex.asphaltNormal, roughness: 0.8, metalness: 0.12 })
@@ -205,7 +272,7 @@ export function buildKhartoumWorld(scene, physics, tex) {
   souqFloor.receiveShadow = true;
   scene.add(souqFloor);
 
-  // ==================== 5. DISTRICT C: NATIONAL MUSEUM COURTYARD & KUSHITE OBELISK (x: 10..48, z: -142..-196) ====================
+  // ==================== 6. DISTRICT 4: NATIONAL MUSEUM & KUSHITE OBELISK (x: 10..48, z: -142..-196) ====================
   const museumFloor = new THREE.Mesh(
     new THREE.PlaneGeometry(42, 60),
     new THREE.MeshStandardMaterial({ map: tex.sandGround, roughness: 0.88, metalness: 0.05 })
@@ -216,7 +283,6 @@ export function buildKhartoumWorld(scene, physics, tex) {
   scene.add(museumFloor);
 
   const kushMat = new THREE.MeshStandardMaterial({ map: tex.kushStone, roughness: 0.78, metalness: 0.08 });
-  // Ancient Kushite Obelisk Monument (مسلة كوش في ساحة المتحف)
   const obelisk = new THREE.Group();
   obelisk.position.set(36, 0, -170);
   const obBase = new THREE.Mesh(new THREE.BoxGeometry(4.2, 1.4, 4.2), kushMat); obBase.position.y = 0.7;
@@ -228,7 +294,6 @@ export function buildKhartoumWorld(scene, physics, tex) {
   scene.add(obelisk);
   physics.addBox(36, -170, 4.2, 4.2);
 
-  // 4 Ancient Sandstone Columns framing the Museum Courtyard
   [[20, -152], [20, -186], [42, -152], [42, -186]].forEach(([cx, cz]) => {
     const col = new THREE.Mesh(new THREE.CylinderGeometry(0.65, 0.78, 8.5, 10), kushMat);
     col.position.set(cx, 4.25, cz);
@@ -236,31 +301,108 @@ export function buildKhartoumWorld(scene, physics, tex) {
     physics.addBox(cx, cz, 1.6, 1.6);
   });
 
-  // National Museum Signboard at entrance
   const musSign = new THREE.Mesh(new THREE.PlaneGeometry(7.2, 2.2), new THREE.MeshBasicMaterial({ map: tex.signMuseum }));
   musSign.rotation.y = -Math.PI / 2;
   musSign.position.set(12.2, 5.2, -169);
   scene.add(musSign);
 
-  // ==================== 6. DISTRICT D: DRIVEABLE TUTI SUSPENSION BRIDGE & TUTI ISLAND ====================
-  // Wide Driveable Bridge Road Deck spanning x: -12 to -108 at z: -150
+  // ==================== 7. DISTRICT 5: AL-MUGRAN & BURJ AL-FATEH GRAND PLAZA (x: -56..16, z: -268..-196) ====================
+  const mugranFloor = new THREE.Mesh(
+    new THREE.BoxGeometry(76, 1.4, 76),
+    new THREE.MeshStandardMaterial({ map: tex.courtyardTile, roughness: 0.72, metalness: 0.14 })
+  );
+  mugranFloor.position.set(-20, -0.69, -232);
+  mugranFloor.receiveShadow = true;
+  scene.add(mugranFloor);
+
+  // Unlockable North Checkpoint Laser Gate leading to Al-Mugran & Burj Al-Fateh (z = -196.5)
+  const mGate = new THREE.Group();
+  mGate.position.set(0, 0, -196.5);
+  const mgP1 = new THREE.Mesh(new THREE.BoxGeometry(0.8, 4.8, 0.8), steelMat); mgP1.position.set(-10.5, 2.4, 0);
+  const mgP2 = mgP1.clone(); mgP2.position.x = 10.5;
+  const mgBar = new THREE.Mesh(
+    new THREE.PlaneGeometry(20.5, 3.6),
+    new THREE.MeshBasicMaterial({ color: 0xef4444, transparent: true, opacity: 0.36, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false })
+  );
+  mgBar.position.set(0, 2.1, 0);
+  const mgSign = new THREE.Mesh(new THREE.PlaneGeometry(6.8, 2.0), new THREE.MeshBasicMaterial({ map: tex.signBurjPlaza }));
+  mgSign.position.set(0, 4.9, 0.4);
+  mGate.add(mgP1, mgP2, mgBar, mgSign);
+  scene.add(mGate);
+  animRefs.mugranGate = mGate;
+
+  // ICONIC BURJ AL-FATEH (Corinthia Hotel) standing right on the Grand Plaza (-32, 0, -256)!
+  const burj = new THREE.Group();
+  burj.position.set(-32, 0, -256);
+  const burjBody = new THREE.Mesh(
+    new THREE.SphereGeometry(17.5, 28, 22),
+    new THREE.MeshStandardMaterial({
+      map: tex.burjAlbedo,
+      emissiveMap: tex.burjEmissive,
+      emissive: new THREE.Color(0xffbe4d),
+      emissiveIntensity: 1.15,
+      roughness: 0.14,
+      metalness: 0.9,
+      envMapIntensity: 1.6
+    })
+  );
+  burjBody.scale.set(1.06, 3.3, 0.56);
+  burjBody.position.y = 35;
+  burj.add(burjBody);
+
+  // Illuminated Ground-Level Burj Al-Fateh Lobby Canopy
+  const lobbyCanopy = new THREE.Mesh(new THREE.BoxGeometry(14, 0.6, 6.5), steelMat);
+  lobbyCanopy.position.set(0, 4.5, 11.5);
+  burj.add(lobbyCanopy);
+
+  const ribMat = new THREE.MeshBasicMaterial({ color: 0xffc452 });
+  for (let y = 12; y <= 76; y += 7.5) {
+    const rf = Math.sin(((y + 10) / 104) * Math.PI);
+    if (rf < 0.2) continue;
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(17.8 * rf, 0.28, 8, 28), ribMat);
+    ring.rotation.x = Math.PI / 2;
+    ring.scale.set(1.06, 0.56, 1);
+    ring.position.y = y;
+    burj.add(ring);
+  }
+  addGlowSprite(burj, tex.glowGold, 26, 0, 92, 0);
+  scene.add(burj);
+  physics.addBox(-32, -256, 22, 16);
+
+  // Mission 9/10 Al-Mugran Final Pulse Terminal in front of Burj Al-Fateh (-20, 0, -222)
+  const mtGroup = new THREE.Group();
+  mtGroup.position.set(-20, 0, -222);
+  const mtBase = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.4, 1.3, 10), new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.8, roughness: 0.28 }));
+  mtBase.position.y = 0.65;
+  const mtOrb = new THREE.Mesh(new THREE.SphereGeometry(0.45, 12, 12), new THREE.MeshBasicMaterial({ color: 0x38bdf8 }));
+  mtOrb.position.y = 2.0;
+  const mtGlow = addGlowSprite(mtGroup, tex.glowCyan, 4.8, 0, 2.0, 0);
+  mtGroup.add(mtBase, mtOrb);
+  scene.add(mtGroup);
+  physics.addBox(-20, -222, 2.4, 2.4);
+  animRefs.mugranTerminal = {
+    type: 'mugran_terminal',
+    pos: new THREE.Vector3(-20, 1.4, -222),
+    orb: mtOrb,
+    orbGlow: mtGlow,
+    label: 'إطلاق نبضة إغلاق الصدع (المقرن)',
+    collected: false
+  };
+
+  // ==================== 8. DISTRICT 6: TUTI SUSPENSION BRIDGE & TUTI ISLAND ====================
   const bridgeMat = new THREE.MeshStandardMaterial({ map: tex.bridgeAlbedo, roughness: 0.55, metalness: 0.22 });
   const bridgeDeck = new THREE.Mesh(new THREE.BoxGeometry(102, 0.4, 16.6), bridgeMat);
   bridgeDeck.position.set(-60, -0.19, -150);
   bridgeDeck.receiveShadow = true;
   scene.add(bridgeDeck);
 
-  const steelMat = new THREE.MeshStandardMaterial({ color: 0x454e5e, roughness: 0.42, metalness: 0.72 });
   const glowCableMat = new THREE.MeshBasicMaterial({ color: 0xffbc4c });
-
-  // Bridge Guardrails (North & South edges of Tuti Bridge)
   [-158.2, -141.8].forEach((bz) => {
     const rail = new THREE.Mesh(new THREE.BoxGeometry(100, 1.25, 0.55), steelMat);
     rail.position.set(-60, 0.65, bz);
     scene.add(rail);
   });
 
-  // Twin Suspension Pylons + Real Parabolic Glowing Cables across the Nile!
   [-38, -82].forEach((px) => {
     const p1 = new THREE.Mesh(new THREE.BoxGeometry(2.0, 29, 2.0), steelMat); p1.position.set(px, 14.5, -158.4);
     const p2 = p1.clone(); p2.position.z = -141.6;
@@ -284,7 +426,7 @@ export function buildKhartoumWorld(scene, physics, tex) {
     scene.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 32, 0.25, 6, false), glowCableMat));
   });
 
-  // Unlockable Checkpoint Laser Gate at Tuti Bridge Entrance (x = -12.2, z = -150)
+  // Unlockable Checkpoint Gate at Tuti Bridge Entrance (x = -12.2, z = -150)
   const gateGroup = new THREE.Group();
   gateGroup.position.set(-12.2, 0, -150);
   const gPost1 = new THREE.Mesh(new THREE.BoxGeometry(0.8, 4.6, 0.8), steelMat); gPost1.position.set(0, 2.3, -7.8);
@@ -302,22 +444,20 @@ export function buildKhartoumWorld(scene, physics, tex) {
   scene.add(gateGroup);
   animRefs.bridgeGate = gateGroup;
 
-  // TUTI ISLAND PLAZA ARENA (x: -162..-108, z: -184..-116)
+  // Tuti Island Arena (x: -162..-102, z: -184..-116)
   const tutiGround = new THREE.Mesh(
-    new THREE.BoxGeometry(58, 1.6, 74),
+    new THREE.BoxGeometry(62, 1.6, 74),
     new THREE.MeshStandardMaterial({ map: tex.sandGround, roughness: 0.9, metalness: 0.04 })
   );
-  tutiGround.position.set(-136, -0.82, -150);
+  tutiGround.position.set(-134, -0.82, -150);
   tutiGround.receiveShadow = true;
   scene.add(tutiGround);
 
-  // Tuti Island Perimeter Stone Wall & Welcome Arch Sign
   const tutiSign = new THREE.Mesh(new THREE.PlaneGeometry(7.2, 2.2), new THREE.MeshBasicMaterial({ map: tex.signTutiIsl }));
   tutiSign.rotation.y = Math.PI / 2;
   tutiSign.position.set(-108.5, 5.2, -150);
   scene.add(tutiSign);
 
-  // Low tactical cover walls on Tuti Island for the Siege & Boss Battle
   [[-124, -134], [-124, -166], [-146, -138], [-146, -162]].forEach(([bx, bz]) => {
     const cover = new THREE.Mesh(new THREE.BoxGeometry(3.6, 1.3, 1.0), wallMat);
     cover.position.set(bx, 0.65, bz);
@@ -325,39 +465,120 @@ export function buildKhartoumWorld(scene, physics, tex) {
     physics.addBox(bx, bz, 3.6, 1.1);
   });
 
-  // ==================== 7. ICONIC BURJ AL-FATEH (Visible Across the Nile!) ====================
-  const burj = new THREE.Group();
-  burj.position.set(-72, 0, -248);
-  const burjBody = new THREE.Mesh(
-    new THREE.SphereGeometry(17.5, 28, 22),
-    new THREE.MeshStandardMaterial({
-      map: tex.burjAlbedo,
-      emissiveMap: tex.burjEmissive,
-      emissive: new THREE.Color(0xffbe4d),
-      emissiveIntensity: 1.15,
-      roughness: 0.14,
-      metalness: 0.9,
-      envMapIntensity: 1.6
-    })
+  // Tuti Island Main Beacon Tower (-148, 0, -150)
+  const buildBeacon = (bx, bz, label) => {
+    const bg = new THREE.Group();
+    bg.position.set(bx, 0, bz);
+    const base = new THREE.Mesh(new THREE.CylinderGeometry(1.4, 1.8, 1.6, 10), new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.8, roughness: 0.28 }));
+    base.position.y = 0.8;
+    const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.28, 7.5, 8), new THREE.MeshStandardMaterial({ color: 0x64748b, metalness: 0.85, roughness: 0.25 }));
+    mast.position.y = 4.9;
+    const orb = new THREE.Mesh(new THREE.SphereGeometry(0.7, 14, 14), new THREE.MeshBasicMaterial({ color: 0xef4444 }));
+    orb.position.y = 8.9;
+    const orbGlow = addGlowSprite(bg, tex.glowRed, 10.5, 0, 8.9, 0);
+    const skyBeam = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.55, 1.8, 165, 12, 1, true),
+      new THREE.MeshBasicMaterial({ color: 0xffcf6e, transparent: true, opacity: 0.52, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false })
+    );
+    skyBeam.position.y = 86;
+    skyBeam.visible = false;
+    bg.add(base, mast, orb, skyBeam);
+    scene.add(bg);
+    physics.addBox(bx, bz, 3.2, 3.2);
+    return {
+      beacon: { pos: new THREE.Vector3(bx, 1.5, bz), orb, orbGlow, label, collected: false },
+      skyBeam
+    };
+  };
+
+  const tutiB = buildBeacon(-138, -132, 'تفعيل محطة إرسال جزيرة توتي');
+  animRefs.beacon = { ...tutiB.beacon, type: 'beacon' };
+  animRefs.skyBeam = tutiB.skyBeam;
+
+  // ==================== 9. DISTRICT 7: OLD OMDURMAN BRIDGE & HISTORIC OMDURMAN PLAZA ====================
+  // Driveable Old Omdurman Steel Truss Bridge spanning x: -158 to -228 at z = -150
+  const omdDeck = new THREE.Mesh(new THREE.BoxGeometry(78, 0.4, 16.6), bridgeMat);
+  omdDeck.position.set(-193, -0.19, -150);
+  omdDeck.receiveShadow = true;
+  scene.add(omdDeck);
+
+  [-158.2, -141.8].forEach((bz) => {
+    const rail = new THREE.Mesh(new THREE.BoxGeometry(74, 1.4, 0.55), steelMat);
+    rail.position.set(-193, 0.72, bz);
+    scene.add(rail);
+    // Steel Truss Arches along Old Omdurman Bridge
+    for (let tx = -222; tx <= -166; tx += 14) {
+      const post = new THREE.Mesh(new THREE.BoxGeometry(0.6, 6.2, 0.6), steelMat);
+      post.position.set(tx, 3.1, bz);
+      scene.add(post);
+    }
+    const topBeam = new THREE.Mesh(new THREE.BoxGeometry(70, 0.55, 0.6), steelMat);
+    topBeam.position.set(-193, 6.2, bz);
+    scene.add(topBeam);
+  });
+
+  // Unlockable West Gate on Tuti Island leading to Omdurman Bridge (x = -160.5, z = -150)
+  const oGate = new THREE.Group();
+  oGate.position.set(-160.5, 0, -150);
+  const og1 = new THREE.Mesh(new THREE.BoxGeometry(0.8, 4.6, 0.8), steelMat); og1.position.set(0, 2.3, -7.8);
+  const og2 = og1.clone(); og2.position.z = 7.8;
+  const ogBar = new THREE.Mesh(
+    new THREE.PlaneGeometry(15.2, 3.6),
+    new THREE.MeshBasicMaterial({ color: 0xef4444, transparent: true, opacity: 0.36, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false })
   );
-  burjBody.scale.set(1.06, 3.3, 0.56);
-  burjBody.position.y = 35;
-  burj.add(burjBody);
+  ogBar.rotation.y = Math.PI / 2;
+  ogBar.position.set(0, 2.1, 0);
+  oGate.add(og1, og2, ogBar);
+  scene.add(oGate);
+  animRefs.omdGate = oGate;
 
-  const ribMat = new THREE.MeshBasicMaterial({ color: 0xffc452 });
-  for (let y = 12; y <= 76; y += 7.5) {
-    const rf = Math.sin(((y + 10) / 104) * Math.PI);
-    if (rf < 0.2) continue;
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(17.8 * rf, 0.28, 8, 28), ribMat);
-    ring.rotation.x = Math.PI / 2;
-    ring.scale.set(1.06, 0.56, 1);
-    ring.position.y = y;
-    burj.add(ring);
-  }
-  addGlowSprite(burj, tex.glowGold, 26, 0, 92, 0);
-  scene.add(burj);
+  // Historic Old Omdurman Plaza Ground (x: -286..-222, z: -186..-114)
+  const omdGround = new THREE.Mesh(
+    new THREE.BoxGeometry(68, 1.6, 76),
+    new THREE.MeshStandardMaterial({ map: tex.sandGround, roughness: 0.92, metalness: 0.04 })
+  );
+  omdGround.position.set(-254, -0.82, -150);
+  omdGround.receiveShadow = true;
+  scene.add(omdGround);
 
-  // ==================== 8. KHARTOUM ARCHITECTURE & SOUQ STALLS ====================
+  // Historic Clay-Brick Walls, Arched Gate & Iconic Domed Landmark in Old Omdurman!
+  const clayMat = new THREE.MeshStandardMaterial({ map: tex.omdurmanClay, roughness: 0.9, metalness: 0.03 });
+  const omdNorthWall = new THREE.Mesh(new THREE.BoxGeometry(64, 7.5, 4), clayMat); omdNorthWall.position.set(-254, 3.75, -187);
+  const omdSouthWall = new THREE.Mesh(new THREE.BoxGeometry(64, 7.5, 4), clayMat); omdSouthWall.position.set(-254, 3.75, -113);
+  const omdWestWall  = new THREE.Mesh(new THREE.BoxGeometry(6, 9.5, 76), clayMat);  omdWestWall.position.set(-289, 4.75, -150);
+  scene.add(omdNorthWall, omdSouthWall, omdWestWall);
+  animRefs.worldHitMeshes.push(omdNorthWall, omdSouthWall, omdWestWall);
+
+  // Iconic Omdurman Historic Cupola Dome Silhouette behind West Wall
+  const domeBase = new THREE.Mesh(new THREE.BoxGeometry(16, 11, 16), clayMat); domeBase.position.set(-302, 5.5, -150);
+  const domeCone = new THREE.Mesh(new THREE.ConeGeometry(8.2, 16, 16), new THREE.MeshStandardMaterial({ color: 0xd6c7ae, roughness: 0.72 }));
+  domeCone.position.set(-302, 19, -150);
+  scene.add(domeBase, domeCone);
+  addGlowSprite(scene, tex.glowGold, 14, -302, 28, -150);
+
+  // Old Omdurman Welcome Arch Sign
+  const omdSign = new THREE.Mesh(new THREE.PlaneGeometry(7.8, 2.3), new THREE.MeshBasicMaterial({ map: tex.signOmdurman }));
+  omdSign.rotation.y = Math.PI / 2;
+  omdSign.position.set(-224.5, 5.6, -150);
+  scene.add(omdSign);
+
+  // Traditional Omdurman Market Stalls (Tactical cover for Mission 8 Warden Mini-Boss!)
+  [[-246, -126], [-246, -174], [-264, -132], [-264, -168]].forEach(([sx, sz]) => {
+    const stall = new THREE.Mesh(new THREE.BoxGeometry(5.2, 3.2, 4.4), clayMat);
+    stall.position.set(sx, 1.6, sz);
+    stall.castShadow = true;
+    stall.receiveShadow = true;
+    scene.add(stall);
+    animRefs.worldHitMeshes.push(stall);
+    physics.addBox(sx, sz, 5.2, 4.4);
+  });
+
+  // Old Omdurman Western Relay Beacon (-274, 0, -150)
+  const omdB = buildBeacon(-274, -150, 'تفعيل منارة أم درمان القديمة');
+  animRefs.omdBeacon = { ...omdB.beacon, type: 'omd_beacon' };
+  animRefs.omdSkyBeam = omdB.skyBeam;
+
+  // ==================== 10. KHARTOUM ARCHITECTURE & SOUQ STALLS ====================
   const bMat1 = new THREE.MeshStandardMaterial({
     map: tex.bldg1Albedo, normalMap: tex.bldgNormal, normalScale: new THREE.Vector2(0.7, 0.7),
     emissiveMap: tex.bldg1Emissive, emissive: new THREE.Color(0xffbe55), emissiveIntensity: 0.9, roughness: 0.85
@@ -371,16 +592,13 @@ export function buildKhartoumWorld(scene, physics, tex) {
 
   const signTextures = [tex.signBaqala, tex.signMugran, tex.signSouq, tex.signPharmacy];
   const bldgSlots = [
-    // East Side of South Nile Street
     [17.5, -12, 10, 18, 1, 0],
     [17.5, -36, 10, 22, 0, 2],
-    // Souq Al-Arabi Outer Walls (x: 10..53, z: -50..-122)
     [35, -45, 38, 10, 1, -1],
     [57, -86, 10, 82, 0, -1],
-    [34, -132, 43, 18, 1, 3], // Divides Souq (-122) from Museum (-142) — West face flush at x=12.5!
-    // National Museum Outer Walls (x: 10..48, z: -142..-196)
+    [34, -132, 43, 18, 1, 3],
     [53, -170, 10, 62, 0, -1],
-    [30, -201, 44, 10, 1, -1]
+    [34, -201, 36, 10, 1, -1]
   ];
 
   bldgSlots.forEach(([x, z, w, d, mIdx, signIdx], idx) => {
@@ -392,8 +610,8 @@ export function buildKhartoumWorld(scene, physics, tex) {
     mesh.castShadow = true;
     mesh.receiveShadow = true;
     grp.add(mesh);
-
     animRefs.worldHitMeshes.push(mesh);
+
     if (x < 25) {
       const acMat = new THREE.MeshStandardMaterial({ color: 0x8b909a, roughness: 0.65, metalness: 0.35 });
       const fanMat = new THREE.MeshBasicMaterial({ color: 0x16181e });
@@ -402,7 +620,6 @@ export function buildKhartoumWorld(scene, physics, tex) {
         balc.position.set(-w * 0.5 - 0.5, by, 0);
         balc.castShadow = true;
         grp.add(balc);
-        // 3D External Split-AC Condenser Box on Khartoum facade
         const ac = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.56, 0.78), acMat);
         ac.position.set(-w * 0.5 - 0.22, by + 1.15, (idx % 2 === 0 ? 3.8 : -3.8));
         const fan = new THREE.Mesh(new THREE.CircleGeometry(0.2, 8), fanMat);
@@ -425,28 +642,31 @@ export function buildKhartoumWorld(scene, physics, tex) {
     physics.addBox(x, z, w + 0.5, d);
   });
 
-  // Souq Al-Arabi Central Bazaar Kiosks (Great gunfight alleys!)
   [[28, -72], [38, -100]].forEach(([kx, kz]) => {
     const k = new THREE.Mesh(new THREE.BoxGeometry(5.5, 3.6, 7.2), bMat2);
     k.position.set(kx, 1.8, kz);
     k.castShadow = true;
     k.receiveShadow = true;
     scene.add(k);
+    animRefs.worldHitMeshes.push(k);
     physics.addBox(kx, kz, 5.5, 7.2);
   });
 
-  // ==================== 9. INSTANCED STREETLAMPS & PALM GROVES ====================
+  // ==================== 11. INSTANCED STREETLAMPS & PALM GROVES ACROSS ALL 7 DISTRICTS ====================
   const lampCoords = [];
-  for (let z = 14; z >= -190; z -= 26) {
-    if (z < -138 && z > -162) continue; // Keep Bridge entrance wide open for Hilux!
+  for (let z = 88; z >= -190; z -= 26) {
+    if (z < -138 && z > -162) continue;
     lampCoords.push([(Math.abs(z) % 52 < 26) ? -7.9 : 7.9, z]);
   }
-  // Souq, Museum, Bridge & Tuti Island Streetlamps
   lampCoords.push(
-    [22, -62], [44, -62], [22, -108], [44, -108],
-    [24, -158], [24, -184],
-    [-32, -157], [-60, -157], [-88, -157],
-    [-118, -134], [-118, -166], [-150, -134], [-150, -166]
+    [24, 44], [46, 44], [24, 78], [46, 78],           // University of Khartoum
+    [22, -62], [44, -62], [22, -108], [44, -108],     // Souq Al-Arabi
+    [24, -158], [24, -184],                           // National Museum
+    [-10, -214], [-42, -214], [-10, -244],            // Al-Mugran Burj Plaza
+    [-32, -157], [-60, -157], [-88, -157],            // Tuti Bridge
+    [-118, -134], [-118, -166], [-150, -134], [-150, -166], // Tuti Island
+    [-176, -157], [-208, -157],                       // Old Omdurman Bridge
+    [-236, -134], [-236, -166], [-268, -134], [-268, -166]  // Old Omdurman Plaza
   );
 
   const poleMat = new THREE.MeshStandardMaterial({ color: 0x2b313e, metalness: 0.78, roughness: 0.35 });
@@ -464,20 +684,24 @@ export function buildKhartoumWorld(scene, physics, tex) {
     pool.position.set(lx, 0.05, lz);
     scene.add(pool);
     animRefs.allLamps.push({ bulb, pool });
-    if (i % 4 === 1) animRefs.flickerLamps.push({ bulb, pool, phase: i * 2.1 });
+    if (i % 5 === 1) animRefs.flickerLamps.push({ bulb, pool, phase: i * 2.1 });
   });
   poleInst.instanceMatrix.needsUpdate = true;
   scene.add(poleInst);
 
-  // Nile Corniche & Tuti Island Palm Trees
+  // Palm Trees along Nile Corniche, University, Tuti & Old Omdurman
   const trunkMat = new THREE.MeshStandardMaterial({ color: 0x332418, roughness: 0.94 });
   const leafMat = new THREE.MeshStandardMaterial({ color: 0x102a1b, roughness: 0.82, side: THREE.DoubleSide });
   const palmSpots = [];
-  for (let z = 14; z >= -190; z -= 22) {
+  for (let z = 84; z >= -188; z -= 24) {
     if (z < -136 && z > -164) continue;
     palmSpots.push([-11.3, z]);
   }
-  palmSpots.push([-114, -122], [-134, -120], [-156, -124], [-114, -178], [-134, -180], [-156, -176]);
+  palmSpots.push(
+    [18, 36], [48, 36], [18, 86], [48, 86],
+    [-114, -122], [-134, -120], [-156, -124], [-114, -178], [-156, -176],
+    [-234, -120], [-276, -120], [-234, -180], [-276, -180]
+  );
 
   palmSpots.forEach(([px, pz]) => {
     const palm = new THREE.Group();
@@ -499,102 +723,31 @@ export function buildKhartoumWorld(scene, physics, tex) {
     scene.add(palm);
   });
 
-  // ==================== 10. TUTI ISLAND MAIN SIGNAL BEACON TOWER & 3D OBJECTIVE WAYPOINT ====================
-  const bPos = new THREE.Vector3(-148, 0, -150);
-  const bg = new THREE.Group();
-  bg.position.copy(bPos);
-  const base = new THREE.Mesh(new THREE.CylinderGeometry(1.4, 1.8, 1.6, 10), new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.8, roughness: 0.28 }));
-  base.position.y = 0.8;
-  const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.28, 7.5, 8), new THREE.MeshStandardMaterial({ color: 0x64748b, metalness: 0.85, roughness: 0.25 }));
-  mast.position.y = 4.9;
-  const orb = new THREE.Mesh(new THREE.SphereGeometry(0.7, 14, 14), new THREE.MeshBasicMaterial({ color: 0xef4444 }));
-  orb.position.y = 8.9;
-  const orbGlow = addGlowSprite(bg, tex.glowRed, 10.5, 0, 8.9, 0);
-
-  const skyBeam = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.55, 1.8, 165, 12, 1, true),
-    new THREE.MeshBasicMaterial({ color: 0xffcf6e, transparent: true, opacity: 0.52, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false })
-  );
-  skyBeam.position.y = 86;
-  skyBeam.visible = false;
-  bg.add(base, mast, orb, skyBeam);
-  scene.add(bg);
-  physics.addBox(bPos.x, bPos.z, 3.2, 3.2);
-
-  animRefs.beacon = {
-    type: 'beacon',
-    pos: new THREE.Vector3(bPos.x, 1.5, bPos.z),
-    orb,
-    orbGlow,
-    label: 'تفعيل محطة إرسال جزيرة توتي',
-    collected: false
-  };
-  animRefs.skyBeam = skyBeam;
-
-  // Dynamic 3D Translucent Waypoint Beam so player NEVER gets lost on the expanded Khartoum map!
-  const wpBeam = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.28, 0.65, 42, 10, 1, true),
-    new THREE.MeshBasicMaterial({
-      color: 0x38bdf8,
-      transparent: true,
-      opacity: 0.24,
-      blending: THREE.AdditiveBlending,
-      side: THREE.DoubleSide,
-      depthWrite: false
-    })
-  );
-  wpBeam.position.set(0, 21, -30);
-  scene.add(wpBeam);
-  animRefs.waypointBeam = wpBeam;
-
-  // Floating Golden Rift Ash Particles
-  const dGeo = new THREE.BufferGeometry();
-  const dArr = new Float32Array(500 * 3);
-  for (let i = 0; i < 500; i++) {
-    dArr[i * 3] = -50 + (Math.random() - 0.5) * 240;
-    dArr[i * 3 + 1] = 0.4 + Math.random() * 9.5;
-    dArr[i * 3 + 2] = -85 + (Math.random() - 0.5) * 240;
-  }
-  dGeo.setAttribute('position', new THREE.BufferAttribute(dArr, 3));
-  const dust = new THREE.Points(dGeo, new THREE.PointsMaterial({ color: 0xffcf77, size: 0.14, transparent: true, opacity: 0.48 }));
-  scene.add(dust);
-  animRefs.dustPoints = dust;
-
-
-  // ==================== 11. REALISTIC KHARTOUM WORLD DRESSING ====================
-  // A) Overhead Sagging Power Lines spanning Nile Street lamps!
+  // ==================== 12. REALISTIC KHARTOUM STREET DRESSING & WAYPOINT BEAM ====================
   const wireMat = new THREE.MeshBasicMaterial({ color: 0x161922 });
-  for (let i = 0; i < 6; i++) {
-    const z1 = 14 - i * 26;
+  for (let i = 0; i < 8; i++) {
+    const z1 = 62 - i * 26;
     const z2 = z1 - 26;
     if (z2 < -136) break;
     const x1 = (Math.abs(z1) % 52 < 26) ? -7.9 : 7.9;
     const x2 = (Math.abs(z2) % 52 < 26) ? -7.9 : 7.9;
     const mid = new THREE.Vector3((x1 + x2) * 0.5, 6.25, (z1 + z2) * 0.5);
-    const wireCurve = new THREE.QuadraticBezierCurve3(
-      new THREE.Vector3(x1, 7.25, z1),
-      mid,
-      new THREE.Vector3(x2, 7.25, z2)
-    );
+    const wireCurve = new THREE.QuadraticBezierCurve3(new THREE.Vector3(x1, 7.25, z1), mid, new THREE.Vector3(x2, 7.25, z2));
     scene.add(new THREE.Mesh(new THREE.TubeGeometry(wireCurve, 10, 0.032, 4, false), wireMat));
   }
 
-  // B) Authentic Sudanese Nile Corniche Tea-Lady Seating (ست الشاي — بنابر + طاولة + ترمس)
   const woodPropMat = new THREE.MeshStandardMaterial({ map: tex.gunWood, roughness: 0.78 });
   const barrelMat = new THREE.MeshStandardMaterial({ color: 0x2f3b4a, metalness: 0.65, roughness: 0.45 });
   const rustBarrelMat = new THREE.MeshStandardMaterial({ color: 0x6b3224, metalness: 0.5, roughness: 0.65 });
 
-  [[-9.8, -18], [-9.8, -76]].forEach(([tx, tz]) => {
+  [[-9.8, -18], [-9.8, -76], [-9.8, 48]].forEach(([tx, tz]) => {
     const teaGrp = new THREE.Group();
     teaGrp.position.set(tx, 0.24, tz);
-    const tbl = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.08, 0.75), woodPropMat);
-    tbl.position.y = 0.68;
-    const tLeg = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.66, 0.6), woodPropMat);
-    tLeg.position.y = 0.33;
+    const tbl = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.08, 0.75), woodPropMat); tbl.position.y = 0.68;
+    const tLeg = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.66, 0.6), woodPropMat); tLeg.position.y = 0.33;
     const thermos = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.09, 0.34, 8), new THREE.MeshStandardMaterial({ color: 0xb91c1c, metalness: 0.5, roughness: 0.3 }));
     thermos.position.set(0.2, 0.88, 0);
     teaGrp.add(tbl, tLeg, thermos);
-    // 3 Small wooden Banabir stools around the table
     [[-0.8, -0.45], [-0.8, 0.45], [0.85, 0.1]].forEach(([sx, sz]) => {
       const stool = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.38, 0.42), woodPropMat);
       stool.position.set(sx, 0.19, sz);
@@ -603,9 +756,7 @@ export function buildKhartoumWorld(scene, physics, tex) {
     scene.add(teaGrp);
   });
 
-  // C) Street Oil Barrels & Wooden Crates along Souq Al-Arabi & Nile Street Corners
-  const barrelSpots = [[11.2, -26], [11.2, -52], [22.0, -54], [46.0, -78], [22.5, -116], [-115, -142]];
-  barrelSpots.forEach(([bx, bz], i) => {
+  [[11.2, -26], [11.2, -52], [22.0, -54], [46.0, -78], [22.5, -116], [-115, -142], [-232, -140]].forEach(([bx, bz], i) => {
     const b = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.38, 1.05, 10), i % 2 === 0 ? barrelMat : rustBarrelMat);
     b.position.set(bx, 0.52, bz);
     b.castShadow = true;
@@ -613,14 +764,256 @@ export function buildKhartoumWorld(scene, physics, tex) {
     scene.add(b);
     animRefs.worldHitMeshes.push(b);
   });
-  [[24.5, -72], [34.5, -101], [11.0, -144]].forEach(([cx, cz]) => {
-    const cr = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.95, 1.1), woodPropMat);
-    cr.position.set(cx, 0.48, cz);
-    cr.rotation.y = 0.25;
-    cr.castShadow = true;
-    cr.receiveShadow = true;
-    scene.add(cr);
-    animRefs.worldHitMeshes.push(cr);
+
+  const wpBeam = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.32, 0.72, 48, 10, 1, true),
+    new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.25, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false })
+  );
+  wpBeam.position.set(0, 24, -30);
+  scene.add(wpBeam);
+  animRefs.waypointBeam = wpBeam;
+
+  const dGeo = new THREE.BufferGeometry();
+  const dArr = new Float32Array(550 * 3);
+  for (let i = 0; i < 550; i++) {
+    dArr[i * 3] = -90 + (Math.random() - 0.5) * 380;
+    dArr[i * 3 + 1] = 0.4 + Math.random() * 9.5;
+    dArr[i * 3 + 2] = -85 + (Math.random() - 0.5) * 340;
+  }
+  dGeo.setAttribute('position', new THREE.BufferAttribute(dArr, 3));
+  const dust = new THREE.Points(dGeo, new THREE.PointsMaterial({ color: 0xffcf77, size: 0.14, transparent: true, opacity: 0.48 }));
+  scene.add(dust);
+  animRefs.dustPoints = dust;
+
+
+  // ==================== 13. EAST NILE SECTOR: MANSHIYA BRIDGE, FAYHAA/HOSPITAL, AL-NASR BLOCK 26, SOUQ 6 & UM DOM ====================
+  // A) Al-Manshiya Eastern Approach Road (x: 8..64, z: 9)
+  const manshiyaRoad = new THREE.Mesh(new THREE.BoxGeometry(58, 0.2, 20), bridgeMat);
+  manshiyaRoad.position.set(36, -0.09, 9);
+  manshiyaRoad.receiveShadow = true;
+  scene.add(manshiyaRoad);
+  animRefs.worldHitMeshes.push(manshiyaRoad);
+
+  // B) Driveable Al-Manshiya Bridge spanning the Blue Nile (x: 62..138, z: 9)
+  const manshiyaDeck = new THREE.Mesh(new THREE.BoxGeometry(82, 0.4, 16.6), bridgeMat);
+  manshiyaDeck.position.set(100, -0.19, 9);
+  manshiyaDeck.receiveShadow = true;
+  scene.add(manshiyaDeck);
+  animRefs.worldHitMeshes.push(manshiyaDeck);
+
+  [0.8, 17.2].forEach((bz) => {
+    const rail = new THREE.Mesh(new THREE.BoxGeometry(78, 1.35, 0.55), steelMat);
+    rail.position.set(100, 0.68, bz);
+    scene.add(rail);
+  });
+  // Al-Manshiya Signature Twin Arch Pylons + Golden Glow
+  [82, 118].forEach((px) => {
+    const p1 = new THREE.Mesh(new THREE.BoxGeometry(1.8, 22, 1.8), steelMat); p1.position.set(px, 11, 0.6);
+    const p2 = p1.clone(); p2.position.z = 17.4;
+    const beam = new THREE.Mesh(new THREE.BoxGeometry(1.6, 1.5, 18.0), steelMat); beam.position.set(px, 21, 9);
+    scene.add(p1, p2, beam);
+    addGlowSprite(scene, tex.glowGold, 9.0, px, 23.0, 9);
+  });
+  const mSign = new THREE.Mesh(new THREE.PlaneGeometry(7.2, 2.1), new THREE.MeshBasicMaterial({ map: tex.signManshiya }));
+  mSign.rotation.y = -Math.PI / 2;
+  mSign.position.set(63, 5.4, 9);
+  scene.add(mSign);
+
+  // C) Al-Fayhaa Street & East Nile Hospital (x: 132..196, z: -26..44)
+  const fayhaaFloor = new THREE.Mesh(
+    new THREE.BoxGeometry(68, 1.4, 74),
+    new THREE.MeshStandardMaterial({ map: tex.asphaltAlbedo, normalMap: tex.asphaltNormal, roughness: 0.78, metalness: 0.12 })
+  );
+  fayhaaFloor.position.set(164, -0.7, 9);
+  fayhaaFloor.receiveShadow = true;
+  scene.add(fayhaaFloor);
+
+  // East Nile Hospital Main Complex (x: 164, z: -19)
+  const hospMat = new THREE.MeshStandardMaterial({ color: 0xd8dfe6, roughness: 0.72, metalness: 0.08 });
+  const hospBldg = new THREE.Mesh(new THREE.BoxGeometry(26, 12, 12), hospMat);
+  hospBldg.position.set(164, 6, -21);
+  hospBldg.castShadow = true;
+  hospBldg.receiveShadow = true;
+  scene.add(hospBldg);
+  animRefs.worldHitMeshes.push(hospBldg);
+  physics.addBox(164, -21, 26, 12);
+
+  // Green Emergency Cross & Clean Hospital Signboard
+  const hospCrossMat = new THREE.MeshBasicMaterial({ color: 0x22c55e });
+  const hc1 = new THREE.Mesh(new THREE.BoxGeometry(2.8, 0.75, 0.2), hospCrossMat); hc1.position.set(164, 9.2, -14.8);
+  const hc2 = new THREE.Mesh(new THREE.BoxGeometry(0.75, 2.8, 0.2), hospCrossMat); hc2.position.set(164, 9.2, -14.8);
+  const hospSign = new THREE.Mesh(new THREE.PlaneGeometry(7.6, 2.2), new THREE.MeshBasicMaterial({ map: tex.signEastHosp }));
+  hospSign.position.set(164, 4.6, -14.8);
+  scene.add(hc1, hc2, hospSign);
+  addGlowSprite(scene, tex.glowGreen, 8.5, 164, 9.2, -14.5);
+
+  // Al-Fayhaa South Shops Block (x: 164, z: 39)
+  const fayhaaSouth = new THREE.Mesh(new THREE.BoxGeometry(30, 10, 10), bMat1);
+  fayhaaSouth.position.set(164, 5, 40);
+  fayhaaSouth.castShadow = true;
+  scene.add(fayhaaSouth);
+  animRefs.worldHitMeshes.push(fayhaaSouth);
+  physics.addBox(164, 40, 30, 10);
+
+  // D) AL-NASR DISTRICT — BLOCK 26 (YOUR COORDINATES: 15°34'44.4"N 32°38'24.7"E) (x: 186..274, z: -34..56)
+  const alnasrFloor = new THREE.Mesh(
+    new THREE.BoxGeometry(92, 1.4, 94),
+    new THREE.MeshStandardMaterial({ map: tex.sandGround, roughness: 0.86, metalness: 0.05 })
+  );
+  alnasrFloor.position.set(230, -0.71, 11);
+  alnasrFloor.receiveShadow = true;
+  scene.add(alnasrFloor);
+
+  // Share'a 105 (Al-Nasr Main Paved Avenue running North-South x = 228, z: -110..124)
+  const road105 = new THREE.Mesh(new THREE.PlaneGeometry(16, 236), bridgeMat);
+  road105.rotation.x = -Math.PI / 2;
+  road105.position.set(228, 0.02, 7);
+  road105.receiveShadow = true;
+  scene.add(road105);
+  animRefs.worldHitMeshes.push(road105);
+
+  // Share'a Al-Fayhaa / Al-Nasr East-West Connector (x: 134..246, z: 10)
+  const roadEW = new THREE.Mesh(new THREE.PlaneGeometry(114, 14), bridgeMat);
+  roadEW.rotation.x = -Math.PI / 2;
+  roadEW.position.set(190, 0.03, 10);
+  roadEW.receiveShadow = true;
+  scene.add(roadEW);
+
+  // Al-Nasr Block 26 Welcome Arch Sign
+  const alnasrSign = new THREE.Mesh(new THREE.PlaneGeometry(7.8, 2.3), new THREE.MeshBasicMaterial({ map: tex.signAlnasr }));
+  alnasrSign.rotation.y = -Math.PI / 2;
+  alnasrSign.position.set(192, 5.4, 10);
+  scene.add(alnasrSign);
+
+  // REAL LANDMARK: Mosque of Al-Nasr Block 26 East (مسجد حي النصر مربع 26 شرق) at (208, -14)
+  const mosqMat = new THREE.MeshStandardMaterial({ color: 0xe8e0d2, roughness: 0.78 });
+  const mosqDomeMat = new THREE.MeshStandardMaterial({ color: 0x1e6b4a, roughness: 0.45, metalness: 0.25 });
+  const mosque = new THREE.Group();
+  mosque.position.set(208, 0, -14);
+  const mHall = new THREE.Mesh(new THREE.BoxGeometry(12, 6.2, 11), mosqMat); mHall.position.y = 3.1; mHall.castShadow = true; mHall.receiveShadow = true;
+  const mDome = new THREE.Mesh(new THREE.SphereGeometry(3.4, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.55), mosqDomeMat); mDome.position.y = 6.1;
+  const mMinaret = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 1.05, 16.5, 10), mosqMat); mMinaret.position.set(5.4, 8.25, 4.8); mMinaret.castShadow = true;
+  const mSpire = new THREE.Mesh(new THREE.ConeGeometry(0.85, 2.8, 10), mosqDomeMat); mSpire.position.set(5.4, 17.8, 4.8);
+  mosque.add(mHall, mDome, mMinaret, mSpire);
+  addGlowSprite(mosque, tex.glowGreen, 6.2, 5.4, 19.3, 4.8);
+  scene.add(mosque);
+  animRefs.worldHitMeshes.push(mHall);
+  physics.addBox(208, -14, 12.6, 11.6);
+
+  // Al-Nasr Block 26 Residential Buildings flanking your Safe House (South & North-East)
+  [[208, 34, 12, 14, 0], [256, 38, 14, 12, 1], [258, -18, 12, 12, 0]].forEach(([bx, bz, bw, bd, mi]) => {
+    const hb = 10 + mi * 3;
+    const bm = new THREE.Mesh(new THREE.BoxGeometry(bw, hb, bd), mi === 0 ? bMat1 : bMat2);
+    bm.position.set(bx, hb * 0.5, bz);
+    bm.castShadow = true;
+    bm.receiveShadow = true;
+    scene.add(bm);
+    animRefs.worldHitMeshes.push(bm);
+    physics.addBox(bx, bz, bw, bd);
+  });
+
+  // E) SOUQ 6 HAJ YOUSIF & AL-BARAKA (North of Al-Nasr: x: 192..268, z: -112..-30)
+  const souq6Floor = new THREE.Mesh(
+    new THREE.BoxGeometry(80, 1.4, 86),
+    new THREE.MeshStandardMaterial({ map: tex.asphaltAlbedo, normalMap: tex.asphaltNormal, roughness: 0.82, metalness: 0.1 })
+  );
+  souq6Floor.position.set(230, -0.71, -70);
+  souq6Floor.receiveShadow = true;
+  scene.add(souq6Floor);
+
+  const s6Sign = new THREE.Mesh(new THREE.PlaneGeometry(7.8, 2.3), new THREE.MeshBasicMaterial({ map: tex.signSouq6 }));
+  s6Sign.position.set(228, 5.4, -34);
+  scene.add(s6Sign);
+
+  // Souq 6 Perimeter Buildings & Market Stalls (Wide alleys for Hilux driving!)
+  [[190, -72, 8, 76], [270, -72, 8, 76], [230, -114, 84, 8]].forEach(([wx, wz, ww, wd]) => {
+    const w = new THREE.Mesh(new THREE.BoxGeometry(ww, 9, wd), bMat2);
+    w.position.set(wx, 4.5, wz);
+    scene.add(w);
+    animRefs.worldHitMeshes.push(w);
+    physics.addBox(wx, wz, ww, wd);
+  });
+  [[210, -64], [248, -64], [210, -90], [248, -90]].forEach(([kx, kz]) => {
+    const st = new THREE.Mesh(new THREE.BoxGeometry(6.5, 3.6, 7.0), bMat1);
+    st.position.set(kx, 1.8, kz);
+    st.castShadow = true;
+    scene.add(st);
+    animRefs.worldHitMeshes.push(st);
+    physics.addBox(kx, kz, 6.5, 7.0);
+  });
+
+  // F) UM DOM, AL-HUDA & AL-JEREIF EAST + BASHAIR PETROL STATION (South of Al-Nasr: x: 182..266, z: 50..126)
+  const umdomFloor = new THREE.Mesh(
+    new THREE.BoxGeometry(88, 1.4, 80),
+    new THREE.MeshStandardMaterial({ map: tex.sandGround, roughness: 0.9, metalness: 0.04 })
+  );
+  umdomFloor.position.set(224, -0.71, 88);
+  umdomFloor.receiveShadow = true;
+  scene.add(umdomFloor);
+
+  const udSign = new THREE.Mesh(new THREE.PlaneGeometry(7.8, 2.3), new THREE.MeshBasicMaterial({ map: tex.signUmdom }));
+  udSign.position.set(228, 5.4, 54);
+  scene.add(udSign);
+
+  // Bashair Petrol Station (محطة بشائر — الجريف شرق / حي الهدى) at (204, 86)
+  const bashairCanopy = new THREE.Mesh(new THREE.BoxGeometry(14, 0.55, 9), new THREE.MeshStandardMaterial({ color: 0xb91c1c, roughness: 0.45 }));
+  bashairCanopy.position.set(204, 4.6, 86);
+  scene.add(bashairCanopy);
+  [[198, 82], [210, 82], [198, 90], [210, 90]].forEach(([px, pz]) => {
+    const p = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.25, 4.6, 8), steelMat);
+    p.position.set(px, 2.3, pz);
+    scene.add(p);
+  });
+  const pumpIsland = new THREE.Mesh(new THREE.BoxGeometry(6.2, 1.35, 1.6), new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.5 }));
+  pumpIsland.position.set(204, 0.68, 86);
+  scene.add(pumpIsland);
+  physics.addBox(204, 86, 6.4, 1.8);
+  addGlowSprite(scene, tex.glowGold, 7.5, 204, 4.2, 86);
+
+  // Um Dom / Al-Huda Houses & Palm Groves
+  [[250, 78, 12, 12], [250, 106, 12, 12], [196, 112, 14, 10]].forEach(([hx, hz, hw, hd]) => {
+    const hm = new THREE.Mesh(new THREE.BoxGeometry(hw, 7.5, hd), clayMat);
+    hm.position.set(hx, 3.75, hz);
+    hm.castShadow = true;
+    scene.add(hm);
+    animRefs.worldHitMeshes.push(hm);
+    physics.addBox(hx, hz, hw, hd);
+  });
+
+  // East Nile Streetlamps & Palm Groves
+  const eastLamps = [
+    [36, 1], [36, 17], [82, 1.4], [118, 1.4],
+    [146, 2], [178, 2], [146, 20], [178, 20],
+    [220, 2], [220, 26], [236, -18], [236, 36],
+    [220, -48], [236, -78], [220, -102],
+    [220, 68], [236, 98], [220, 116]
+  ];
+  eastLamps.forEach(([lx, lz]) => {
+    const p = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.16, 7.5, 6), poleMat);
+    p.position.set(lx, 3.75, lz);
+    scene.add(p);
+    const bulb = addGlowSprite(scene, tex.glowGold, 5.4, lx, 7.45, lz);
+    const pool = new THREE.Mesh(new THREE.PlaneGeometry(10.5, 10.5), poolMat);
+    pool.rotation.x = -Math.PI / 2;
+    pool.position.set(lx, 0.05, lz);
+    scene.add(pool);
+    animRefs.allLamps.push({ bulb, pool });
+  });
+
+  [[192, 64], [192, 98], [240, 66], [240, 114], [196, 28], [240, -28]].forEach(([px, pz]) => {
+    const palm = new THREE.Group();
+    palm.position.set(px, 0.2, pz);
+    const curve = new THREE.CatmullRomCurve3([new THREE.Vector3(0, 0, 0), new THREE.Vector3(-0.2, 3.4, 0.15), new THREE.Vector3(-0.65, 6.8, 0.25)]);
+    palm.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 7, 0.2, 6, false), trunkMat));
+    for (let k = 0; k < 7; k++) {
+      const frond = new THREE.Mesh(new THREE.ConeGeometry(0.75, 3.5, 4), leafMat);
+      frond.position.set(-0.65, 6.75, 0.25);
+      frond.rotation.y = (k / 7) * Math.PI * 2;
+      frond.rotation.x = 1.08 + (k % 2) * 0.2;
+      frond.translateY(1.3);
+      palm.add(frond);
+    }
+    scene.add(palm);
   });
 
   return animRefs;
@@ -644,16 +1037,12 @@ export function updateWorldAmbience(animRefs, elapsed, isNight = true, weather =
     animRefs.nileNormal.offset.y = elapsed * 0.032;
     animRefs.nileNormal.offset.x = Math.sin(elapsed * 0.35) * 0.03;
   }
-  if (animRefs.starsPoints) {
-    animRefs.starsPoints.visible = isNight;
-  }
+  if (animRefs.starsPoints) animRefs.starsPoints.visible = isNight;
   if (animRefs.riftGroup) {
     animRefs.riftGroup.visible = isNight;
     if (isNight) animRefs.riftGroup.scale.y = 1 + Math.sin(elapsed * 2.4) * 0.1;
   }
-  if (animRefs.dustPoints) {
-    animRefs.dustPoints.position.y = Math.sin(elapsed * 0.55) * 0.45;
-  }
+  if (animRefs.dustPoints) animRefs.dustPoints.position.y = Math.sin(elapsed * 0.55) * 0.45;
   if (animRefs.waypointBeam && animRefs.waypointBeam.visible) {
     animRefs.waypointBeam.rotation.y = elapsed * 1.4;
     animRefs.waypointBeam.material.opacity = 0.18 + Math.sin(elapsed * 4) * 0.08;

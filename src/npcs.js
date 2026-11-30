@@ -13,7 +13,8 @@ export class CitizenManager {
     this.physics = physics;
     this.audio = audio;
     this.citizens = [];
-    this.rescueTarget = null; // Salem — trapped survivor in Mission 2!
+    this.rescueTarget = null; // Salem — trapped survivor in Mission 3
+    this.salmaTarget = null;  // Dr. Salma — trapped at Burj Al-Fateh Lobby in Mission 5!
     this.panicTimer = 0;
 
     this._buildStreetPopulation();
@@ -107,6 +108,21 @@ export class CitizenManager {
         id: 'tariq', name: 'د. طارق (صيدلية النيلين)', x: 9.8, z: -130, robe: false,
         shirtColor: 0xdde3ea, pantsColor: 0x262c38, dialogue: 'د. طارق: أحتاج إمدادات طبية عاجلة من بقالة النيل. يمكنك قبول مهمة التوصيل من طاولة منزلك أو مني مباشرة.',
         markerColor: 0x4ade80
+      },
+      {
+        id: 'ibrahim', name: 'الشيخ إبراهيم (أم درمان القديمة)', x: -248, z: -162, robe: true,
+        shirtColor: 0xe6dfd0, dialogue: 'الشيخ إبراهيم: أهلاً بك في أم درمان القديمة! اقضِ على حارس البوابة المقلّد ثم فعّل المنارة الغربية لتكتمل الإشارة نحو برج الفاتح.',
+        markerColor: 0xe5c37e
+      },
+      {
+        id: 'mahgoub', name: 'العم محجوب (مسجد حي النصر مربع 26)', x: 217.5, z: -2.0, robe: true,
+        shirtColor: 0xe8e2d5, dialogue: 'العم محجوب: حبابك يا ولدي في حي النصر مربع 26! محطة بشائر في الجريف شرق جنوباً وسوق ستة الحاج يوسف شمالاً فيها جوالين وقود لمولّد بيتك.',
+        markerColor: 0xf5b942
+      },
+      {
+        id: 'nawal', name: 'د. نوال (مستشفى شرق النيل)', x: 164.0, z: -12.5, robe: false,
+        shirtColor: 0xe4ebf2, pantsColor: 0x1e293b, dialogue: 'د. نوال: مستشفى شرق النيل بحاجة ماسة لصندوق إمدادات من سوق ستة الحاج يوسف. يمكنك قبول المهمة مني الآن أو من طاولة منزلك!',
+        markerColor: 0x4ade80
       }
     ];
     for (const sp of namedSpecs) {
@@ -127,7 +143,14 @@ export class CitizenManager {
       { p1: [16, -64],   p2: [44, -64],    robe: false, shirtColor: 0x6b4c3b },
       { p1: [18, -108],  p2: [46, -108],   robe: true,  shirtColor: 0xdad4c8 },
       { p1: [24, -150],  p2: [42, -180],   robe: false, shirtColor: 0x3b4d42 },
-      { p1: [-8.8, -10], p2: [-8.8, -110], robe: false, shirtColor: 0x5c4738 }
+      { p1: [-8.8, -10], p2: [-8.8, -110], robe: false, shirtColor: 0x5c4738 },
+      { p1: [24, 42],    p2: [44, 42],     robe: false, shirtColor: 0x2f4863 },
+      { p1: [24, 78],    p2: [46, 78],     robe: true,  shirtColor: 0xded7c8 },
+      { p1: [218, -22],  p2: [218, 36],    robe: true,  shirtColor: 0xe6e0d2 },
+      { p1: [238, -24],  p2: [238, 30],    robe: false, shirtColor: 0x3b4e63 },
+      { p1: [148, -6],   p2: [184, -6],    robe: false, shirtColor: 0x4b5c4e },
+      { p1: [218, -42],  p2: [218, -98],   robe: true,  shirtColor: 0xd8cfc0 },
+      { p1: [218, 62],   p2: [218, 114],   robe: false, shirtColor: 0x6b5340 }
     ];
     walkers.forEach((w, idx) => {
       const rig = this._createHumanMesh({ robe: w.robe, shirtColor: w.shirtColor, pantsColor: 0x1e222b });
@@ -161,6 +184,29 @@ export class CitizenManager {
       rescued: false,
       walkPhase: 0
     };
+
+    // 4. Mission 5 Rescue Target (Dr. Salma at Burj Al-Fateh Lobby!)
+    const salmaRig = this._createHumanMesh({ robe: false, shirtColor: 0xdbe2ea, pantsColor: 0x1b2029, markerColor: 0xf59e0b });
+    salmaRig.root.position.set(-28, 0, -234);
+    salmaRig.root.visible = false;
+    this.salmaTarget = {
+      id: 'salma',
+      name: 'د. سلمى',
+      rig: salmaRig,
+      active: false,
+      following: false,
+      rescued: false,
+      walkPhase: 0
+    };
+  }
+
+  activateSalmaRescue(x = -28, z = -234) {
+    if (!this.salmaTarget) return;
+    this.salmaTarget.active = true;
+    this.salmaTarget.following = false;
+    this.salmaTarget.rescued = false;
+    this.salmaTarget.rig.root.position.set(x, 0, z);
+    this.salmaTarget.rig.root.visible = true;
   }
 
   activateRescueSurvivor(x = 34, z = -176) {
@@ -196,6 +242,12 @@ export class CitizenManager {
         return { type: 'npc_rescue', ref: this.rescueTarget, label: 'مرافقة الناجي سالم إلى المنزل الآمن' };
       }
     }
+    if (this.salmaTarget && this.salmaTarget.active && !this.salmaTarget.following && !this.salmaTarget.rescued) {
+      const d2 = Math.hypot(pos.x - this.salmaTarget.rig.root.position.x, pos.z - this.salmaTarget.rig.root.position.z);
+      if (d2 < 4.8) {
+        return { type: 'npc_salma', ref: this.salmaTarget, label: 'إنقاذ ومرافقة د. سلمى إلى المنزل الآمن' };
+      }
+    }
     for (const c of this.citizens) {
       if (!c.rig.root.visible) continue;
       const d = Math.hypot(pos.x - c.rig.root.position.x, pos.z - c.rig.root.position.z);
@@ -206,7 +258,7 @@ export class CitizenManager {
     return null;
   }
 
-  update(dt, elapsed, playerPos, isNight, inVehicle, safeHouse, onSalemDelivered) {
+  update(dt, elapsed, playerPos, isNight, inVehicle, safeHouse, onSalemDelivered, onSalmaDelivered = null) {
     if (this.panicTimer > 0) this.panicTimer -= dt;
 
     for (const c of this.citizens) {
@@ -305,9 +357,47 @@ export class CitizenManager {
           s.following = false;
           s.active = false;
           s.rig.root.visible = true;
-          s.rig.root.position.set(22.0, 0, 8.0); // Stays safely inside your courtyard!
+          s.rig.root.position.copy(safeHouse.getRescueRestPos(0));
           if (s.rig.marker) s.rig.marker.visible = false;
           if (onSalemDelivered) onSalemDelivered();
+        }
+      }
+    }
+
+    // Update Dr. Salma Escort AI (Mission 5)!
+    const sm = this.salmaTarget;
+    if (sm && sm.active && !sm.rescued) {
+      if (sm.rig.marker) sm.rig.marker.rotation.y = elapsed * 2.5;
+      if (sm.following) {
+        if (inVehicle) {
+          sm.rig.root.visible = false;
+          sm.rig.root.position.set(playerPos.x, 0, playerPos.z);
+        } else {
+          sm.rig.root.visible = true;
+          const pos = sm.rig.root.position;
+          const dx = playerPos.x - pos.x;
+          const dz = playerPos.z - pos.z;
+          const d = Math.hypot(dx, dz);
+          if (d > 2.6) {
+            const spd = d > 10 ? 7.8 : 5.4;
+            const res = this.physics.resolveHorizontal(pos.x + (dx / d) * spd * dt, pos.z + (dz / d) * spd * dt, 0.48);
+            pos.x = res.x;
+            pos.z = res.z;
+            sm.rig.root.lookAt(playerPos.x, 0, playerPos.z);
+            sm.walkPhase += dt * spd * 2.2;
+            const sw = Math.sin(sm.walkPhase);
+            sm.rig.legL.rotation.x = sw * 0.65;
+            sm.rig.legR.rotation.x = -sw * 0.65;
+          }
+        }
+        if (safeHouse.isInsideSafeZone(sm.rig.root.position.x, sm.rig.root.position.z)) {
+          sm.rescued = true;
+          sm.following = false;
+          sm.active = false;
+          sm.rig.root.visible = true;
+          sm.rig.root.position.copy(safeHouse.getRescueRestPos(1));
+          if (sm.rig.marker) sm.rig.marker.visible = false;
+          if (onSalmaDelivered) onSalmaDelivered();
         }
       }
     }

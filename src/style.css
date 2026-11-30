@@ -977,3 +977,49 @@ body.timeshift-on #timeshift-overlay { opacity: 1; }
   font-size: 0.72rem;
   font-weight: 800;
 }
+
+/* GTA-Style Mission Passed Cinematic Banner */
+#mission-banner {
+  position: fixed;
+  top: 22%;
+  left: 50%;
+  transform: translate(-50%, -14px);
+  z-index: 32;
+  pointer-events: none;
+  opacity: 0;
+  text-align: center;
+  background: linear-gradient(90deg, rgba(10, 12, 18, 0), rgba(10, 12, 18, 0.92) 18%, rgba(10, 12, 18, 0.92) 82%, rgba(10, 12, 18, 0));
+  border-top: 2px solid rgba(212, 168, 83, 0.75);
+  border-bottom: 2px solid rgba(212, 168, 83, 0.75);
+  padding: 12px 48px;
+  min-width: min(86vw, 460px);
+  transition: opacity 0.35s ease, transform 0.35s ease;
+}
+#mission-banner.show {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+.mb-sub { font-size: 0.74rem; font-weight: 900; letter-spacing: 2px; color: #86efac; }
+.mb-title { font-size: 1.25rem; font-weight: 900; color: #f3d285; margin: 2px 0; }
+.mb-reward { font-size: 0.84rem; font-weight: 800; color: #e2e8f0; }
+
+#race-pill {
+  background: rgba(127, 29, 29, 0.92);
+  border: 1px solid #f87171;
+  color: #fee2e2;
+  padding: 3px 14px;
+  border-radius: 5px;
+  font-size: 0.78rem;
+  font-weight: 900;
+}
+
+#map-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 47;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: 12px;
+  background: rgba(4, 6, 11, 0.92);
+}
