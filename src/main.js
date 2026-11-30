@@ -32,6 +32,7 @@ import { CitizenManager } from './npcs.js';
 import { MAIN_MISSIONS, SIDE_MISSIONS, HOUSE_UPGRADES } from './missions.js';
 import { STORY_CASSETTES, buildEndingContent } from './story.js';
 import { ActivitiesManager } from './activities.js';
+import { KhartoumRealismManager } from './khartoumRealism.js';
 
 // ==================== PWA SERVICE WORKER & INSTALL ====================
 let deferredInstallPrompt = null;
@@ -375,6 +376,7 @@ const audio = new AudioManager();
 const textures = loadAllTextures(isTouch);
 const physics = new PhysicsWorld(scene, textures.glowRed);
 const worldRefs = buildKhartoumWorld(scene, physics, textures, isTouch);
+const realism = new KhartoumRealismManager(scene, physics, textures, isTouch);
 const safeHouse = new SafeHouseManager(scene, physics, textures, audio);
 const citizens = new CitizenManager(scene, physics, audio);
 const perks = new SudanesePerksManager(scene, physics, textures);
@@ -4129,6 +4131,7 @@ function animate() {
   const focusNow = vehicles.activeVehicle ? vehicles.activeVehicle.mesh.position : state.pos;
   skyDome.update(elapsed, phase === 'menu' ? camera.position : focusNow, weather);
   updateWorldAmbience(worldRefs, elapsed, isNightNow, weather, scene);
+  realism.update(elapsed, phase === 'menu' ? MENU_FOCUS_POS : focusNow, isNightNow);
   vfx.update(dt);
   gfx.updateShadowsAndGrade(dt, elapsed, phase === 'menu' ? MENU_FOCUS_POS : focusNow, weather, timeShift.blend);
   safeHouse.update(dt);

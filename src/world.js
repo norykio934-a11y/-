@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { createNileWaterMaterial } from './graphics.js';
+import { makeArabicSignTexture } from './khartoumRealism.js';
 
 let _mobileTexMode = false;
 function loadTex(loader, path, { repeatX = 1, repeatY = 1, srgb = true } = {}) {
@@ -233,8 +234,9 @@ export function buildKhartoumWorld(scene, physics, tex, isMobile = false) {
   uniFloor.receiveShadow = true;
   scene.add(uniFloor);
 
-  const uniMat = new THREE.MeshStandardMaterial({ map: tex.uniFacade, roughness: 0.82, metalness: 0.06 });
-  // Main Arched Science Hall Building (East side of Campus)
+  const uniMat = new THREE.MeshStandardMaterial({ map: tex.uniFacade, color: 0xb8523d, roughness: 0.84, metalness: 0.05 });
+  const uniTrimMat = new THREE.MeshStandardMaterial({ color: 0xe9e1cf, roughness: 0.72 });
+  // Authentic University of Khartoum Red-Brick Science Hall with Classical Arched Colonnade (البواكي)!
   const uniHall = new THREE.Mesh(new THREE.BoxGeometry(10, 14, 58), uniMat);
   uniHall.position.set(59, 7, 61);
   uniHall.castShadow = true;
@@ -242,6 +244,39 @@ export function buildKhartoumWorld(scene, physics, tex, isMobile = false) {
   scene.add(uniHall);
   animRefs.worldHitMeshes.push(uniHall);
   physics.addBox(59, 61, 10, 58);
+
+  const uniGroup = new THREE.Group();
+  const uniCornice = new THREE.Mesh(new THREE.BoxGeometry(12.2, 1.0, 59.5), uniTrimMat);
+  uniCornice.position.set(58.2, 14.3, 61);
+  const uniPediment = new THREE.Mesh(new THREE.ConeGeometry(5.5, 4.2, 4), uniMat);
+  uniPediment.rotation.y = Math.PI / 4;
+  uniPediment.position.set(55.5, 16.6, 61);
+  const uniClock = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.1, 0.3, 14), uniTrimMat);
+  uniClock.rotation.z = Math.PI / 2;
+  uniClock.position.set(53.4, 15.6, 61);
+  uniGroup.add(uniCornice, uniPediment, uniClock);
+  // Classical Two-Story Bawaki (Arched Colonnade Piers along West Campus Facade!)
+  const pierInst = new THREE.InstancedMesh(new THREE.BoxGeometry(1.2, 13.6, 1.0), uniTrimMat, 12);
+  const archInst = new THREE.InstancedMesh(new THREE.TorusGeometry(2.1, 0.35, 6, 12, Math.PI), uniTrimMat, 22);
+  const uDum = new THREE.Object3D();
+  for (let i = 0; i < 12; i++) {
+    const pz = 35 + i * 4.72;
+    uDum.position.set(53.4, 6.8, pz);
+    uDum.rotation.set(0, 0, 0);
+    uDum.updateMatrix();
+    pierInst.setMatrixAt(i, uDum.matrix);
+    if (i < 11) {
+      uDum.rotation.set(0, Math.PI / 2, 0);
+      uDum.position.set(53.4, 4.2, pz + 2.36); uDum.updateMatrix();
+      archInst.setMatrixAt(i * 2, uDum.matrix);
+      uDum.position.set(53.4, 10.6, pz + 2.36); uDum.updateMatrix();
+      archInst.setMatrixAt(i * 2 + 1, uDum.matrix);
+    }
+  }
+  pierInst.instanceMatrix.needsUpdate = true;
+  archInst.instanceMatrix.needsUpdate = true;
+  uniGroup.add(pierInst, archInst);
+  scene.add(uniGroup);
 
   // North & South Campus Wing Walls
   const uniNorth = new THREE.Mesh(new THREE.BoxGeometry(46, 9, 8), uniMat);
@@ -360,10 +395,16 @@ export function buildKhartoumWorld(scene, physics, tex, isMobile = false) {
   burjBody.position.y = 35;
   burj.add(burjBody);
 
-  // Illuminated Ground-Level Burj Al-Fateh Lobby Canopy
-  const lobbyCanopy = new THREE.Mesh(new THREE.BoxGeometry(14, 0.6, 6.5), steelMat);
-  lobbyCanopy.position.set(0, 4.5, 11.5);
-  burj.add(lobbyCanopy);
+  // Grand Stepped Marble Podium, Curved Glass Lobby Atrium & Vertical Structural Fins (Authentic Corinthia!)
+  const podium1 = new THREE.Mesh(new THREE.CylinderGeometry(21, 22.5, 2.2, 24), new THREE.MeshStandardMaterial({ color: 0xe6dfd3, roughness: 0.55 }));
+  podium1.position.y = 1.1;
+  const podium2 = new THREE.Mesh(new THREE.CylinderGeometry(16, 17.5, 3.8, 24), new THREE.MeshStandardMaterial({ color: 0x163856, roughness: 0.14, metalness: 0.9 }));
+  podium2.position.y = 4.0;
+  const lobbyCanopy = new THREE.Mesh(new THREE.BoxGeometry(16, 0.65, 8.5), steelMat);
+  lobbyCanopy.position.set(0, 5.2, 13.5);
+  const lobbyRim = new THREE.Mesh(new THREE.BoxGeometry(16.4, 0.22, 8.8), new THREE.MeshBasicMaterial({ color: 0xffc452 }));
+  lobbyRim.position.set(0, 5.6, 13.5);
+  burj.add(podium1, podium2, lobbyCanopy, lobbyRim);
 
   const ribMat = new THREE.MeshBasicMaterial({ color: 0xffc452 });
   for (let y = 12; y <= 76; y += 7.5) {
@@ -562,12 +603,21 @@ export function buildKhartoumWorld(scene, physics, tex, isMobile = false) {
   scene.add(omdNorthWall, omdSouthWall, omdWestWall);
   animRefs.worldHitMeshes.push(omdNorthWall, omdSouthWall, omdWestWall);
 
-  // Iconic Omdurman Historic Cupola Dome Silhouette behind West Wall
-  const domeBase = new THREE.Mesh(new THREE.BoxGeometry(16, 11, 16), clayMat); domeBase.position.set(-302, 5.5, -150);
-  const domeCone = new THREE.Mesh(new THREE.ConeGeometry(8.2, 16, 16), new THREE.MeshStandardMaterial({ color: 0xd6c7ae, roughness: 0.72 }));
-  domeCone.position.set(-302, 19, -150);
-  scene.add(domeBase, domeCone);
-  addGlowSprite(scene, tex.glowGold, 14, -302, 28, -150);
+  // Authentic Al-Mahdi Tomb Landmark (قبة المهدي) — Octagonal Whitewashed Base + Fluted Silver-Cream Conical Cupola!
+  const mahdi = new THREE.Group();
+  mahdi.position.set(-302, 0, -150);
+  const mWhite = new THREE.MeshStandardMaterial({ color: 0xe9e2d2, roughness: 0.68 });
+  const mSilver = new THREE.MeshStandardMaterial({ color: 0xd7dce3, roughness: 0.35, metalness: 0.55 });
+  const mBase = new THREE.Mesh(new THREE.BoxGeometry(18, 9.5, 18), mWhite); mBase.position.y = 4.75;
+  const mOct = new THREE.Mesh(new THREE.CylinderGeometry(8.8, 9.5, 4.5, 8), mWhite); mOct.position.y = 11.7;
+  const mDome = new THREE.Mesh(new THREE.ConeGeometry(8.4, 18.5, 12), mSilver); mDome.position.y = 23.0;
+  const mRing1 = new THREE.Mesh(new THREE.TorusGeometry(8.6, 0.32, 6, 16), new THREE.MeshBasicMaterial({ color: 0xffc857 }));
+  mRing1.rotation.x = Math.PI / 2; mRing1.position.y = 14.0;
+  const mFinial = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.24, 4.2, 6), new THREE.MeshBasicMaterial({ color: 0xffc857 }));
+  mFinial.position.y = 33.8;
+  mahdi.add(mBase, mOct, mDome, mRing1, mFinial);
+  addGlowSprite(mahdi, tex.glowGold, 15, 0, 35.5, 0);
+  scene.add(mahdi);
 
   // Old Omdurman Welcome Arch Sign
   const omdSign = new THREE.Mesh(new THREE.PlaneGeometry(7.8, 2.3), new THREE.MeshBasicMaterial({ map: tex.signOmdurman }));
@@ -1132,13 +1182,22 @@ export function buildKhartoumWorld(scene, physics, tex, isMobile = false) {
   riyadhGround.receiveShadow = true;
   scene.add(riyadhGround);
 
+  // Authentic Afra Mall (عفراء مول — حي الرياض): Stepped Cream & Terracotta Facade + Glass Atrium + Skylight Dome!
   const afraMall = new THREE.Group();
   afraMall.position.set(-78, 0, 146);
-  const afraMain = new THREE.Mesh(new THREE.BoxGeometry(36, 14, 24), expWhiteMat); afraMain.position.y = 7;
-  const afraGlass = new THREE.Mesh(new THREE.BoxGeometry(28, 10, 24.6), expGlassMat); afraGlass.position.y = 7.5;
-  const afraTrim = new THREE.Mesh(new THREE.BoxGeometry(37, 1.1, 25), expGoldMat); afraTrim.position.y = 14.3;
-  afraMall.add(afraMain, afraGlass, afraTrim);
-  addGlowSprite(afraMall, tex.glowGold, 16, 0, 16.5, 12);
+  const afraCream = new THREE.MeshStandardMaterial({ color: 0xece3d0, roughness: 0.65 });
+  const afraTerra = new THREE.MeshStandardMaterial({ color: 0xa63a2a, roughness: 0.62 });
+  const afraMain = new THREE.Mesh(new THREE.BoxGeometry(36, 13.5, 24), afraCream); afraMain.position.y = 6.75;
+  const afraBand = new THREE.Mesh(new THREE.BoxGeometry(36.8, 2.2, 24.8), afraTerra); afraBand.position.y = 12.6;
+  const afraAtrium = new THREE.Mesh(new THREE.CylinderGeometry(8.5, 8.5, 11.5, 16, 1, false, -Math.PI * 0.5, Math.PI), expGlassMat);
+  afraAtrium.position.set(0, 5.75, 11.6);
+  const afraSkylight = new THREE.Mesh(new THREE.SphereGeometry(7.2, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.5), expGlassMat);
+  afraSkylight.position.set(0, 13.5, 0);
+  const afraSignTex = makeArabicSignTexture('عفراء مول • AFRA MALL', 'حي الرياض • شارع المشتل', { bg: '#7f1d1d', border: '#fde047', w: 512, h: 140 });
+  const afraSign = new THREE.Mesh(new THREE.PlaneGeometry(14.5, 3.6), new THREE.MeshBasicMaterial({ map: afraSignTex }));
+  afraSign.position.set(0, 11.6, 12.6);
+  afraMall.add(afraMain, afraBand, afraAtrium, afraSkylight, afraSign);
+  addGlowSprite(afraMall, tex.glowGold, 16, 0, 19.5, 6);
   scene.add(afraMall);
   physics.addBox(-78, 146, 36.5, 24.5);
 
@@ -1270,12 +1329,35 @@ export function buildKhartoumWorld(scene, physics, tex, isMobile = false) {
   const stadiumPitch = new THREE.Mesh(new THREE.PlaneGeometry(66, 86), expGrassMat);
   stadiumPitch.rotation.x = -Math.PI / 2; stadiumPitch.position.set(-308, 0.04, -292);
   scene.add(stadiumPitch);
-  [[-344, -292, 6, 10, 88], [-308, -338, 76, 10, 6], [-272, -318, 6, 10, 34], [-272, -266, 6, 10, 34]].forEach(([sx, sz, sw, sh, sd]) => {
+  // Crisp White Football Pitch Markings (Center Line, Center Circle, Penalty Boxes!)
+  const lineMat = new THREE.MeshBasicMaterial({ color: 0xf8fafc });
+  const midLine = new THREE.Mesh(new THREE.PlaneGeometry(62, 0.55), lineMat);
+  midLine.rotation.x = -Math.PI / 2; midLine.position.set(-308, 0.06, -292);
+  const midCircle = new THREE.Mesh(new THREE.RingGeometry(8.2, 8.75, 28), lineMat);
+  midCircle.rotation.x = -Math.PI / 2; midCircle.position.set(-308, 0.06, -292);
+  scene.add(midLine, midCircle);
+
+  // Multi-Tiered Sculpted Stadium Stands with Sudanese Blue/Gold Seating & Cantilevered Roof Canopies!
+  const seatBlueMat = new THREE.MeshStandardMaterial({ color: 0x1d4ed8, roughness: 0.72 });
+  const roofCanopyMat = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.45, metalness: 0.3 });
+  [[-344, -292, 7, 12, 88, true], [-308, -338, 76, 12, 7, true], [-272, -318, 7, 10, 34, false], [-272, -266, 7, 10, 34, false]].forEach(([sx, sz, sw, sh, sd, hasRoof]) => {
     const stand = new THREE.Mesh(new THREE.BoxGeometry(sw, sh, sd), expWhiteMat);
     stand.position.set(sx, sh * 0.5, sz);
-    scene.add(stand);
+    const tierSeat = new THREE.Mesh(new THREE.BoxGeometry(sw > sd ? sw - 2 : 3.2, sh * 0.55, sd > sw ? sd - 2 : 3.2), seatBlueMat);
+    tierSeat.position.set(sx === -344 ? sx + 2.4 : (sx === -272 ? sx - 2.4 : sx), sh * 0.38, sz === -338 ? sz + 2.4 : sz);
+    scene.add(stand, tierSeat);
+    if (hasRoof) {
+      const canopy = new THREE.Mesh(new THREE.BoxGeometry(sw > sd ? sw + 2 : 12, 0.7, sd > sw ? sd + 2 : 12), roofCanopyMat);
+      canopy.position.set(sx === -344 ? sx + 3.5 : sx, sh + 1.2, sz === -338 ? sz + 3.5 : sz);
+      scene.add(canopy);
+    }
     physics.addBox(sx, sz, sw, sd);
   });
+  const stadSignTex = makeArabicSignTexture('إستاد أم درمان • الجوهرة', 'حي الثورة — المدن الثلاث', { bg: '#0c2d5e', border: '#38bdf8', w: 512, h: 130 });
+  const stadSign = new THREE.Mesh(new THREE.PlaneGeometry(15, 3.6), new THREE.MeshBasicMaterial({ map: stadSignTex, side: THREE.DoubleSide }));
+  stadSign.rotation.y = Math.PI / 2;
+  stadSign.position.set(-268.2, 9.6, -292);
+  scene.add(stadSign);
   [[-342, -334], [-274, -334], [-342, -250], [-274, -250]].forEach(([fx, fz]) => {
     const ft = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.75, 28, 6), steelMat);
     ft.position.set(fx, 14, fz);

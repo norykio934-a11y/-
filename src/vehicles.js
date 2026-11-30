@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { addGlowSprite } from './world.js';
+import { createContactShadowTexture } from './khartoumRealism.js';
 
 export class VehicleManager {
   constructor(scene, physics, tex, audio) {
@@ -197,6 +198,17 @@ export class VehicleManager {
         brakeLights.push(addGlowSprite(bodyGroup, this.tex.glowRed, 1.35, lx, 0.68, -1.24));
       });
     }
+
+    // Zero-FPS-Cost Grounded Baked Contact Shadow underneath every Vehicle!
+    const shadW = isGT ? 3.1 : (isHilux || isCruiser ? 3.2 : 2.1);
+    const shadL = isGT ? 5.6 : (isHilux || isCruiser ? 6.0 : 3.2);
+    const cShad = new THREE.Mesh(
+      new THREE.PlaneGeometry(shadW, shadL),
+      new THREE.MeshBasicMaterial({ map: createContactShadowTexture(), transparent: true, opacity: 0.72, depthWrite: false })
+    );
+    cShad.rotation.x = -Math.PI / 2;
+    cShad.position.y = 0.045;
+    g.add(cShad);
 
     this.scene.add(g);
     const v = {

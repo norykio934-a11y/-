@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { addGlowSprite } from './world.js';
+import { createContactShadowTexture } from './khartoumRealism.js';
 
 // Living Daytime Street AI Traffic across East Nile (Share'a 105), Al-Manshiya Bridge & Nile Street!
 // Builds Sudanese HiAce Minibuses (حافلات), Amjad Vans (أمجد), Sedans & Rakshas that yield politely for the player!
@@ -79,6 +80,16 @@ export class TrafficManager {
       });
     }
 
+    const tsW = kind === 'minibus' ? 3.1 : (kind === 'amjad' ? 2.4 : 2.8);
+    const tsL = kind === 'minibus' ? 6.2 : (kind === 'amjad' ? 4.6 : 5.4);
+    const tShad = new THREE.Mesh(
+      new THREE.PlaneGeometry(tsW, tsL),
+      new THREE.MeshBasicMaterial({ map: createContactShadowTexture(), transparent: true, opacity: 0.68, depthWrite: false })
+    );
+    tShad.rotation.x = -Math.PI / 2;
+    tShad.position.y = 0.04;
+    g.add(tShad);
+
     this.scene.add(g);
     return { mesh: g, wheels, lights };
   }
@@ -86,9 +97,9 @@ export class TrafficManager {
   _spawnCityRoutes() {
     const specs = [
       // 1. Share'a 105 Northbound (Um Dom -> Al-Nasr Block 26 -> Souq 6 Haj Yousif)
-      { kind: 'minibus', color: 0xe6e8ec, laneX: 231.5, axis: 'z', min: -96, max: 112, dir: -1, speed: 9.2, nightActive: false },
+      { kind: 'minibus', color: 0xe6e8ec, laneX: 232.2, axis: 'z', min: -96, max: 112, dir: -1, speed: 9.2, nightActive: false },
       // 2. Share'a 105 Southbound (Souq 6 -> Al-Nasr -> Um Dom)
-      { kind: 'amjad',   color: 0xf4f4f6, laneX: 224.5, axis: 'z', min: -96, max: 112, dir: 1,  speed: 10.4, nightActive: true },
+      { kind: 'amjad',   color: 0xf4f4f6, laneX: 223.8, axis: 'z', min: -96, max: 112, dir: 1,  speed: 10.4, nightActive: true },
       // 3. Al-Manshiya Bridge & Al-Fayhaa Eastbound (Nile St -> Manshiya Bridge -> Al-Nasr)
       { kind: 'sedan',   color: 0x3b4d66, laneZ: 12.6,  axis: 'x', min: 14,  max: 218, dir: 1,  speed: 11.2, nightActive: true },
       // 4. Al-Manshiya Bridge Westbound (Al-Nasr -> East Nile Hospital -> Manshiya Bridge -> Khartoum)
