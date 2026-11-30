@@ -190,7 +190,8 @@ export class VehicleManager {
       radius: isHilux ? 1.65 : 1.15,
       camDist: isHilux ? 7.6 : 5.6,
       camHeight: isHilux ? 3.2 : 2.5,
-      ramCooldown: 0
+      ramCooldown: 0,
+      netTarget: null
     };
     this.vehicles.push(v);
     return v;
@@ -271,19 +272,155 @@ export class VehicleManager {
     this.audio.play('horn', { volume: 0.72, rate: this.activeVehicle.kind === 'raksha' ? 1.38 : 1.0 });
   }
 
-  applyRemoteTransform(id, x, z, rotY) {
+  applyRemoteTransform(id, x, z, rotY, speed = 0, steer = 0) {
     const v = this.vehicles[id];
     if (!v || v === this.activeVehicle) return;
-    v.mesh.position.x = THREE.MathUtils.lerp(v.mesh.position.x, x, 0.35);
-    v.mesh.position.z = THREE.MathUtils.lerp(v.mesh.position.z, z, 0.35);
-    v.mesh.rotation.y = rotY;
+    const now = performance.now();
+    if (!v.netTarget) {
+      v.mesh.position.x = x;
+      v.mesh.position.z = z;
+      v.mesh.rotation.y = rotY;
+    }
+    v.netTarget = { x, z, ry: rotY, spd: speed || 0, steer: steer || 0, rxTime: now };
+  }
+
+  // Smooth 60fps velocity dead-reckoning & damping for remote vehicles (zero truck-bed lag!)
+  updateRemoteVehicles(dt) {
+    const now = performance.now();
+    for (const v of this.vehicles) {
+      if (v === this.activeVehicle || !v.netTarget) continue;
+      const nt = v.netTarget;
+      const ageSec = (now - nt.rxTime) * 0.001;
+      if (ageSec > 1.5) {
+        v.netTarget = null;
+        continue;
+      }
+
+      // Advance dead-reckoning target along vehicle velocity between network packets
+      const extrap = Math.min(ageSec, 0.16);
+      const predX = nt.x + Math.sin(nt.ry) * nt.spd * extrap;
+      const predZ = nt.z + Math.cos(nt.ry) * nt.spd * extrap;
+
+      const k = 1 - Math.exp(-16 * dt);
+      const distErr = Math.hypot(predX - v.mesh.position.x, predZ - v.mesh.position.z);
+      if (distErr > 22) {
+        v.mesh.position.x = predX;
+        v.mesh.position.z = predZ;
+      } else {
+        v.mesh.position.x += (predX - v.mesh.position.x) * k;
+        v.mesh.position.z += (predZ - v.mesh.position.z) * k;
+      }
+
+      let yd = nt.ry - v.mesh.rotation.y;
+      while (yd > Math.PI) yd -= Math.PI * 2;
+      while (yd < -Math.PI) yd += Math.PI * 2;
+      v.mesh.rotation.y += yd * k;
+
+      v.speed = THREE.MathUtils.lerp(v.speed, nt.spd, k);
+      for (const w of v.wheels) w.rotation.x += v.speed * dt * 2.15;
+      v.steerVisual = THREE.MathUtils.lerp(v.steerVisual, -nt.steer * 0.44, dt * 11);
+      for (const piv of v.frontSteerPivots) piv.rotation.y = v.steerVisual;
+      v.mesh.updateMatrixWorld(true);
+    }
+  }
+
+  // Generic per-vehicle driver update (used for Player 2 in Split-Screen!)
+  updateDriverVehicle(v, dt, controls, camera, monsters, onRamMonster, onCrashImpact) {
+    if (!v) return null;
+    if (v.ramCooldown > 0) v.ramCooldown -= dt;
+    const { throttle = 0, brake = 0, steer = 0, handbrake = false, camYawOffset = 0 } = controls;
+    v.prevSpeed = v.speed;
+
+    if (throttle > 0.05) v.speed += v.accel * throttle * dt;
+    else if (brake > 0.05) {
+      if (v.speed > 0.8) v.speed -= v.accel * 2.2 * brake * dt;
+      else v.speed -= v.accel * 0.85 * brake * dt;
+    } else {
+      v.speed *= Math.pow(0.28, dt);
+      if (Math.abs(v.speed) < 0.08) v.speed = 0;
+    }
+    if (handbrake) v.speed *= Math.pow(0.06, dt);
+    v.speed = Math.max(v.maxReverse, Math.min(v.maxSpeed, v.speed));
+
+    const speedFactor = Math.min(1, Math.abs(v.speed) / 4.2);
+    const revSign = v.speed >= 0 ? 1 : -1;
+    const driftBoost = handbrake ? 1.45 : 1.0;
+    if (Math.abs(steer) > 0.04 && speedFactor > 0.04) {
+      v.mesh.rotation.y -= steer * v.turnRate * speedFactor * revSign * driftBoost * dt;
+    }
+
+    const accelDelta = (v.speed - v.prevSpeed) / Math.max(dt, 0.008);
+    v.suspPitch = THREE.MathUtils.lerp(v.suspPitch, THREE.MathUtils.clamp(-accelDelta * 0.0038, -0.065, 0.075), dt * 8);
+    v.suspRoll = THREE.MathUtils.lerp(v.suspRoll, THREE.MathUtils.clamp(-steer * speedFactor * (handbrake ? 0.12 : 0.075) * revSign, -0.14, 0.14), dt * 8);
+    v.bodyGroup.rotation.x = v.suspPitch;
+    v.bodyGroup.rotation.z = v.suspRoll;
+    v.bodyGroup.position.y = Math.sin(performance.now() * 0.028) * (0.004 + speedFactor * 0.012);
+
+    v.steerVisual = THREE.MathUtils.lerp(v.steerVisual, -steer * 0.44, dt * 11);
+    for (const piv of v.frontSteerPivots) piv.rotation.y = v.steerVisual;
+
+    const fwdX = Math.sin(v.mesh.rotation.y);
+    const fwdZ = Math.cos(v.mesh.rotation.y);
+    const targetX = v.mesh.position.x + fwdX * v.speed * dt;
+    const targetZ = v.mesh.position.z + fwdZ * v.speed * dt;
+    const res = this.physics.resolveHorizontal(targetX, targetZ, v.radius);
+    if (Math.hypot(res.x - targetX, res.z - targetZ) > 0.08 && Math.abs(v.speed) > 6.5) {
+      this.audio.play('crash', { volume: Math.min(0.75, Math.abs(v.speed) / 22) });
+      if (onCrashImpact) onCrashImpact(Math.abs(v.speed));
+      v.speed *= 0.35;
+    }
+    v.mesh.position.x = res.x;
+    v.mesh.position.z = res.z;
+    v.mesh.updateMatrixWorld(true);
+
+    for (const w of v.wheels) w.rotation.x += v.speed * dt * 2.15;
+    const brakingNow = brake > 0.1 || handbrake;
+    for (const bl of v.brakeLights) bl.scale.setScalar(brakingNow ? 2.5 : 1.45);
+
+    if (Math.abs(v.speed) > 4.2 && v.ramCooldown <= 0) {
+      for (const m of monsters.monsters) {
+        if (m.dead) continue;
+        const d = Math.hypot(m.mesh.position.x - v.mesh.position.x, m.mesh.position.z - v.mesh.position.z);
+        if (d < v.radius + 1.15 * m.scale) {
+          v.ramCooldown = 0.22;
+          const ramMult = this.tuning.armorRam ? 1.6 : 1.0;
+          const ramDmg = (m.kind === 'boss' ? 115 : 165) * Math.max(0.45, Math.abs(v.speed) / v.maxSpeed) * ramMult;
+          this.audio.play('crash', { volume: 0.85 });
+          if (onRamMonster) onRamMonster(m, ramDmg, v.mesh.position);
+          v.speed *= m.kind === 'boss' ? 0.35 : 0.78;
+          break;
+        }
+      }
+    }
+
+    if (camera) {
+      const camAngle = v.mesh.rotation.y + camYawOffset;
+      const backX = -Math.sin(camAngle);
+      const backZ = -Math.cos(camAngle);
+      const dynamicDist = v.camDist + speedFactor * 0.85;
+      let safeDist = dynamicDist;
+      for (let step = 2.0; step <= dynamicDist; step += 0.9) {
+        if (this.physics.isBlockedPoint(v.mesh.position.x + backX * step, v.mesh.position.z + backZ * step, 0.45)) {
+          safeDist = Math.max(2.2, step - 0.6);
+          break;
+        }
+      }
+      camera.position.lerp(
+        new THREE.Vector3(v.mesh.position.x + backX * safeDist, v.mesh.position.y + (safeDist < 4.5 ? v.camHeight * 0.85 : v.camHeight), v.mesh.position.z + backZ * safeDist),
+        Math.min(1, dt * 9.5)
+      );
+      camera.lookAt(v.mesh.position.x + Math.sin(v.mesh.rotation.y) * 5.8, v.mesh.position.y + 1.55, v.mesh.position.z + Math.cos(v.mesh.rotation.y) * 5.8);
+    }
+
+    return { pos: v.mesh.position, rotY: v.mesh.rotation.y, speed: v.speed, steer, kmh: Math.round(Math.abs(v.speed) * 4.2), id: v.id };
   }
 
   update(dt, controls, camera, monsters, onRamMonster, onCrashImpact) {
     if (this.hornCd > 0) this.hornCd -= dt;
 
+    this.updateRemoteVehicles(dt);
     for (const v of this.vehicles) {
-      if (v !== this.activeVehicle) {
+      if (v !== this.activeVehicle && !v.netTarget) {
         if (Math.abs(v.speed) > 0.05) {
           v.speed *= Math.pow(0.08, dt);
           const fwdX = Math.sin(v.mesh.rotation.y);
@@ -379,6 +516,7 @@ export class VehicleManager {
     }
     v.mesh.position.x = finalX;
     v.mesh.position.z = finalZ;
+    v.mesh.updateMatrixWorld(true);
 
     for (const w of v.wheels) w.rotation.x += v.speed * dt * 2.15;
     const brakingNow = brake > 0.1 || handbrake;
@@ -438,6 +576,8 @@ export class VehicleManager {
     return {
       pos: v.mesh.position,
       rotY: v.mesh.rotation.y,
+      speed: v.speed,
+      steer,
       kmh: Math.round(Math.abs(v.speed) * 4.2),
       id: v.id
     };

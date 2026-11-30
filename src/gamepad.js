@@ -74,9 +74,22 @@ const PROFILES = {
   }
 };
 
+export function getConnectedGamepadsList() {
+  if (!navigator.getGamepads) return [];
+  const pads = navigator.getGamepads();
+  const out = [];
+  for (let i = 0; i < pads.length; i++) {
+    if (pads[i] && pads[i].connected) out.push(pads[i]);
+  }
+  return out;
+}
+
 export class GamepadManager {
-  constructor(onStatusChange) {
+  constructor(onStatusChange, slot = 0) {
     this.onStatusChange = onStatusChange;
+    this.slot = slot; // 0 = Player 1 (Pad #1), 1 = Player 2 (Pad #2)
+    this.yieldSinglePadToP2 = false; // If only 1 pad is plugged in during Split-Screen, P1 uses KB+Mouse and P2 uses Pad #1!
+    this.allowSinglePadFallback = false;
     this.connected = false;
     this.activeIndex = null;
     this.name = '';
@@ -89,7 +102,9 @@ export class GamepadManager {
     this.resolvedRightAxes = [2, 3];
     this.prefs = this._loadPrefs();
 
-    window.addEventListener('gamepadconnected', (e) => this._attachPad(e.gamepad));
+    window.addEventListener('gamepadconnected', () => {
+      this._syncSlotAssignment();
+    });
     window.addEventListener('gamepaddisconnected', (e) => {
       if (e.gamepad.index === this.activeIndex) {
         this.connected = false;
@@ -100,7 +115,46 @@ export class GamepadManager {
         this.prevActions = {};
         if (this.onStatusChange) this.onStatusChange(false, '');
       }
+      this._syncSlotAssignment();
     });
+  }
+
+  reloadPrefs() {
+    this.prefs = this._loadPrefs();
+    const pad = this._getPad();
+    if (pad) {
+      this._detectProfile(pad);
+      this._detectRightStickAxes(pad);
+    }
+  }
+
+  _syncSlotAssignment() {
+    const list = getConnectedGamepadsList();
+    let target = null;
+    if (this.slot === 0) {
+      if (this.yieldSinglePadToP2 && list.length === 1) target = null;
+      else target = list[0] || null;
+    } else {
+      if (list.length >= 2) target = list[1];
+      else if (this.allowSinglePadFallback && list.length === 1) target = list[0];
+      else target = null;
+    }
+
+    if (!target) {
+      if (this.connected) {
+        this.connected = false;
+        this.activeIndex = null;
+        this.name = '';
+        this.restAxes = null;
+        if (this.onStatusChange) this.onStatusChange(false, '');
+      }
+      return null;
+    }
+
+    if (!this.connected || this.activeIndex !== target.index) {
+      this._attachPad(target);
+    }
+    return target;
   }
 
   _loadPrefs() {
@@ -226,18 +280,7 @@ export class GamepadManager {
   }
 
   _getPad() {
-    if (!navigator.getGamepads) return null;
-    const pads = navigator.getGamepads();
-    if (this.activeIndex !== null && pads[this.activeIndex] && pads[this.activeIndex].connected) {
-      return pads[this.activeIndex];
-    }
-    for (let i = 0; i < pads.length; i++) {
-      if (pads[i] && pads[i].connected) {
-        this._attachPad(pads[i]);
-        return pads[i];
-      }
-    }
-    return null;
+    return this._syncSlotAssignment();
   }
 
   _readStickAxis(pad, idx) {

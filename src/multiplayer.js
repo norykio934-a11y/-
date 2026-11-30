@@ -488,7 +488,15 @@ export class CoopManager {
         this.friendMesh.position.copy(this.livePos);
       }
     } else if (msg.t === 'veh') {
-      this.handlers.onVehicleSync?.(msg.id, msg.x, msg.z, msg.ry);
+      this.handlers.onVehicleSync?.(msg.id, msg.x, msg.z, msg.ry, msg.spd || 0, msg.st || 0);
+    } else if (msg.t === 'mons') {
+      this.handlers.onMonstersSync?.(msg.list);
+    } else if (msg.t === 'mon_dmg') {
+      this.handlers.onMonsterDamage?.(msg);
+    } else if (msg.t === 'full_state') {
+      this.handlers.onFullState?.(msg.st);
+    } else if (msg.t === 'ev') {
+      this.handlers.onGameEvent?.(msg.ev);
     } else if (msg.t === 'shot') {
       this.handlers.onShot?.(msg.w || 'akm');
     } else if (msg.t === 'voice_clip') {
@@ -665,7 +673,19 @@ export class CoopManager {
     });
   }
 
-  sendVehicle(id, x, z, ry) { this.send({ t: 'veh', id, x: Number(x.toFixed(2)), z: Number(z.toFixed(2)), ry: Number(ry.toFixed(3)) }); }
+  sendVehicle(id, x, z, ry, spd = 0, steer = 0) {
+    this.send({
+      t: 'veh', id,
+      x: Number(x.toFixed(2)), z: Number(z.toFixed(2)), ry: Number(ry.toFixed(3)),
+      spd: Number(spd.toFixed(2)), st: Number(steer.toFixed(2))
+    });
+  }
+  sendMonstersSnapshot(list) { if (this.connected) this.send({ t: 'mons', list }); }
+  sendMonsterDamage(id, dmg, head, knock, fx, fz) {
+    if (this.connected) this.send({ t: 'mon_dmg', id, dmg: Math.round(dmg), head: head ? 1 : 0, knock: Number((knock || 0).toFixed(2)), fx: Number(fx.toFixed(1)), fz: Number(fz.toFixed(1)) });
+  }
+  sendFullState(st) { if (this.connected) this.send({ t: 'full_state', st }); }
+  sendEvent(ev) { if (this.connected) this.send({ t: 'ev', ev }); }
   sendShot(wpnId) { this.send({ t: 'shot', w: wpnId }); }
   sendVoiceClip(b64) { if (this.connected) this.send({ t: 'voice_clip', b64 }); }
   sendChapter(ch, charge = 0, siegeStarted = false) { this.send({ t: 'chapter', ch, charge: Math.round(charge), siegeStarted }); }

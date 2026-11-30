@@ -383,11 +383,46 @@ export class CinematicPipeline {
   }
 
   render() {
+    this.renderer.setScissorTest(false);
+    this.renderer.setViewport(0, 0, window.innerWidth, window.innerHeight);
     if (this.mode === 'fast') {
       this.renderer.render(this.scene, this.camera);
     } else {
       this.composer.render();
     }
+  }
+
+  // Crisp 50/50 Local PC Split-Screen Renderer (P1 Left Half | P2 Right Half at locked 60 FPS!)
+  renderSplitScreen(cam1, cam2, beforeP1, beforeP2) {
+    const w = window.innerWidth;
+    const h = window.innerHeight;
+    const halfW = Math.floor(w * 0.5);
+
+    this.renderer.setScissorTest(true);
+
+    // Viewport 1: Player 1 (Left Half)
+    if (cam1.aspect !== halfW / h) {
+      cam1.aspect = halfW / h;
+      cam1.updateProjectionMatrix();
+    }
+    this.renderer.setViewport(0, 0, halfW, h);
+    this.renderer.setScissor(0, 0, halfW, h);
+    if (beforeP1) beforeP1();
+    this.renderer.render(this.scene, cam1);
+
+    // Viewport 2: Player 2 (Right Half)
+    const rightW = w - halfW;
+    if (cam2.aspect !== rightW / h) {
+      cam2.aspect = rightW / h;
+      cam2.updateProjectionMatrix();
+    }
+    this.renderer.setViewport(halfW, 0, rightW, h);
+    this.renderer.setScissor(halfW, 0, rightW, h);
+    if (beforeP2) beforeP2();
+    this.renderer.render(this.scene, cam2);
+
+    this.renderer.setScissorTest(false);
+    this.renderer.setViewport(0, 0, w, h);
   }
 
   resize(w, h) {

@@ -1196,3 +1196,152 @@ body.timeshift-on #timeshift-overlay { opacity: 1; }
 @media (max-width: 600px) {
   .paint-row { grid-template-columns: repeat(2, 1fr); }
 }
+
+/* ==================== V14.0 PC LOCAL 2-PLAYER SPLIT-SCREEN UI ==================== */
+.btn-split {
+  width: 100%;
+  padding: 10px 14px;
+  border-radius: 6px;
+  cursor: pointer;
+  font-family: inherit;
+  font-size: 0.86rem;
+  font-weight: 900;
+  background: linear-gradient(135deg, rgba(37, 99, 235, 0.32), rgba(56, 189, 248, 0.18));
+  color: #e0f2fe;
+  border: 1px solid rgba(96, 165, 250, 0.65);
+  transition: transform 0.14s ease, background 0.15s ease;
+}
+.btn-split:hover {
+  background: rgba(37, 99, 235, 0.45);
+  transform: translateY(-1px);
+}
+
+#split-divider {
+  position: fixed;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: 2px;
+  margin-left: -1px;
+  background: linear-gradient(180deg, rgba(212, 168, 83, 0.85), rgba(212, 168, 83, 0.35), rgba(212, 168, 83, 0.85));
+  z-index: 24;
+  pointer-events: none;
+}
+
+/* Re-center Player 1 overlays cleanly onto the LEFT half (25% X) in Split-Screen! */
+body.split-mode #crosshair-wrap,
+body.split-mode #hitmarker,
+body.split-mode #interact-prompt,
+body.split-mode #veh-hud,
+body.split-mode #bed-hud {
+  left: 25%;
+}
+body.split-mode #scope-overlay {
+  right: 50%;
+}
+body.split-mode #fx-overlay {
+  right: 50%;
+}
+body.split-mode #hud .hud-right {
+  position: fixed;
+  bottom: 14px;
+  left: 14px;
+  top: auto;
+}
+body.split-mode #hud .hud-top {
+  justify-content: flex-start;
+  gap: 10px;
+}
+
+/* Player 2 Dedicated Right-Half Layer (50%..100% X) */
+#p2-layer {
+  position: fixed;
+  top: 0;
+  left: 50%;
+  width: 50%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 23;
+}
+#p2-fx {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  background: radial-gradient(circle, transparent 40%, rgba(220, 38, 38, 0.72) 100%);
+  transition: opacity 0.14s ease-out;
+}
+#p2-scope {
+  position: absolute;
+  inset: 0;
+  display: none;
+  background: radial-gradient(circle at center, transparent 27%, rgba(0, 0, 0, 0.97) 52%);
+}
+#p2-scope::before, #p2-scope::after { content: ''; position: absolute; background: rgba(125, 211, 252, 0.65); }
+#p2-scope::before { top: 50%; left: 10%; right: 10%; height: 1px; }
+#p2-scope::after  { left: 50%; top: 8%; bottom: 8%; width: 1px; }
+.p2-scope-ring {
+  position: absolute; top: 50%; left: 50%;
+  width: min(46vh, 42vw); height: min(46vh, 42vw);
+  transform: translate(-50%, -50%);
+  border: 2px solid rgba(125, 211, 252, 0.45);
+  border-radius: 50%;
+}
+#p2-crosshair {
+  position: absolute; top: 50%; left: 50%;
+  transform: translate(-50%, -50%);
+  width: 28px; height: 28px;
+}
+#p2-ct { width: 2px; height: 7px; left: 13px; top: 1px; }
+#p2-cb { width: 2px; height: 7px; left: 13px; bottom: 1px; }
+#p2-cl { height: 2px; width: 7px; top: 13px; left: 1px; }
+#p2-cr { height: 2px; width: 7px; top: 13px; right: 1px; }
+#p2-cd { position: absolute; width: 3px; height: 3px; border-radius: 50%; background: #7dd3fc; top: 12.5px; left: 12.5px; }
+
+#p2-hitmarker {
+  position: absolute; top: 50%; left: 50%;
+  transform: translate(-50%, -50%) scale(0.7);
+  width: 24px; height: 24px; opacity: 0; transition: 0.08s;
+}
+#p2-hitmarker::before, #p2-hitmarker::after {
+  content: ''; position: absolute; top: 50%; left: 0; width: 100%; height: 2.5px; background: #7dd3fc;
+}
+#p2-hitmarker::before { transform: rotate(45deg); }
+#p2-hitmarker::after  { transform: rotate(-45deg); }
+#p2-hitmarker.crit::before, #p2-hitmarker.crit::after { background: #ef4444; }
+#p2-hitmarker.show { opacity: 1; transform: translate(-50%, -50%) scale(1.22); }
+
+#p2-prompt {
+  position: absolute;
+  top: 58%; left: 50%;
+  transform: translateX(-50%);
+  display: none;
+  background: rgba(8, 12, 18, 0.92);
+  border: 1px solid #38bdf8;
+  color: #e0f2fe;
+  padding: 5px 14px;
+  border-radius: 99px;
+  font-size: 0.78rem;
+  font-weight: 800;
+  white-space: nowrap;
+}
+.p2-hud-card {
+  position: absolute;
+  bottom: 14px;
+  right: 14px;
+  width: 175px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  border-right: 3px solid #38bdf8;
+}
+.p2-tag { font-size: 0.65rem; font-weight: 900; color: #7dd3fc; margin-bottom: 2px; }
+#p2-hp-bar  { background: linear-gradient(90deg, #b91c1c, #ef4444); }
+#p2-arm-bar { background: linear-gradient(90deg, #0284c7, #38bdf8); }
+
+#p2-veh-hud {
+  position: absolute;
+  bottom: 18px;
+  left: 50%;
+  transform: translateX(-50%);
+}
+.p2-veh-card { text-align: center; min-width: 210px; border-top: 2px solid #38bdf8; }

@@ -1,3 +1,5 @@
+const KIND_TO_CODE = { stalker: 0, mimic: 1, impostor: 2, warden: 3, boss: 4 };
+const CODE_TO_KIND = ['stalker', 'mimic', 'impostor', 'warden', 'boss'];
 import * as THREE from 'three';
 import { addGlowSprite } from './world.js';
 
@@ -22,6 +24,8 @@ export class MonsterManager {
     this.audio = audio;
     this.monsters = [];
     this.hitboxes = [];
+    this.nextId = 1;
+    this.isRemoteControlled = false;
     this.customAssets = {};
 
     this.stalkerMat = new THREE.MeshStandardMaterial({
@@ -83,11 +87,178 @@ export class MonsterManager {
     return this.monsters.find((m) => m.kind === 'boss' && !m.dead) || null;
   }
 
+  clearAll() {
+    for (const m of this.monsters) {
+      this.scene.remove(m.mesh);
+    }
+    this.monsters = [];
+    this.hitboxes = [];
+  }
+
+  findById(id) {
+    return this.monsters.find((m) => m.id === id) || null;
+  }
+
+  serializeSnapshot() {
+    const out = [];
+    for (let i = 0; i < this.monsters.length; i++) {
+      const m = this.monsters[i];
+      out.push([
+        m.id,
+        KIND_TO_CODE[m.kind] ?? 0,
+        Number(m.mesh.position.x.toFixed(2)),
+        Number(m.mesh.position.z.toFixed(2)),
+        Number(m.mesh.rotation.y.toFixed(2)),
+        Math.max(0, Math.round(m.hp)),
+        Math.round(m.maxHp),
+        m.atkAnim > 0.05 ? 1 : 0,
+        m.dead ? 1 : 0
+      ]);
+    }
+    return out;
+  }
+
+  applyRemoteSnapshot(list, onBossOrWardenHp = null) {
+    if (!Array.isArray(list)) return;
+    const seenIds = new Set();
+    let anyBoss = null;
+    let anyWarden = null;
+
+    for (let i = 0; i < list.length; i++) {
+      const row = list[i];
+      if (!Array.isArray(row) || row.length < 9) continue;
+      const [id, kCode, x, z, ry, hp, maxHp, atkFlag, deadFlag] = row;
+      seenIds.add(id);
+
+      let m = this.findById(id);
+      if (!m) {
+        if (deadFlag) continue; // Don't spawn already-dead monsters
+        const kind = CODE_TO_KIND[kCode] || 'stalker';
+        m = this.spawn(kind, x, z, id);
+        m.mesh.rotation.y = ry;
+      }
+
+      const prevHp = m.hp;
+      m.hp = hp;
+      m.maxHp = maxHp || m.maxHp;
+      if (hp < prevHp) m.flinch = 0.14;
+
+      if (!m.netTarget) {
+        m.netTarget = { x, z, ry };
+      } else {
+        m.netMoving = Math.hypot(x - m.netTarget.x, z - m.netTarget.z) > 0.04;
+        m.netTarget.x = x;
+        m.netTarget.z = z;
+        m.netTarget.ry = ry;
+      }
+      if (atkFlag && m.atkAnim <= 0) m.atkAnim = 0.3;
+
+      if (m.hpBar && m.hp < m.maxHp && !deadFlag) {
+        m.hpBg.visible = m.hpBar.visible = true;
+        m.hpBar.scale.x = Math.max(0.01, m.hp / m.maxHp);
+      }
+
+      if (deadFlag && !m.dead) {
+        m.dead = true;
+        m.deathTimer = 0.72;
+        if (m.hpBg) m.hpBg.visible = m.hpBar.visible = false;
+        this._rebuildHitboxes();
+        this.physics.spawnBurst(m.mesh.position.clone().add(new THREE.Vector3(0, 1.3 * m.scale, 0)), 0xff6b00, m.kind === 'boss' ? 24 : 10, 7.2);
+      }
+
+      if (m.kind === 'boss' && !m.dead) anyBoss = m;
+      if (m.kind === 'warden' && !m.dead) anyWarden = m;
+    }
+
+    // Remove stale remote monsters no longer on Host
+    for (let i = this.monsters.length - 1; i >= 0; i--) {
+      const m = this.monsters[i];
+      if (!seenIds.has(m.id) && !m.dead) {
+        this.scene.remove(m.mesh);
+        this.monsters.splice(i, 1);
+        this._rebuildHitboxes();
+      }
+    }
+
+    if (onBossOrWardenHp) {
+      if (anyBoss) onBossOrWardenHp('boss', anyBoss.hp, anyBoss.maxHp);
+      else if (anyWarden) onBossOrWardenHp('warden', anyWarden.hp, anyWarden.maxHp);
+    }
+  }
+
+  updateRemote(dt, elapsed, camera) {
+    for (let i = this.monsters.length - 1; i >= 0; i--) {
+      const m = this.monsters[i];
+      if (m.dead) {
+        m.deathTimer -= dt;
+        m.bodyPivot.position.y = THREE.MathUtils.lerp(m.bodyPivot.position.y, 0.25 * m.scale, dt * 9);
+        m.legL.rotation.x = THREE.MathUtils.lerp(m.legL.rotation.x, 1.1, dt * 10);
+        m.legR.rotation.x = THREE.MathUtils.lerp(m.legR.rotation.x, -0.8, dt * 10);
+        m.armL.rotation.x = THREE.MathUtils.lerp(m.armL.rotation.x, -2.1, dt * 9);
+        m.armR.rotation.x = THREE.MathUtils.lerp(m.armR.rotation.x, -1.8, dt * 9);
+        m.mesh.rotation.x = THREE.MathUtils.lerp(m.mesh.rotation.x, -Math.PI / 2, dt * 7.5);
+        m.mesh.position.y = Math.max(-0.22, m.mesh.position.y - 0.35 * dt);
+        if (m.deathTimer <= 0) {
+          this.scene.remove(m.mesh);
+          this.monsters.splice(i, 1);
+        }
+        continue;
+      }
+
+      if (m.mixer) m.mixer.update(dt);
+      if (m.mesh.userData.core) m.mesh.userData.core.rotation.y = elapsed * 3.5;
+      if (m.hpBg && m.hpBg.visible) {
+        m.hpBg.lookAt(camera.position);
+        m.hpBar.lookAt(camera.position);
+      }
+
+      if (m.netTarget) {
+        const k = Math.min(1, dt * 14);
+        const dx = m.netTarget.x - m.mesh.position.x;
+        const dz = m.netTarget.z - m.mesh.position.z;
+        if (Math.hypot(dx, dz) > 16) {
+          m.mesh.position.x = m.netTarget.x;
+          m.mesh.position.z = m.netTarget.z;
+        } else {
+          m.mesh.position.x += dx * k;
+          m.mesh.position.z += dz * k;
+        }
+        let yd = m.netTarget.ry - m.mesh.rotation.y;
+        while (yd > Math.PI) yd -= Math.PI * 2;
+        while (yd < -Math.PI) yd += Math.PI * 2;
+        m.mesh.rotation.y += yd * k;
+
+        if (m.netMoving || Math.hypot(dx, dz) > 0.08) {
+          m.walkPhase += dt * m.speed * 2.2;
+          const sw = Math.sin(m.walkPhase);
+          m.legL.rotation.x = sw * 0.72;
+          m.legR.rotation.x = -sw * 0.72;
+          m.armL.rotation.x = -0.68 - sw * 0.42;
+          m.armR.rotation.x = -0.68 + sw * 0.42;
+          m.bodyPivot.position.y = (0.94 + Math.abs(sw) * 0.07) * m.scale;
+        }
+      }
+
+      if (m.flinch > 0) {
+        m.flinch -= dt;
+        m.bodyPivot.rotation.x = -0.35;
+      } else {
+        m.bodyPivot.rotation.x = THREE.MathUtils.lerp(m.bodyPivot.rotation.x, 0, dt * 10);
+      }
+      if (m.atkAnim > 0) {
+        m.atkAnim -= dt;
+        const slash = Math.sin((m.atkAnim / 0.34) * Math.PI);
+        m.armL.rotation.x = -2.25 * slash;
+        m.armR.rotation.x = -2.25 * slash;
+      }
+    }
+  }
+
   getWarden() {
     return this.monsters.find((m) => m.kind === 'warden' && !m.dead) || null;
   }
 
-  spawn(kind, x, z) {
+  spawn(kind, x, z, forcedId = null) {
     const isBoss = kind === 'boss';
     const isWarden = kind === 'warden';
     const isMimic = kind === 'mimic';
@@ -245,8 +416,9 @@ export class MonsterManager {
     this.scene.add(root);
 
     const maxHp = isBoss ? 1050 : (isWarden ? 520 : (isImpostor ? 175 : (isMimic ? 125 : 90)));
+    const mId = forcedId !== null ? forcedId : this.nextId++;
     const monster = {
-      kind, mesh: root, bodyPivot, headGroup, armL, armR, legL, legR,
+      id: mId, kind, mesh: root, netTarget: null, netMoving: false, bodyPivot, headGroup, armL, armR, legL, legR,
       hpBg, hpBar, bodyHit, headHit, scale: s,
       hp: maxHp, maxHp,
       speed: isBoss ? 4.85 : (isWarden ? 5.55 : (isImpostor ? 5.85 : (isMimic ? 5.6 : 5.0))),
@@ -346,7 +518,22 @@ export class MonsterManager {
 
       if (m.mixer) m.mixer.update(mdt);
       const pos = m.mesh.position;
-      const dist = Math.hypot(playerPos.x - pos.x, playerPos.z - pos.z);
+
+      // Support single player OR multi-player array [ { pos, idx }, ... ] — chase closest target!
+      let targetPos = playerPos;
+      let targetIdx = 0;
+      let dist = Infinity;
+      if (Array.isArray(playerPos)) {
+        for (let t = 0; t < playerPos.length; t++) {
+          const cand = playerPos[t];
+          if (!cand || !cand.pos) continue;
+          const d = Math.hypot(cand.pos.x - pos.x, cand.pos.z - pos.z);
+          if (d < dist) { dist = d; targetPos = cand.pos; targetIdx = cand.idx ?? t; }
+        }
+      } else {
+        dist = Math.hypot(targetPos.x - pos.x, targetPos.z - pos.z);
+      }
+      if (!targetPos || !Number.isFinite(dist)) continue;
 
       if (m.mesh.userData.core) {
         m.mesh.userData.core.rotation.y = elapsed * 3.5;
@@ -378,7 +565,7 @@ export class MonsterManager {
           if (m.blinkCd <= 0) {
             m.blinkCd = 4.6;
             const tx = pos.x + (Math.random() > 0.5 ? 5.2 : -5.2);
-            const tz = pos.z + (playerPos.z > pos.z ? 5.2 : -5.2);
+            const tz = pos.z + (targetPos.z > pos.z ? 5.2 : -5.2);
             const res = this.physics.resolveHorizontal(tx, tz, 0.55);
             pos.x = res.x;
             pos.z = res.z;
@@ -397,7 +584,7 @@ export class MonsterManager {
         }
 
         // Monsters respect your Safe House sanctuary and cannot enter!
-        if (safeHouse && safeHouse.isInsideSafeZone(playerPos.x, playerPos.z)) {
+        if (safeHouse && safeHouse.isInsideSafeZone(targetPos.x, targetPos.z)) {
           if (pos.x > safeHouse.bounds.minX - 1.8 && pos.x < safeHouse.bounds.maxX + 1.5 && pos.z > safeHouse.bounds.minZ - 2 && pos.z < safeHouse.bounds.maxZ + 2) {
             pos.x -= 3.5 * mdt;
           }
@@ -405,8 +592,8 @@ export class MonsterManager {
         }
         const stopDist = m.kind === 'boss' ? 2.9 : 1.9;
         if (dist > stopDist) {
-          const dx = playerPos.x - pos.x;
-          const dz = playerPos.z - pos.z;
+          const dx = targetPos.x - pos.x;
+          const dz = targetPos.z - pos.z;
           const stepX = (dx / dist) * m.speed * mdt;
           const stepZ = (dz / dist) * m.speed * mdt;
           let targetX = pos.x + stepX;
@@ -415,7 +602,7 @@ export class MonsterManager {
           const resolved = this.physics.resolveHorizontal(targetX, targetZ, 0.55);
           pos.x = resolved.x;
           pos.z = resolved.z;
-          m.mesh.lookAt(playerPos.x, 0, playerPos.z);
+          m.mesh.lookAt(targetPos.x, 0, targetPos.z);
 
           m.walkPhase += mdt * m.speed * 2.35;
           const sw = Math.sin(m.walkPhase);
@@ -429,7 +616,7 @@ export class MonsterManager {
           if (m.atkCd <= 0) {
             m.atkCd = m.kind === 'boss' ? (m.enraged ? 0.82 : 1.05) : 0.92;
             m.atkAnim = 0.34;
-            onPlayerHit(m.dmg, m.kind === 'boss');
+            onPlayerHit(m.dmg, m.kind === 'boss', targetIdx);
           }
         }
       }

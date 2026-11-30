@@ -12,7 +12,7 @@ import {
 import { createWeaponsCatalog, buildWeaponRig } from './weapons.js';
 import { MonsterManager } from './monsters.js';
 import { CoopManager } from './multiplayer.js';
-import { GamepadManager, ACTION_DEFS } from './gamepad.js';
+import { GamepadManager, ACTION_DEFS, getConnectedGamepadsList } from './gamepad.js';
 import { WeatherSystem } from './weather.js';
 import { VehicleManager } from './vehicles.js';
 import { VoiceManager } from './voice.js';
@@ -24,6 +24,7 @@ import { CombatVFX } from './vfx.js';
 import { drawFullCityMap, mapCanvasPointToWorld } from './worldMap.js';
 import { TrafficManager } from './traffic.js';
 import { CarRadio } from './carRadio.js';
+import { SplitScreenPlayer2 } from './splitscreen.js';
 import { SudanesePerksManager } from './perks.js';
 import { LeaderboardManager } from './leaderboard.js';
 import { SafeHouseManager } from './safehouse.js';
@@ -167,6 +168,7 @@ document.getElementById('close-lb-modal').onclick = () => {
 
 // ==================== PLAYSTATION / GAMEPAD CONTROLLER (V4 ENGINE) ====================
 let padModalOpen = false;
+let player2 = null;
 let listeningKey = null;
 let wizardQueue = [];
 let captureCooldownUntil = 0;
@@ -208,11 +210,11 @@ const gamepad = new GamepadManager((connected, label) => {
     hudPill.textContent = label;
     showToast(`تم توصيل ${label}`, '#93c5fd');
   } else {
-    menuSt.textContent = 'وصّل ذراع سوني واضغط أي زر';
+    menuSt.textContent = 'P1: وصّل ذراع سوني #1 أو كيبورد';
     menuSt.classList.remove('connected');
     hudPill.style.display = 'none';
   }
-});
+}, 0);
 
 function startListeningFor(actionKey) {
   listeningKey = actionKey;
@@ -270,6 +272,7 @@ function syncPadSettingsUI() {
   invBtn.textContent = p.invertY ? 'معكوس Y' : 'عادي Y';
   document.getElementById('pad-sens-slider').value = String(p.sensitivity);
   document.getElementById('pad-sens-val').textContent = p.sensitivity.toFixed(1);
+  if (player2) player2.gamepad.reloadPrefs();
   renderRemapGrid();
 }
 
@@ -590,6 +593,7 @@ let noteOpen = false;
 let missionModalOpen = false;
 let mapModalOpen = false;
 let garageModalOpen = false;
+let splitScreen = false;
 let shopFocusIdx = 0;
 let shopCatalogActions = [];
 let lastScoped = false;
@@ -665,10 +669,195 @@ const driveTouch = { left: false, right: false, gas: false, brake: false };
 // ==================== ONLINE CO-OP (MISSIONS, SLEEP, GATE, VEHICLES & VOICE!) ====================
 let lastVehNet = 0;
 let lastTimeNet = 0;
+let lastMonNet = 0;
+
+function sendFullCoopState() {
+  if (!coop.connected || !coop.isHost) return;
+  const fuelTaken = pickups.filter((p) => p.type === 'fuel' && p.collected).map((p) => p.idx);
+  const vehs = vehicles.vehicles.map((v) => [
+    v.id,
+    Number(v.mesh.position.x.toFixed(2)),
+    Number(v.mesh.position.z.toFixed(2)),
+    Number(v.mesh.rotation.y.toFixed(3))
+  ]);
+  coop.sendFullState({
+    mission: state.mission,
+    fuelCans: state.fuelCans,
+    fuelTaken,
+    genFueled: safeHouse.generatorFueled,
+    gateOpen: safeHouse.gateOpen,
+    wardenDefeated: state.wardenDefeated,
+    siegeStarted: state.siegeStarted,
+    beaconCharge: Math.round(state.beaconCharge),
+    raceTimer: Math.round(state.raceTimer),
+    timeHours: Number(weather.timeHours.toFixed(2)),
+    weatherMode: weather.mode,
+    salem: citizens.rescueTarget ? {
+      a: citizens.rescueTarget.active,
+      f: citizens.rescueTarget.following,
+      r: citizens.rescueTarget.rescued
+    } : null,
+    salma: citizens.salmaTarget ? {
+      a: citizens.salmaTarget.active,
+      f: citizens.salmaTarget.following,
+      r: citizens.salmaTarget.rescued
+    } : null,
+    vehs
+  });
+  coop.sendMonstersSnapshot(monsters.serializeSnapshot());
+}
+
+function broadcastStoryEvent(ev) {
+  if (coop.connected) coop.sendEvent(ev);
+}
 
 const coop = new CoopManager(scene, textures, {
   onShot: (wpnId) => audio.play(wpnId, { volume: 0.45 }),
-  onVehicleSync: (id, x, z, ry) => vehicles.applyRemoteTransform(id, x, z, ry),
+  onVehicleSync: (id, x, z, ry, spd, steer) => vehicles.applyRemoteTransform(id, x, z, ry, spd, steer),
+  onMonstersSync: (list) => {
+    if (coop.isHost) return;
+    monsters.isRemoteControlled = true;
+    monsters.applyRemoteSnapshot(list, (kind, hp, maxHp) => {
+      document.getElementById('boss-wrap').style.display = 'block';
+      document.getElementById('boss-name').textContent = kind === 'boss' ? 'ملِك الصدع الكوشي — المواجهة الأخيرة' : 'حارس أم درمان المقلّد';
+      document.getElementById('boss-fill').style.width = `${Math.max(0, (hp / maxHp) * 100)}%`;
+    });
+  },
+  onMonsterDamage: (msg) => {
+    // Host authoritatively applies damage dealt by Guest!
+    if (!coop.isHost) return;
+    const m = monsters.findById(msg.id);
+    if (!m || m.dead) return;
+    const hitPt = m.mesh.position.clone().add(new THREE.Vector3(0, 1.3 * m.scale, 0));
+    const fromPos = new THREE.Vector3(msg.fx || 0, 0, msg.fz || 0);
+    const res = monsters.damage(m, msg.dmg || 25, !!msg.head, hitPt, fromPos, msg.knock || 0);
+    handleMonsterDamageUI(m, res.killed, !!msg.head, res.enragedNow, false);
+    if (res.killed) {
+      broadcastStoryEvent({ type: 'shared_cp', amount: m.cashReward, msg: 'شريكك قضى على هدف!' });
+    }
+    coop.sendMonstersSnapshot(monsters.serializeSnapshot());
+  },
+  onFullState: (st) => {
+    if (coop.isHost || !st) return;
+    monsters.isRemoteControlled = true;
+    monsters.clearAll();
+    safeHouse.setGateOpen(!!st.gateOpen, false);
+    safeHouse.setGeneratorFueled(!!st.genFueled);
+    state.fuelCans = st.fuelCans || 0;
+    if (Array.isArray(st.fuelTaken)) {
+      for (const idx of st.fuelTaken) {
+        const fp = pickups.find((p) => p.type === 'fuel' && p.idx === idx);
+        if (fp) { fp.collected = true; fp.mesh.visible = false; }
+      }
+    }
+    if (typeof st.timeHours === 'number') weather.setTime(st.timeHours);
+    if (st.weatherMode) weather.setMode(st.weatherMode, false);
+    if (st.mission && st.mission > state.mission) {
+      advanceToMission(st.mission, false, true);
+    } else {
+      unlockDistrictsForMission(st.mission || state.mission);
+      updateMissionHUD();
+    }
+    state.wardenDefeated = !!st.wardenDefeated;
+    if (st.siegeStarted && !state.siegeStarted) {
+      state.siegeStarted = true;
+      state.beaconCharge = st.beaconCharge || 0;
+      document.getElementById('charge-wrap').style.display = 'block';
+      updateChargeBarUI();
+    }
+    if (st.salem && citizens.rescueTarget) {
+      citizens.rescueTarget.active = !!st.salem.a;
+      citizens.rescueTarget.following = !!st.salem.f;
+      citizens.rescueTarget.rescued = !!st.salem.r;
+      citizens.rescueTarget.rig.root.visible = !!(st.salem.a || st.salem.r);
+      if (st.salem.r) citizens.rescueTarget.rig.root.position.copy(safeHouse.getRescueRestPos(0));
+    }
+    if (st.salma && citizens.salmaTarget) {
+      citizens.salmaTarget.active = !!st.salma.a;
+      citizens.salmaTarget.following = !!st.salma.f;
+      citizens.salmaTarget.rescued = !!st.salma.r;
+      citizens.salmaTarget.rig.root.visible = !!(st.salma.a || st.salma.r);
+      if (st.salma.r) citizens.salmaTarget.rig.root.position.copy(safeHouse.getRescueRestPos(1));
+    }
+    if (Array.isArray(st.vehs)) {
+      for (const [vid, vx, vz, vry] of st.vehs) {
+        vehicles.applyRemoteTransform(vid, vx, vz, vry, 0, 0);
+      }
+    }
+    updateMissionHUD();
+    updateHUD();
+  },
+  onGameEvent: (ev) => {
+    if (!ev || !ev.type) return;
+    if (ev.type === 'gen_fueled') {
+      safeHouse.setGeneratorFueled(true);
+      audio.play('mission_complete', { volume: 0.85 });
+      if (gameMode === 'story' && state.mission === 1) advanceToMission(2, false);
+    } else if (ev.type === 'uni_decoder') {
+      if (uniDecoderItem) { uniDecoderItem.collected = true; uniDecoderItem.mesh.visible = false; }
+      audio.play('mission_complete', { volume: 0.85 });
+      if (gameMode === 'story' && state.mission === 2) advanceToMission(3, false);
+    } else if (ev.type === 'salem_follow') {
+      if (citizens.rescueTarget) {
+        citizens.rescueTarget.following = true;
+        citizens.rescueTarget.rig.root.visible = false;
+      }
+      updateMissionHUD();
+      showToast('شريكك رافق المهندس سالم نحو المنزل الآمن!', '#86efac');
+    } else if (ev.type === 'salem_saved') {
+      if (citizens.rescueTarget) {
+        citizens.rescueTarget.rescued = true;
+        citizens.rescueTarget.following = false;
+        citizens.rescueTarget.active = false;
+        citizens.rescueTarget.rig.root.visible = true;
+        citizens.rescueTarget.rig.root.position.copy(safeHouse.getRescueRestPos(0));
+      }
+      audio.play('mission_complete', { volume: 0.9 });
+      addCash(MAIN_MISSIONS[3].rewardCp, 'تم إنقاذ المهندس سالم');
+      if (gameMode === 'story' && state.mission === 3) advanceToMission(4, false);
+    } else if (ev.type === 'intel') {
+      const intel = pickups.find((p) => p.type === 'intel');
+      if (intel) { intel.collected = true; intel.mesh.visible = false; }
+      audio.play('mission_complete', { volume: 0.85 });
+      if (gameMode === 'story' && state.mission === 4) advanceToMission(5, false);
+    } else if (ev.type === 'salma_follow') {
+      if (citizens.salmaTarget) {
+        citizens.salmaTarget.following = true;
+        citizens.salmaTarget.rig.root.visible = false;
+      }
+      updateMissionHUD();
+      showToast('شريكك رافق د. سلمى نحو المنزل الآمن!', '#86efac');
+    } else if (ev.type === 'salma_saved') {
+      if (citizens.salmaTarget) {
+        citizens.salmaTarget.rescued = true;
+        citizens.salmaTarget.following = false;
+        citizens.salmaTarget.active = false;
+        citizens.salmaTarget.rig.root.visible = true;
+        citizens.salmaTarget.rig.root.position.copy(safeHouse.getRescueRestPos(1));
+      }
+      audio.play('mission_complete', { volume: 0.9 });
+      addCash(MAIN_MISSIONS[5].rewardCp, 'تم إنقاذ د. سلمى');
+      if (gameMode === 'story' && state.mission === 5) advanceToMission(6, false);
+    } else if (ev.type === 'warden_dead') {
+      state.wardenDefeated = true;
+      document.getElementById('boss-wrap').style.display = 'none';
+      updateMissionHUD();
+      showToast('سقط حارس أم درمان — فعّلا المنارة الغربية!', '#86efac');
+    } else if (ev.type === 'omd_beacon') {
+      worldRefs.omdBeacon.collected = true;
+      worldRefs.omdSkyBeam.visible = true;
+      audio.play('mission_complete', { volume: 0.9 });
+      if (gameMode === 'story' && state.mission === 8) advanceToMission(9, false);
+    } else if (ev.type === 'mugran_terminal') {
+      worldRefs.mugranTerminal.collected = true;
+      audio.play('mission_complete', { volume: 0.9 });
+      if (gameMode === 'story' && state.mission === 9) advanceToMission(10, false);
+    } else if (ev.type === 'shared_cp') {
+      addCash(ev.amount || 50, ev.msg || 'مكافأة الفريق');
+    } else if (ev.type === 'hit_guest' && !coop.isHost) {
+      applyLocalPlayerDamage(ev.dmg || 14, !!ev.isBoss);
+    }
+  },
   onFuelSync: (idx) => {
     const fItem = pickups.find((p) => p.type === 'fuel' && p.idx === idx);
     if (fItem && !fItem.collected) {
@@ -690,12 +879,8 @@ const coop = new CoopManager(scene, textures, {
     if (wakeMorning) {
       executeMorningWakeup(false);
     } else if (friendReady) {
-      if (state.sleeping) {
-        // Both players are in bed inside the Safe House — advance to 07:00 Morning!
-        executeMorningWakeup(true);
-      } else {
-        showSub('المنزل الآمن — النوم الجماعي', 'شريكك مستعد للنوم في المنزل (1/2) — توجه إلى السرير الثاني لتقديم الوقت للصباح.', 5500);
-      }
+      if (state.sleeping) executeMorningWakeup(true);
+      else showSub('المنزل الآمن — النوم الجماعي', 'شريكك مستعد للنوم في المنزل (1/2) — توجه إلى السرير الثاني لتقديم الوقت للصباح.', 5500);
     }
   },
   onStatus: (status, code, reason = '') => {
@@ -712,25 +897,28 @@ const coop = new CoopManager(scene, textures, {
       msg.textContent = `تم فتح الغرفة ${code} — في انتظار شريكك`;
       tag.style.display = 'inline';
       tag.textContent = `غرفة ${code} • بانتظار شريكك`;
-      showSub('اللعب الجماعي أونلاين', `أرسل الكود (${code}) لصديقك — سيظهر أمامك مباشرة عند انضمامه.`, 7000);
+      showSub('اللعب الجماعي أونلاين', `أرسل الكود (${code}) لصديقك — ستلعبان نفس القصة ونفس الوحوش في نفس الوقت!`, 7000);
     } else if (status === 'connected') {
       msg.style.color = '#86efac';
       msg.textContent = `تم الاتصال بالغرفة ${code} بنجاح!`;
       tag.style.display = 'inline';
       tag.textContent = `غرفة ${code} • متصل`;
-      showSub('انضم شريكك!', 'شريكك الآن معك في شارع النيل — ابحث عن العلامة الخضراء فوق رأسه وعلى الرادار.', 6200);
-      // Immediately send our current position & name so both players appear instantly!
+      showSub('انضم شريكك!', 'تزامن كامل نشط: نفس القصة، نفس الوحوش، ونفس المركبات بدون أي تأخير!', 6200);
       coop.lastSend = -1;
       coop.sendTransform(
         0, state.pos, state.yaw, state.flashOn, state.hp, state.maxHp,
-        state.kills, state.cash, state.downed, !!vehicles.activeVehicle, state.crouch, getPlayerName()
+        state.kills, state.cash, state.downed, !!vehicles.activeVehicle, state.crouch, getPlayerName(),
+        vehicles.activeVehicle ? vehicles.activeVehicle.id : -1, !!vehicles.gunnerVehicle
       );
-      if (coop.isHost && gameMode === 'story') {
-        coop.sendChapter(state.mission, state.beaconCharge, state.siegeStarted);
-        coop.sendTime(weather.timeHours);
-        coop.sendGate(safeHouse.gateOpen);
+      if (coop.isHost) {
+        monsters.isRemoteControlled = false;
+        sendFullCoopState();
+      } else {
+        monsters.isRemoteControlled = true;
+        monsters.clearAll();
       }
     } else if (status === 'disconnected') {
+      monsters.isRemoteControlled = false;
       tag.textContent = `غرفة ${code} • منفصل`;
       showSub('تنبيه الشبكة', 'انفصل شريكك عن الغرفة — يمكنك إكمال اللعب وحدك.', 3500);
     } else if (status === 'error') {
@@ -764,6 +952,57 @@ const coop = new CoopManager(scene, textures, {
   }
 });
 coop.attachVoice(voice);
+
+// ==================== LOCAL PC 2-PLAYER SPLIT-SCREEN MANAGER ====================
+player2 = new SplitScreenPlayer2({
+  scene,
+  physics,
+  textures,
+  audio,
+  vehicles,
+  monsters,
+  safeHouse,
+  citizens,
+  perks,
+  vfx,
+  p1Weapons: weapons,
+  getSharedState: () => state,
+  callbacks: {
+    showToast,
+    addSharedCash: (amt) => addCash(amt),
+    onMonsterDamaged: (m, killed, isHead, enragedNow, wasRoadkill) => handleMonsterDamageUI(m, killed, isHead, enragedNow, wasRoadkill),
+    onP2Pickup: (p) => collectPickup(p),
+    onP2Npc: (act) => {
+      if (act.type === 'npc_rescue') {
+        act.ref.following = true; audio.play('radio_beep', { volume: 0.65 }); updateMissionHUD();
+        showSub('المهندس سالم', 'سأتبعكم نحو المنزل الآمن بحي النصر!', 5200, true);
+      } else if (act.type === 'npc_salma') {
+        act.ref.following = true; audio.play('radio_beep', { volume: 0.65 }); updateMissionHUD();
+        showSub('د. سلمى', 'سأتبعكم نحو المنزل الآمن بحي النصر!', 5200, true);
+      } else if (act.type === 'npc_talk') {
+        showSub(act.ref.name, act.ref.dialogue, 5000);
+      }
+    },
+    onP2House: (h) => {
+      if (h.type === 'house_gate') {
+        const isOpen = safeHouse.toggleGate();
+        showToast(isOpen ? 'فتح اللاعب 2 بوابة الحوش' : 'أغلق اللاعب 2 بوابة الحوش', '#e5c37e');
+      } else if (h.type === 'house_bed') {
+        executeMorningWakeup(false);
+        player2.state.hp = player2.state.maxHp;
+        player2.state.armor = Math.min(player2.state.maxArmor, player2.state.armor + 50);
+        player2.updateHUD();
+      } else if (h.type === 'house_gen') {
+        if (!safeHouse.generatorFueled && state.fuelCans >= 2) {
+          safeHouse.setGeneratorFueled(true);
+          audio.play('mission_complete', { volume: 0.95 });
+          addCash(MAIN_MISSIONS[1].rewardCp, 'شغّل اللاعب 2 مولّد المنزل الآمن!');
+          if (gameMode === 'story' && state.mission === 1) advanceToMission(2, true);
+        }
+      }
+    }
+  }
+});
 
 // Load bundled Kushite Relic .GLB + any dropped-in Draco/Mixamo .GLB & .HDR assets!
 modelLib.loadAllConfiguredAssets({
@@ -1044,49 +1283,37 @@ function advanceToMission(newMission, broadcast = true, silentResume = false) {
     for (const p of pickups) if (p.type === 'intel') { p.collected = true; p.mesh.visible = false; }
   }
 
-  // Spawn Mission-Specific Objectives & Encounters!
+  const isAuthHost = !coop.connected || coop.isHost;
+  // Spawn Mission-Specific Objectives & Encounters (ONLY Authoritative Host spawns monsters!)
   if (newMission === 2) {
     if (uniDecoderItem) { uniDecoderItem.collected = false; uniDecoderItem.mesh.visible = true; }
-    monsters.spawn('stalker', 28, 52);
-    monsters.spawn('stalker', 38, 70);
-    monsters.spawn('mimic', 46, 56);
+    if (isAuthHost) { monsters.spawn('stalker', 28, 52); monsters.spawn('stalker', 38, 70); monsters.spawn('mimic', 46, 56); }
   } else if (newMission === 3) {
     citizens.activateRescueSurvivor(34, -176);
-    monsters.spawn('stalker', 26, -166);
-    monsters.spawn('mimic', 38, -170);
-    monsters.spawn('stalker', 28, -182);
+    if (isAuthHost) { monsters.spawn('stalker', 26, -166); monsters.spawn('mimic', 38, -170); monsters.spawn('stalker', 28, -182); }
   } else if (newMission === 4) {
     const intel = pickups.find((p) => p.type === 'intel');
     if (intel) { intel.collected = false; intel.mesh.visible = true; }
-    monsters.spawn('mimic', 32, -158);
-    monsters.spawn('stalker', 40, -170);
+    if (isAuthHost) { monsters.spawn('mimic', 32, -158); monsters.spawn('stalker', 40, -170); }
   } else if (newMission === 5) {
     weather.setTime(19.5);
     citizens.activateSalmaRescue(-28, -234);
-    monsters.spawn('stalker', -16, -216);
-    monsters.spawn('mimic', -34, -222);
-    monsters.spawn('stalker', -20, -236);
+    if (isAuthHost) { monsters.spawn('stalker', -16, -216); monsters.spawn('mimic', -34, -222); monsters.spawn('stalker', -20, -236); }
   } else if (newMission === 6) {
     weather.setTime(21.5);
     audio.play('thunder', { volume: 0.9 });
     gamepad.rumble(280, 0.6, 0.8);
-    monsters.spawn('stalker', -34, -150);
-    monsters.spawn('mimic', -64, -148);
-    monsters.spawn('stalker', -90, -152);
-    monsters.spawn('stalker', -126, -146);
+    if (isAuthHost) { monsters.spawn('stalker', -34, -150); monsters.spawn('mimic', -64, -148); monsters.spawn('stalker', -90, -152); monsters.spawn('stalker', -126, -146); }
   } else if (newMission === 7) {
     document.getElementById('charge-wrap').style.display = 'none';
-    monsters.spawn('stalker', -182, -150);
-    monsters.spawn('mimic', -208, -148);
+    if (isAuthHost) { monsters.spawn('stalker', -182, -150); monsters.spawn('mimic', -208, -148); }
   } else if (newMission === 8) {
     state.wardenDefeated = false;
     document.getElementById('boss-wrap').style.display = 'block';
     document.getElementById('boss-name').textContent = 'حارس أم درمان المقلّد';
     document.getElementById('boss-fill').style.width = '100%';
     audio.play('boss_roar', { volume: 0.9 });
-    monsters.spawn('warden', -256, -150);
-    monsters.spawn('stalker', -246, -138);
-    monsters.spawn('mimic', -246, -162);
+    if (isAuthHost) { monsters.spawn('warden', -256, -150); monsters.spawn('stalker', -246, -138); monsters.spawn('mimic', -246, -162); }
   } else if (newMission === 9) {
     document.getElementById('boss-wrap').style.display = 'none';
     state.raceTimer = 95.0;
@@ -1096,9 +1323,7 @@ function advanceToMission(newMission, broadcast = true, silentResume = false) {
     worldRefs.mugranTerminal.orb.material.color.setHex(0x4ade80);
     worldRefs.mugranTerminal.orbGlow.material.map = textures.glowGreen;
     worldRefs.mugranTerminal.orbGlow.material.needsUpdate = true;
-    // Bridge pursuit ambush on the return race!
-    monsters.spawn('stalker', -185, -150);
-    monsters.spawn('mimic', -65, -150);
+    if (isAuthHost) { monsters.spawn('stalker', -185, -150); monsters.spawn('mimic', -65, -150); }
   } else if (newMission === 10) {
     state.raceTimer = 0;
     document.getElementById('race-pill').style.display = 'none';
@@ -1109,10 +1334,9 @@ function advanceToMission(newMission, broadcast = true, silentResume = false) {
     audio.play('boss_roar', { volume: 1.0 });
     gamepad.rumble(450, 0.85, 1.0);
     state.shake = 0.12;
-    monsters.spawn('boss', -28, -238);
-    monsters.spawn('stalker', -12, -230);
-    monsters.spawn('mimic', -42, -230);
+    if (isAuthHost) { monsters.spawn('boss', -28, -238); monsters.spawn('stalker', -12, -230); monsters.spawn('mimic', -42, -230); }
   }
+  if (coop.connected && coop.isHost) coop.sendMonstersSnapshot(monsters.serializeSnapshot());
 
   showSub(m.speaker, m.brief, 7200, true);
   if (broadcast) coop.sendChapter(newMission, state.beaconCharge, state.siegeStarted);
@@ -1322,10 +1546,13 @@ function startTutiSiege(broadcast = true) {
   gamepad.rumble(250, 0.5, 0.75);
   const isCoop = coop.isOnline && coop.connected;
   showSub('حصار محطة جزيرة توتي', isCoop ? 'المحطة تشحن (0% إلى 100%) — احذر الصدى المقلّد لشكل وصوت شريكك!' : 'المحطة تشحن (0% إلى 100%) — دافع عن البرج لمدة 35 ثانية!', 6500, true);
-  monsters.spawn('stalker', -120, -144);
-  monsters.spawn('stalker', -120, -156);
-  if (isCoop && !state.impostorSpawned) { state.impostorSpawned = true; monsters.spawn('impostor', -116, -150); }
-  else monsters.spawn('mimic', -116, -150);
+  if (!coop.connected || coop.isHost) {
+    monsters.spawn('stalker', -120, -144);
+    monsters.spawn('stalker', -120, -156);
+    if (isCoop && !state.impostorSpawned) { state.impostorSpawned = true; monsters.spawn('impostor', -116, -150); }
+    else monsters.spawn('mimic', -116, -150);
+    if (coop.connected) coop.sendMonstersSnapshot(monsters.serializeSnapshot());
+  }
   if (broadcast) coop.sendChapter(6, 0, true);
 }
 
@@ -1790,9 +2017,12 @@ function throwGrenade() {
       const d = m.mesh.position.distanceTo(blastPos);
       if (d < 9.5) {
         const dmgVal = 215 * (1 - d / 11);
-        const res = monsters.damage(m, dmgVal, false, m.mesh.position.clone().add(new THREE.Vector3(0, 1.2, 0)), blastPos, 1.4);
-        if (m.kind === 'boss') syncBossHealth(m, dmgVal);
-        handleMonsterDamageUI(m, res.killed, false, res.enragedNow);
+        if (coop.connected && !coop.isHost) {
+          coop.sendMonsterDamage(m.id, dmgVal, false, 1.4, blastPos.x, blastPos.z);
+        } else {
+          const res = monsters.damage(m, dmgVal, false, m.mesh.position.clone().add(new THREE.Vector3(0, 1.2, 0)), blastPos, 1.4);
+          handleMonsterDamageUI(m, res.killed, false, res.enragedNow);
+        }
       }
     }
   });
@@ -1844,6 +2074,7 @@ function handleMonsterDamageUI(monster, killed, isHead, enragedNow = false, wasR
   // Mission 8 Mini-Boss Defeated -> Allow Activating Old Omdurman Beacon!
   if (monster.kind === 'warden') {
     state.wardenDefeated = true;
+    broadcastStoryEvent({ type: 'warden_dead' });
     document.getElementById('boss-wrap').style.display = 'none';
     audio.play('mission_complete', { volume: 0.9 });
     updateMissionHUD();
@@ -1928,9 +2159,13 @@ function fireWeapon() {
 
         const dmg = currentWpn.dmg * state.dmgMult * (isHead ? currentWpn.headMult : 1.0);
         const knock = currentWpn.id === 'shotgun' ? 0.85 : 0;
-        const res = monsters.damage(m, dmg, isHead, h.point, state.pos, knock);
-        if (m.kind === 'boss') syncBossHealth(m, dmg);
-        handleMonsterDamageUI(m, res.killed, isHead, res.enragedNow);
+        if (coop.connected && !coop.isHost) {
+          physics.spawnBurst(h.point, isHead ? 0xff2e2e : 0xffa62b, isHead ? 7 : 4, 5.5);
+          coop.sendMonsterDamage(m.id, dmg, isHead, knock, state.pos.x, state.pos.z);
+        } else {
+          const res = monsters.damage(m, dmg, isHead, h.point, state.pos, knock);
+          handleMonsterDamageUI(m, res.killed, isHead, res.enragedNow);
+        }
         physics.spawnTracer(muzzlePos, h.point, isHead ? 0xff4444 : (currentWpn.id === 'sniper' ? 0x38bdf8 : 0xffcf6e));
       }
     }
@@ -2164,7 +2399,8 @@ function checkInteractables() {
     if (!activeAction) {
       const veh = vehicles.findNearest(state.pos, 4.6);
       if (veh) {
-        const friendDrivingIt = coop.connected && coop.friendVehId === veh.id && veh.kind === 'hilux';
+        const p2DrivingIt = splitScreen && player2.activeVehicle === veh;
+        const friendDrivingIt = (p2DrivingIt || (coop.connected && coop.friendVehId === veh.id)) && veh.kind === 'hilux';
         activeAction = {
           kind: friendDrivingIt ? 'vehicle_bed' : 'vehicle',
           ref: veh,
@@ -2229,6 +2465,7 @@ function handleContextInteract() {
         safeHouse.setGeneratorFueled(true);
         audio.play('mission_complete', { volume: 0.95 });
         addCash(MAIN_MISSIONS[1].rewardCp, 'تم تشغيل مولّد المنزل الآمن');
+        broadcastStoryEvent({ type: 'gen_fueled' });
         if (gameMode === 'story' && state.mission === 1) advanceToMission(2, true);
       } else {
         audio.playClick();
@@ -2239,11 +2476,13 @@ function handleContextInteract() {
     const act = activeAction.ref;
     if (act.type === 'npc_rescue') {
       act.ref.following = true;
+      broadcastStoryEvent({ type: 'salem_follow' });
       audio.play('radio_beep', { volume: 0.65 });
       updateMissionHUD();
       showSub('المهندس سالم', 'شكراً لوصولك! سأتبعك الآن — أركبني في البوكس أو تحرك أمامي نحو منزلك الآمن في شارع النيل!', 5800, true);
     } else if (act.type === 'npc_salma') {
       act.ref.following = true;
+      broadcastStoryEvent({ type: 'salma_follow' });
       audio.play('radio_beep', { volume: 0.65 });
       updateMissionHUD();
       showSub('د. سلمى', 'أخيراً وصلت! سأتبعك الآن — انطلق بنا نحو منزلك الآمن بحي النصر (مربع 26)!', 5800, true);
@@ -2324,6 +2563,7 @@ function collectPickup(p) {
     p.collected = true; p.mesh.visible = false;
     audio.play('mission_complete', { volume: 0.95 });
     addCash(MAIN_MISSIONS[2].rewardCp, 'تم استرجاع جهاز فك تشفير الصدع');
+    broadcastStoryEvent({ type: 'uni_decoder' });
     if (gameMode === 'story' && state.mission === 2) advanceToMission(3, true);
   } else if (p.type === 'east_hosp_crate') {
     p.collected = true; p.mesh.visible = false;
@@ -2345,6 +2585,7 @@ function collectPickup(p) {
     p.collected = true; p.mesh.visible = false;
     audio.play('mission_complete', { volume: 0.95 });
     addCash(MAIN_MISSIONS[4].rewardCp, 'تم استرجاع ملفات كوش ومفاتيح البوابات');
+    broadcastStoryEvent({ type: 'intel' });
     if (gameMode === 'story' && state.mission === 4) advanceToMission(5, true);
   } else if (p.type === 'note') {
     p.collected = true; p.mesh.visible = false;
@@ -2373,6 +2614,7 @@ function collectPickup(p) {
         worldRefs.omdSkyBeam.visible = true;
         audio.play('mission_complete', { volume: 1.0 });
         addCash(MAIN_MISSIONS[8].rewardCp, 'أضاءت منارة أم درمان القديمة!');
+        broadcastStoryEvent({ type: 'omd_beacon' });
         advanceToMission(9, true);
       }
     }
@@ -2381,6 +2623,7 @@ function collectPickup(p) {
       p.collected = true;
       audio.play('mission_complete', { volume: 1.0 });
       addCash(MAIN_MISSIONS[9].rewardCp, 'انطلقت نبضة المقرن!');
+      broadcastStoryEvent({ type: 'mugran_terminal' });
       advanceToMission(10, true);
     }
   }
@@ -2417,9 +2660,12 @@ function updateDriving(dt, elapsed, pad) {
     (m, ramDmg, vehPos) => {
       gamepad.rumble(220, 0.75, 0.95);
       showHitmarker(true);
-      const res = monsters.damage(m, ramDmg, false, m.mesh.position.clone().add(new THREE.Vector3(0, 1.1, 0)), vehPos, 3.2);
-      if (m.kind === 'boss') syncBossHealth(m, ramDmg);
-      handleMonsterDamageUI(m, res.killed, false, res.enragedNow, true);
+      if (coop.connected && !coop.isHost) {
+        coop.sendMonsterDamage(m.id, ramDmg, false, 3.2, vehPos.x, vehPos.z);
+      } else {
+        const res = monsters.damage(m, ramDmg, false, m.mesh.position.clone().add(new THREE.Vector3(0, 1.1, 0)), vehPos, 3.2);
+        handleMonsterDamageUI(m, res.killed, false, res.enragedNow, true);
+      }
     },
     (impactSpd) => {
       gamepad.rumble(180, 0.5, Math.min(1, impactSpd / 18));
@@ -2448,6 +2694,7 @@ function updateDriving(dt, elapsed, pad) {
       const ds = Math.hypot(vehState.pos.x - citizens.rescueTarget.rig.root.position.x, vehState.pos.z - citizens.rescueTarget.rig.root.position.z);
       if (ds < 6.5) {
         citizens.rescueTarget.following = true;
+        broadcastStoryEvent({ type: 'salem_follow' });
         audio.play('radio_beep', { volume: 0.65 });
         updateMissionHUD();
         showSub('المهندس سالم', 'ركبت معك في المركبة — انطلق سريعاً نحو بوابة منزلك الآمن في شارع النيل!', 5800, true);
@@ -2458,6 +2705,7 @@ function updateDriving(dt, elapsed, pad) {
       const dsm = Math.hypot(vehState.pos.x - citizens.salmaTarget.rig.root.position.x, vehState.pos.z - citizens.salmaTarget.rig.root.position.z);
       if (dsm < 6.8) {
         citizens.salmaTarget.following = true;
+        broadcastStoryEvent({ type: 'salma_follow' });
         audio.play('radio_beep', { volume: 0.65 });
         updateMissionHUD();
         showSub('د. سلمى', 'ركبت معك في المركبة — انطلق بنا إلى حوش منزلك الآمن في شارع النيل!', 5800, true);
@@ -2499,11 +2747,43 @@ function updateDriving(dt, elapsed, pad) {
       }
     }
 
-    if (coop.connected && elapsed - lastVehNet > 0.05) {
+    if (coop.connected && elapsed - lastVehNet > 0.04) {
       lastVehNet = elapsed;
-      coop.sendVehicle(vehState.id, vehState.pos.x, vehState.pos.z, vehState.rotY);
+      coop.sendVehicle(vehState.id, vehState.pos.x, vehState.pos.z, vehState.rotY, vehState.speed, vehState.steer);
     }
     coop.sendTransform(elapsed, state.pos, state.yaw, true, state.hp, state.maxHp, state.kills, state.cash, false, true, false, getPlayerName(), vehState.id, false);
+  }
+}
+
+function applyLocalPlayerDamage(dmg, isBoss) {
+  if (state.downed) return;
+  const finalDmg = vehicles.activeVehicle ? dmg * (vehicles.tuning.armorRam ? 0.2 : 0.4) : (vehicles.gunnerVehicle ? dmg * 0.6 : dmg);
+  audio.play(vehicles.activeVehicle ? 'crash' : 'hurt', { volume: 0.88 });
+  if (isBoss) audio.play('boss_roar', { volume: 0.85 });
+  gamepad.rumble(isBoss ? 280 : 140, 0.7, 0.95);
+  state.shake = isBoss ? 0.095 : 0.06;
+  flashScreen('rgba(220, 38, 38, 0.72)');
+  gfx.pulseDamage(isBoss ? 1.0 : 0.7);
+  let rem = finalDmg;
+  if (state.armor > 0) {
+    const abs = Math.min(state.armor, rem * 0.65);
+    state.armor -= abs;
+    rem -= abs;
+  }
+  state.hp = Math.max(0, state.hp - rem);
+  updateHUD();
+
+  if (state.hp <= 0) {
+    if (vehicles.activeVehicle) exitActiveVehicle();
+    if (vehicles.gunnerVehicle) exitTruckBed();
+    const partnerAlive = (coop.connected && !coop.friendStats.downed) || (splitScreen && !player2.state.downed);
+    if (partnerAlive) {
+      state.downed = true;
+      state.respawnTimer = 5.0;
+      showSub('إسعاف الفريق', 'سقطت في المعركة — ستعود للقتال بجانب شريكك خلال 5 ثوانٍ.', 4800);
+    } else {
+      triggerEnd(false);
+    }
   }
 }
 
@@ -2730,7 +3010,7 @@ function updatePlayer(dt, elapsed, pad) {
   }
 
   playerAvatar.update(dt, {
-    visible: state.thirdPerson && !scoped,
+    visible: (state.thirdPerson && !scoped) || splitScreen,
     pos: state.pos,
     yaw: state.yaw,
     pitch: state.pitch,
@@ -2833,8 +3113,23 @@ document.getElementById('q-fast').onclick = () => setQuality('fast');
 document.getElementById('q-high').onclick = () => setQuality('high');
 document.getElementById('q-ultra').onclick = () => setQuality('ultra');
 
-function startGame(mode = 'story') {
+function startGame(mode = 'story', enableSplit = false) {
   gameMode = mode;
+  splitScreen = !!enableSplit;
+  gamepad.yieldSinglePadToP2 = splitScreen;
+  if (splitScreen) {
+    player2.enable(safeHouse.getGuestSpawnPos());
+    const padCount = getConnectedGamepadsList().length;
+    showSub(
+      'الشاشة المقسومة — لاعبان على نفس الجهاز',
+      padCount >= 2
+        ? 'تم تفعيل ذراعي السوني: الذراع #1 للاعب اليسار (P1) والذراع #2 للاعب اليمين (P2)!'
+        : 'تم تفعيل الشاشة المقسومة: اللاعب 1 (يسار) بالكيبورد والماوس أو ذراع #1، واللاعب 2 (يمين) بذراع السوني!',
+      6800
+    );
+  } else {
+    player2.disable();
+  }
   audio.init();
   document.getElementById('start-screen').style.display = 'none';
   document.getElementById('hud').style.display = 'block';
@@ -2876,6 +3171,7 @@ function triggerEnd(win) {
   mouseDown = false; mouseAds = false; touchAds = false; touchFiring = false; state.ads = false;
   audio.setHaboobVolume(0);
   document.body.classList.remove('cutscene');
+  if (splitScreen) player2.disable();
   document.exitPointerLock?.();
 
   const modeLabel = gameMode === 'endless' ? 'موجات لانهائية' : (coop.isOnline ? 'أونلاين Co-op' : 'الحملة الواقعية');
@@ -2937,7 +3233,8 @@ document.getElementById('btn-resume').onclick = () => {
   }
 };
 document.getElementById('btn-play').onclick = () => { clearStorySave(); startGame('story'); };
-document.getElementById('btn-endless').onclick = () => startGame('endless');
+document.getElementById('btn-splitscreen').onclick = () => { clearStorySave(); startGame('story', true); };
+document.getElementById('btn-endless').onclick = () => startGame('endless', false);
 document.getElementById('btn-retry').onclick = () => location.reload();
 document.getElementById('open-shop-btn').onclick = () => toggleShop(true);
 document.getElementById('close-shop-btn').onclick = () => toggleShop(false);
@@ -3228,6 +3525,9 @@ function animate() {
   }
 
   if (phase === 'play' && !shopOpen && !noteOpen && !missionModalOpen && !mapModalOpen && !garageModalOpen && !padModalOpen && !state.sleeping) {
+    // 1. Update smooth remote vehicles FIRST so riding in a partner's Hilux cargo bed is 100% frame-locked with ZERO lag!
+    if (!vehicles.activeVehicle) vehicles.updateRemoteVehicles(dt);
+
     const focusPos = vehicles.activeVehicle ? vehicles.activeVehicle.mesh.position : state.pos;
     weather.update(dt, elapsed, focusPos, true);
 
@@ -3288,16 +3588,22 @@ function animate() {
     }
 
     traffic.update(dt, focusPos, vehicles.vehicles, isNightNow);
+    if (splitScreen) {
+      player2.update(dt, elapsed, focusPos, pickups, isNightNow);
+    }
+
     citizens.update(
       dt, elapsed, focusPos, isNightNow, !!vehicles.activeVehicle, safeHouse,
       () => {
         audio.play('mission_complete', { volume: 0.95 });
         addCash(MAIN_MISSIONS[3].rewardCp, 'تم إنقاذ المهندس سالم وإيصاله للمنزل الآمن');
+        broadcastStoryEvent({ type: 'salem_saved' });
         if (gameMode === 'story' && state.mission === 3) advanceToMission(4, true);
       },
       () => {
         audio.play('mission_complete', { volume: 0.95 });
         addCash(MAIN_MISSIONS[5].rewardCp, 'تم إنقاذ د. سلمى وإيصالها للمنزل الآمن');
+        broadcastStoryEvent({ type: 'salma_saved' });
         if (gameMode === 'story' && state.mission === 5) advanceToMission(6, true);
       }
     );
@@ -3306,43 +3612,43 @@ function animate() {
     else updateEndlessMode(dt);
     updateWaypointAndLocation();
 
-    monsters.update(
-      dt, elapsed, focusPos, camera,
-      (dmg, isBoss) => {
-        if (state.downed) return;
-        const finalDmg = vehicles.activeVehicle ? dmg * (vehicles.tuning.armorRam ? 0.2 : 0.4) : (vehicles.gunnerVehicle ? dmg * 0.6 : dmg);
-        audio.play(vehicles.activeVehicle ? 'crash' : 'hurt', { volume: 0.88 });
-        if (isBoss) audio.play('boss_roar', { volume: 0.85 });
-        gamepad.rumble(isBoss ? 280 : 140, 0.7, 0.95);
-        state.shake = isBoss ? 0.095 : 0.06;
-        flashScreen('rgba(220, 38, 38, 0.72)');
-        gfx.pulseDamage(isBoss ? 1.0 : 0.7);
-        let rem = finalDmg;
-        if (state.armor > 0) {
-          const abs = Math.min(state.armor, rem * 0.65);
-          state.armor -= abs;
-          rem -= abs;
-        }
-        state.hp = Math.max(0, state.hp - rem);
-        updateHUD();
+    // Authoritative Monster Sync: Guest smoothly renders Host's monsters; Host/Solo/Split-Screen runs AI!
+    if (coop.connected && !coop.isHost) {
+      monsters.updateRemote(dt, elapsed, camera);
+    } else {
+      const targetList = [{ pos: focusPos, idx: 0 }];
+      if (splitScreen && !player2.state.downed) {
+        targetList.push({ pos: player2.getFocusPos(), idx: 1 });
+      } else if (coop.connected && !coop.friendStats.downed) {
+        const fp = coop.getFriendPos();
+        if (fp) targetList.push({ pos: fp, idx: 2 });
+      }
 
-        if (state.hp <= 0) {
-          if (vehicles.activeVehicle) exitActiveVehicle();
-  if (vehicles.gunnerVehicle) exitTruckBed();
-          if (coop.connected && !coop.friendStats.downed) {
-            state.downed = true;
-            state.respawnTimer = 5.0;
-            showSub('إسعاف الفريق', 'سقطت في المعركة — ستعود للقتال بجانب شريكك خلال 5 ثوانٍ.', 4800);
-          } else {
-            triggerEnd(false);
+      monsters.update(
+        dt, elapsed, targetList, camera,
+        (dmg, isBoss, targetIdx) => {
+          if (targetIdx === 1 && splitScreen) {
+            player2.takeDamage(dmg, isBoss);
+            return;
           }
-        }
-      },
-      (speaker, whisper) => showSub(speaker, whisper, 3200),
-      timeShift.getMonsterTimeScale(),
-      (dist) => voice.playStolenVoiceEcho(dist),
-      safeHouse
-    );
+          if (targetIdx === 2 && coop.connected && coop.isHost) {
+            broadcastStoryEvent({ type: 'hit_guest', dmg, isBoss });
+            return;
+          }
+          applyLocalPlayerDamage(dmg, isBoss);
+        },
+        (speaker, whisper) => showSub(speaker, whisper, 3200),
+        timeShift.getMonsterTimeScale(),
+        (dist) => voice.playStolenVoiceEcho(dist),
+        safeHouse
+      );
+
+      // Host broadcasts authoritative monster snapshot to Guest every 80ms!
+      if (coop.connected && coop.isHost && elapsed - lastMonNet > 0.08) {
+        lastMonNet = elapsed;
+        coop.sendMonstersSnapshot(monsters.serializeSnapshot());
+      }
+    }
     drawMinimap(elapsed);
     // Live AAA Tactical Compass Bearing (N/E/S/W + Degrees)
     const deg = (((Math.round((-state.yaw * 180) / Math.PI) % 360) + 360) % 360);
@@ -3379,6 +3685,7 @@ function animate() {
     camera.lookAt(-32, 38, -256);
     if (p >= 1) triggerEnd(true);
   } else if (phase === 'menu') {
+    if (player2) player2.gamepad.poll();
     weaponRig.visible = false;
     playerAvatar.root.visible = false;
     flashlight.intensity = 0;
@@ -3386,7 +3693,30 @@ function animate() {
     camera.lookAt(246, 3.8, 6);
   }
 
-  gfx.render();
+  if (splitScreen && phase === 'play') {
+    const p1Scoped = state.ads && currentWpn.id === 'sniper';
+    const p2Scoped = player2.state.ads && player2.currentWpn.id === 'sniper';
+    gfx.renderSplitScreen(
+      camera,
+      player2.camera,
+      () => {
+        // Viewport 1 (Player 1 Left Half)
+        weaponRig.visible = !vehicles.activeVehicle && !p1Scoped && !state.thirdPerson;
+        playerAvatar.root.visible = !vehicles.activeVehicle && state.thirdPerson && !p1Scoped;
+        player2.weaponRig.visible = false;
+        player2.avatar.root.visible = !player2.activeVehicle;
+      },
+      () => {
+        // Viewport 2 (Player 2 Right Half)
+        weaponRig.visible = false;
+        playerAvatar.root.visible = !vehicles.activeVehicle;
+        player2.weaponRig.visible = !player2.activeVehicle && !p2Scoped && !player2.state.thirdPerson;
+        player2.avatar.root.visible = !player2.activeVehicle && player2.state.thirdPerson && !p2Scoped;
+      }
+    );
+  } else {
+    gfx.render();
+  }
 }
 animate();
 
