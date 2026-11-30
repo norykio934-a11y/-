@@ -606,16 +606,16 @@ export function buildKhartoumWorld(scene, physics, tex, isMobile = false) {
   // Authentic Al-Mahdi Tomb Landmark (قبة المهدي) — Octagonal Whitewashed Base + Fluted Silver-Cream Conical Cupola!
   const mahdi = new THREE.Group();
   mahdi.position.set(-302, 0, -150);
-  const mWhite = new THREE.MeshStandardMaterial({ color: 0xe9e2d2, roughness: 0.68 });
-  const mSilver = new THREE.MeshStandardMaterial({ color: 0xd7dce3, roughness: 0.35, metalness: 0.55 });
-  const mBase = new THREE.Mesh(new THREE.BoxGeometry(18, 9.5, 18), mWhite); mBase.position.y = 4.75;
-  const mOct = new THREE.Mesh(new THREE.CylinderGeometry(8.8, 9.5, 4.5, 8), mWhite); mOct.position.y = 11.7;
-  const mDome = new THREE.Mesh(new THREE.ConeGeometry(8.4, 18.5, 12), mSilver); mDome.position.y = 23.0;
-  const mRing1 = new THREE.Mesh(new THREE.TorusGeometry(8.6, 0.32, 6, 16), new THREE.MeshBasicMaterial({ color: 0xffc857 }));
-  mRing1.rotation.x = Math.PI / 2; mRing1.position.y = 14.0;
-  const mFinial = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.24, 4.2, 6), new THREE.MeshBasicMaterial({ color: 0xffc857 }));
-  mFinial.position.y = 33.8;
-  mahdi.add(mBase, mOct, mDome, mRing1, mFinial);
+  const mahdiWhite = new THREE.MeshStandardMaterial({ color: 0xe9e2d2, roughness: 0.68 });
+  const mahdiSilver = new THREE.MeshStandardMaterial({ color: 0xd7dce3, roughness: 0.35, metalness: 0.55 });
+  const mahdiBase = new THREE.Mesh(new THREE.BoxGeometry(18, 9.5, 18), mahdiWhite); mahdiBase.position.y = 4.75;
+  const mahdiOct = new THREE.Mesh(new THREE.CylinderGeometry(8.8, 9.5, 4.5, 8), mahdiWhite); mahdiOct.position.y = 11.7;
+  const mahdiDome = new THREE.Mesh(new THREE.ConeGeometry(8.4, 18.5, 12), mahdiSilver); mahdiDome.position.y = 23.0;
+  const mahdiRing = new THREE.Mesh(new THREE.TorusGeometry(8.6, 0.32, 6, 16), new THREE.MeshBasicMaterial({ color: 0xffc857 }));
+  mahdiRing.rotation.x = Math.PI / 2; mahdiRing.position.y = 14.0;
+  const mahdiFinial = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.24, 4.2, 6), new THREE.MeshBasicMaterial({ color: 0xffc857 }));
+  mahdiFinial.position.y = 33.8;
+  mahdi.add(mahdiBase, mahdiOct, mahdiDome, mahdiRing, mahdiFinial);
   addGlowSprite(mahdi, tex.glowGold, 15, 0, 35.5, 0);
   scene.add(mahdi);
 

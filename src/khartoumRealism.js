@@ -1,5 +1,13 @@
 import * as THREE from 'three';
-import { addGlowSprite } from './world.js';
+function addGlowSprite(parent, tex, scale, x, y, z) {
+  const sp = new THREE.Sprite(
+    new THREE.SpriteMaterial({ map: tex, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false })
+  );
+  sp.scale.set(scale, scale, 1);
+  sp.position.set(x, y, z);
+  parent.add(sp);
+  return sp;
+}
 
 // ==================== KHARTOUM ARCHITECTURAL REALISM ENGINE (V21) ====================
 // Authentic Sudanese Hero Landmarks, Red-Brick & Plaster Architecture, Shopfronts,
