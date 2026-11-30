@@ -1,4 +1,4 @@
-const CACHE_NAME = 'echoes-khartoum-v8-2';
+const CACHE_NAME = 'echoes-khartoum-v8-3';
 const CORE_ASSETS = [
   '/',
   '/index.html',
@@ -26,7 +26,9 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(event.request.url);
   if (url.origin !== self.location.origin) return;
 
-  // Cache-first for static textures, audio, icons, and hashed JS/CSS bundles
+  // Never intercept serverless API calls (/api/tts)
+  if (url.pathname.startsWith('/api/')) return;
+
   if (
     url.pathname.startsWith('/assets/') ||
     url.pathname.startsWith('/textures/') ||
@@ -49,7 +51,6 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Network-first with cache fallback for HTML
   event.respondWith(
     fetch(event.request)
       .then((resp) => {

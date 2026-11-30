@@ -707,7 +707,7 @@ function executeMorningWakeup(broadcast = false) {
   state.flashOn = false;
   saveCareer(state.cash, state.kills, false, gameMode === 'endless' ? state.endlessWave : 0, safeHouse.houseLevel);
 
-  showSub('صباح جديد — 07:00', 'استعدت صحتك بالكامل وحُفظ تقدمك في المنزل الآمن. الشوارع آمنة والمواطنون عادوا لشارع النيل.', 5200);
+  showSub('صباح جديد — 07:00', 'استعدت صحتك بالكامل وحُفظ تقدمك في المنزل الآمن. الشوارع آمنة والمواطنون عادوا لشارع النيل.', 5200, true);
   updateHUD();
   if (!isTouch && !gamepad.connected) canvas.requestPointerLock?.();
 }
@@ -1684,7 +1684,7 @@ function handleContextInteract() {
       act.ref.following = true;
       audio.play('radio_beep', { volume: 0.65 });
       updateMissionHUD();
-      showSub('الناجي سالم', 'شكراً لوصولك! سأتبعك الآن — أركبني في البوكس أو تحرك أمامي نحو منزلك الآمن في شارع النيل!', 5800);
+      showSub('الناجي سالم', 'شكراً لوصولك! سأتبعك الآن — أركبني في البوكس أو تحرك أمامي نحو منزلك الآمن في شارع النيل!', 5800, true);
     } else if (act.type === 'npc_talk') {
       const c = act.ref;
       if (c.id === 'tariq' && state.activeSide && state.activeSide.id === 'side_med_delivery' && state.activeSide.hasCrate) {
@@ -1738,7 +1738,7 @@ function collectPickup(p) {
     addCash(75, `جالون وقود (${state.fuelCans}/2)`);
     updateMissionHUD();
     if (state.fuelCans >= 2) {
-      showSub('الراديو المحلي', 'جمعت جالوني الوقود! عُد الآن إلى حوش منزلك الآمن وشغّل المولّد قبل الغروب.', 5500);
+      showSub('الراديو المحلي', 'جمعت جالوني الوقود! عُد الآن إلى حوش منزلك الآمن وشغّل المولّد قبل الغروب.', 5500, true);
     }
   } else if (p.type === 'med_crate') {
     p.collected = true; p.mesh.visible = false;
@@ -1833,7 +1833,7 @@ function updateDriving(dt, elapsed, pad) {
         citizens.rescueTarget.following = true;
         audio.play('radio_beep', { volume: 0.65 });
         updateMissionHUD();
-        showSub('الناجي سالم', 'ركبت معك في المركبة — انطلق سريعاً نحو بوابة منزلك الآمن في شارع النيل!', 5800);
+        showSub('الناجي سالم', 'ركبت معك في المركبة — انطلق سريعاً نحو بوابة منزلك الآمن في شارع النيل!', 5800, true);
       }
     }
     // Auto-deliver Dr. Tariq medical crate when pulling up to Pharmacy!
@@ -2274,7 +2274,7 @@ document.getElementById('mic-hud-btn').onclick = () => voice.toggleMic(coop.peer
 document.getElementById('vo-hud-btn').onclick = (e) => {
   voice.voiceOverEnabled = !voice.voiceOverEnabled;
   e.currentTarget.classList.toggle('on-pill', voice.voiceOverEnabled);
-  if (!voice.voiceOverEnabled && window.speechSynthesis) window.speechSynthesis.cancel();
+  if (!voice.voiceOverEnabled) voice.stopRadioVoice();
   showToast(voice.voiceOverEnabled ? 'صوت الراديو العربي مفعّل' : 'تم كتم صوت الراديو', '#cbd5e1');
 };
 
@@ -2545,7 +2545,7 @@ function animate() {
       state.wasNight = true;
       state.flashOn = true;
       audio.play('siren', { volume: 0.55 });
-      showSub('إنذار الغروب — 19:00', 'حلّ الليل فوق الخرطوم! اختبأ المواطنون وبدأت الأصداء تنتشر في الشوارع. يمكنك النوم في منزلك الآمن لتقديم الوقت للصباح.', 6500);
+      showSub('إنذار الغروب — 19:00', 'حلّ الليل فوق الخرطوم! اختبأ المواطنون وبدأت الأصداء تنتشر في الشوارع. يمكنك النوم في منزلك الآمن لتقديم الوقت للصباح.', 6500, true);
     } else if (!isNightNow && state.wasNight) {
       state.wasNight = false;
     }
