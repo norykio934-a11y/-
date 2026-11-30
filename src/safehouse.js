@@ -217,7 +217,8 @@ export class SafeHouseManager {
       { id: 'bed1',      type: 'house_bed',    pos: new THREE.Vector3(34.2 + ox, 1.0, 4.6 + oz),  radius: 3.4, label: 'النوم حتى الصباح (حفظ وتعافٍ كامل)' },
       { id: 'bed2',      type: 'house_bed',    pos: new THREE.Vector3(34.2 + ox, 1.0, 15.4 + oz), radius: 3.4, label: 'سرير الشريك — النوم الجماعي حتى الصباح' },
       { id: 'desk',      type: 'house_desk',   pos: new THREE.Vector3(30.4 + ox, 1.1, 10.0 + oz), radius: 3.4, label: 'طاولة المهمات وتطوير المنزل' },
-      { id: 'armory',    type: 'house_armory', pos: new THREE.Vector3(28.4 + ox, 1.2, 2.0 + oz),  radius: 3.2, label: 'خزانة الأسلحة وتبديل الملابس' }
+      { id: 'armory',    type: 'house_armory', pos: new THREE.Vector3(28.4 + ox, 1.2, 2.0 + oz),  radius: 3.2, label: 'خزانة الأسلحة وتبديل الملابس' },
+      { id: 'garage',    type: 'house_garage', pos: new THREE.Vector3(19.0 + ox, 1.0, 16.5 + oz), radius: 4.0, label: 'ورشة تعديل وتصفيح البوكس' }
     ];
   }
 

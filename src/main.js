@@ -22,6 +22,8 @@ import { ModelLibrary } from './modelLoader.js';
 import { VolumetricSkyDome, CinematicPipeline } from './graphics.js';
 import { CombatVFX } from './vfx.js';
 import { drawFullCityMap, mapCanvasPointToWorld } from './worldMap.js';
+import { TrafficManager } from './traffic.js';
+import { CarRadio } from './carRadio.js';
 import { SudanesePerksManager } from './perks.js';
 import { LeaderboardManager } from './leaderboard.js';
 import { SafeHouseManager } from './safehouse.js';
@@ -415,6 +417,18 @@ const voice = new VoiceManager(audio, (st) => {
 });
 
 const vehicles = new VehicleManager(scene, physics, textures, audio);
+const traffic = new TrafficManager(scene, textures, audio);
+const carRadio = new CarRadio(audio);
+
+const TUNING_KEY = 'echoes_khartoum_tuning_v13';
+function loadTuning() {
+  try { return JSON.parse(localStorage.getItem(TUNING_KEY)) || { colorHex: 0xe2e6ec, turbo: false, armorRam: false }; }
+  catch (_) { return { colorHex: 0xe2e6ec, turbo: false, armorRam: false }; }
+}
+function saveTuning() {
+  try { localStorage.setItem(TUNING_KEY, JSON.stringify(vehicles.tuning)); } catch (_) {}
+}
+vehicles.applyTuning(loadTuning());
 const monsters = new MonsterManager(scene, physics, textures, audio);
 const weapons = createWeaponsCatalog();
 const wpnOrder = ['akm', 'shotgun', 'sniper'];
@@ -575,6 +589,7 @@ let shopOpen = false;
 let noteOpen = false;
 let missionModalOpen = false;
 let mapModalOpen = false;
+let garageModalOpen = false;
 let shopFocusIdx = 0;
 let shopCatalogActions = [];
 let lastScoped = false;
@@ -896,6 +911,7 @@ document.getElementById('btn-clear-pin').onclick = () => {
 };
 document.getElementById('btn-fast-travel-home').onclick = () => {
   if (vehicles.activeVehicle) exitActiveVehicle();
+  if (vehicles.gunnerVehicle) exitTruckBed();
   state.pos.copy(safeHouse.getSpawnPos());
   state.yaw = Math.PI / 2;
   state.pitch = 0;
@@ -1344,6 +1360,7 @@ function updateChapter4Siege(dt, elapsed) {
 function startDawnCutscene(broadcast = true) {
   if (phase === 'cutscene' || phase === 'end') return;
   if (vehicles.activeVehicle) exitActiveVehicle();
+  if (vehicles.gunnerVehicle) exitTruckBed();
   if (timeShift.active) timeShift.toggle();
   phase = 'cutscene';
   state.cutsceneTimer = 0;
@@ -1363,6 +1380,8 @@ function startDawnCutscene(broadcast = true) {
   document.getElementById('shop-modal').style.display = 'none';
   document.getElementById('mission-modal').style.display = 'none';
   document.getElementById('map-modal').style.display = 'none';
+  document.getElementById('garage-modal').style.display = 'none';
+  document.getElementById('bed-hud').style.display = 'none';
   document.getElementById('race-pill').style.display = 'none';
   weaponRig.visible = false;
   playerAvatar.root.visible = false;
@@ -1384,6 +1403,153 @@ function toggleCameraPerspective() {
   showToast(state.thirdPerson ? 'منظور الشخص الثالث' : 'منظور الشخص الأول', '#93c5fd');
 }
 
+// ==================== GARAGE TUNING WORKSHOP (AL-NASR BLOCK 26) ====================
+function renderGarageModal() {
+  document.getElementById('gar-cash').textContent = state.cash;
+  const t = vehicles.tuning;
+  document.querySelectorAll('#garage-paints .q-btn').forEach((btn) => {
+    const hex = parseInt(btn.dataset.hex, 16);
+    btn.classList.toggle('sel', t.colorHex === hex);
+  });
+
+  const grid = document.getElementById('garage-upgrades-grid');
+  grid.innerHTML = '';
+  const items = [
+    {
+      name: 'ترقية المحرك والتيربو (+25% سرعة)',
+      desc: 'يزيد السرعة القصوى والتسارع للبوكس والركشة في الشوارع والكباري.',
+      cost: 220,
+      owned: !!t.turbo,
+      action: () => {
+        if (!t.turbo && state.cash >= 220) {
+          state.cash -= 220;
+          vehicles.applyTuning({ turbo: true });
+          saveTuning();
+          audio.play('mission_complete', { volume: 0.85 });
+          showToast('تم تركيب تيربو المحرك بنجاح', '#86efac');
+          updateHUD(); renderGarageModal();
+        }
+      }
+    },
+    {
+      name: 'صدام فولاذي مصفّح للدهس (+60% ضرر)',
+      desc: 'يركّب صداماً فولاذياً أمام البوكس، يرفع ضرر الدهس +60% ويقلل الضرر عليك إلى 20%.',
+      cost: 260,
+      owned: !!t.armorRam,
+      action: () => {
+        if (!t.armorRam && state.cash >= 260) {
+          state.cash -= 260;
+          vehicles.applyTuning({ armorRam: true });
+          saveTuning();
+          audio.play('mission_complete', { volume: 0.85 });
+          showToast('تم تركيب الصدام الفولاذي المصفّح', '#86efac');
+          updateHUD(); renderGarageModal();
+        }
+      }
+    }
+  ];
+  items.forEach((it) => {
+    const card = document.createElement('div');
+    card.className = 's-item' + (it.owned ? ' owned' : '');
+    card.innerHTML = `<div><div class="s-name">${it.name}</div><div class="s-desc">${it.desc}</div></div>`;
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 's-buy' + (it.owned ? ' equip' : '');
+    btn.textContent = it.owned ? 'مُثبّت في المركبة' : `تركيب (${it.cost} CP)`;
+    btn.disabled = it.owned || state.cash < it.cost;
+    btn.onclick = it.action;
+    card.appendChild(btn);
+    grid.appendChild(card);
+  });
+}
+
+function toggleGarageModal(force) {
+  if (phase !== 'play' || noteOpen || state.sleeping) return;
+  garageModalOpen = (typeof force === 'boolean') ? force : !garageModalOpen;
+  document.getElementById('garage-modal').style.display = garageModalOpen ? 'flex' : 'none';
+  if (garageModalOpen) {
+    shopOpen = false; missionModalOpen = false; mapModalOpen = false;
+    document.getElementById('shop-modal').style.display = 'none';
+    document.getElementById('mission-modal').style.display = 'none';
+    document.getElementById('map-modal').style.display = 'none';
+    mouseDown = false; mouseAds = false; touchAds = false; touchFiring = false; state.ads = false;
+    document.exitPointerLock?.();
+    renderGarageModal();
+  } else if (!isTouch && !gamepad.connected) {
+    canvas.requestPointerLock?.();
+  }
+}
+
+document.getElementById('close-garage-modal').onclick = () => toggleGarageModal(false);
+document.querySelectorAll('#garage-paints .q-btn').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    const hex = parseInt(btn.dataset.hex, 16);
+    vehicles.applyTuning({ colorHex: hex });
+    saveTuning();
+    audio.playClick();
+    showToast(`تم تغيير طلاء البوكس إلى: ${btn.textContent}`, '#e5c37e');
+    renderGarageModal();
+  });
+});
+
+// ==================== CO-OP & SOLO PICKUP TRUCK BED GUNNER ====================
+function enterTruckBed(v) {
+  if (!v || v.kind !== 'hilux') return;
+  if (vehicles.activeVehicle) exitActiveVehicle();
+  if (vehicles.gunnerVehicle) exitTruckBed();
+  vehicles.gunnerVehicle = v;
+  state.crouch = false;
+  weaponRig.visible = !state.thirdPerson;
+  document.getElementById('veh-hud').style.display = 'none';
+  document.getElementById('bed-hud').style.display = 'block';
+  document.getElementById('crosshair-wrap').style.display = 'block';
+  if (isTouch) {
+    document.getElementById('drive-touch').style.display = 'none';
+    document.getElementById('touch-controls').style.display = 'block';
+  }
+  carRadio.start();
+  audio.playClick();
+  showToast('ركبت في صندوق البوكس الخلفي — صوّب وأطلق النار بحرية!', '#86efac');
+}
+
+function exitTruckBed() {
+  if (!vehicles.gunnerVehicle) return;
+  const v = vehicles.gunnerVehicle;
+  vehicles.gunnerVehicle = null;
+  carRadio.stop();
+  document.getElementById('bed-hud').style.display = 'none';
+  const sideAng = v.mesh.rotation.y + Math.PI / 2;
+  const tx = v.mesh.position.x + Math.sin(sideAng) * (v.radius + 1.15);
+  const tz = v.mesh.position.z + Math.cos(sideAng) * (v.radius + 1.15);
+  const safe = physics.resolveHorizontal(tx, tz, 0.55);
+  state.pos.set(safe.x, 1.72, safe.z);
+  showToast('نزلت من صندوق البوكس', '#93c5fd');
+}
+
+function switchDriverAndBed() {
+  if (vehicles.activeVehicle && vehicles.activeVehicle.kind === 'hilux') {
+    const v = vehicles.activeVehicle;
+    enterTruckBed(v);
+  } else if (vehicles.gunnerVehicle) {
+    const v = vehicles.gunnerVehicle;
+    if (coop.connected && coop.friendVehId === v.id) {
+      showToast('شريكك يقود البوكس حالياً — غطّه بالسلاح من الصندوق!', '#facc15');
+      return;
+    }
+    exitTruckBed();
+    enterVehicle(v);
+  }
+}
+
+document.getElementById('btn-car-radio').onclick = () => {
+  const st = carRadio.nextStation();
+  document.getElementById('veh-radio-lbl').textContent = st.name;
+  showToast(st.name, '#7dd3fc');
+};
+document.getElementById('btn-to-bed').onclick = switchDriverAndBed;
+document.getElementById('btn-bed-to-driver').onclick = switchDriverAndBed;
+document.getElementById('btn-bed-exit').onclick = exitTruckBed;
+
 function enterVehicle(v) {
   if (!v || vehicles.activeVehicle) return;
   vehicles.enter(v);
@@ -1400,7 +1566,10 @@ function enterVehicle(v) {
     document.getElementById('touch-controls').style.display = 'none';
     document.getElementById('drive-touch').style.display = 'block';
   }
-  showToast(`ركبت ${v.name}`, '#e5c37e');
+  document.getElementById('btn-to-bed').style.display = v.kind === 'hilux' ? 'inline-block' : 'none';
+  carRadio.start();
+  document.getElementById('veh-radio-lbl').textContent = carRadio.getStationName();
+  showToast(`ركبت ${v.name} — اضغط [J] لتغيير محطة الراديو`, '#e5c37e');
 }
 
 function exitActiveVehicle() {
@@ -1411,6 +1580,7 @@ function exitActiveVehicle() {
   weaponRig.visible = !state.thirdPerson;
   document.getElementById('veh-hud').style.display = 'none';
   document.getElementById('crosshair-wrap').style.display = 'block';
+  carRadio.stop();
   if (isTouch) {
     document.getElementById('drive-touch').style.display = 'none';
     document.getElementById('touch-controls').style.display = 'block';
@@ -1993,7 +2163,14 @@ function checkInteractables() {
     // 5. Check Drivable Vehicles (Hilux / Raksha)
     if (!activeAction) {
       const veh = vehicles.findNearest(state.pos, 4.6);
-      if (veh) activeAction = { kind: 'vehicle', ref: veh, label: `قيادة ${veh.name}` };
+      if (veh) {
+        const friendDrivingIt = coop.connected && coop.friendVehId === veh.id && veh.kind === 'hilux';
+        activeAction = {
+          kind: friendDrivingIt ? 'vehicle_bed' : 'vehicle',
+          ref: veh,
+          label: friendDrivingIt ? `الركوب في صندوق البوكس مع ${coop.friendStats.name} (قناص خلفي)` : `قيادة ${veh.name}`
+        };
+      }
     }
   }
 
@@ -2010,6 +2187,7 @@ function checkInteractables() {
 
 function handleContextInteract() {
   if (vehicles.activeVehicle) { exitActiveVehicle(); return; }
+  if (vehicles.gunnerVehicle) { exitTruckBed(); return; }
   if (!activeAction) return;
 
   if (activeAction.kind === 'pickup') {
@@ -2042,6 +2220,8 @@ function handleContextInteract() {
         showToast(`تم تغيير الزي إلى «${outfitName}» (اضغط P للشخص الثالث)`, '#93c5fd');
       }
       updateHUD();
+    } else if (h.type === 'house_garage') {
+      toggleGarageModal(true);
     } else if (h.type === 'house_gen') {
       if (safeHouse.generatorFueled) {
         showToast('المولّد يعمل بالفعل ويضيء الحوش', '#86efac');
@@ -2102,6 +2282,8 @@ function handleContextInteract() {
       showSub('شاي مقنّن بالنعناع', 'تضاعفت صحتك القصوى إلى 200 مع تجدد ذاتي مستمر.', 4500);
     }
     updateHUD();
+  } else if (activeAction.kind === 'vehicle_bed') {
+    enterTruckBed(activeAction.ref);
   } else if (activeAction.kind === 'vehicle') {
     enterVehicle(activeAction.ref);
   }
@@ -2321,7 +2503,7 @@ function updateDriving(dt, elapsed, pad) {
       lastVehNet = elapsed;
       coop.sendVehicle(vehState.id, vehState.pos.x, vehState.pos.z, vehState.rotY);
     }
-    coop.sendTransform(elapsed, state.pos, state.yaw, true, state.hp, state.maxHp, state.kills, state.cash, false, true, false, getPlayerName());
+    coop.sendTransform(elapsed, state.pos, state.yaw, true, state.hp, state.maxHp, state.kills, state.cash, false, true, false, getPlayerName(), vehState.id, false);
   }
 }
 
@@ -2430,7 +2612,12 @@ function updatePlayer(dt, elapsed, pad) {
   const speedMult = (perks.hasJabana ? 1.25 : 1.0) * timeShift.getPlayerSpeedBoost();
   const spd = (state.ads ? 3.4 : (state.crouch ? 2.8 : (sprinting ? 8.3 : 5.5))) * speedMult;
 
-  if (moving) {
+  if (vehicles.gunnerVehicle) {
+    const bedPos = vehicles.getBedWorldPosition(vehicles.gunnerVehicle);
+    state.pos.copy(bedPos);
+    state.onGround = true;
+    state.velY = 0;
+  } else if (moving) {
     fwd /= mag; str /= mag;
     const sY = Math.sin(state.yaw);
     const cY = Math.cos(state.yaw);
@@ -2453,17 +2640,19 @@ function updatePlayer(dt, elapsed, pad) {
     state.dashVel.multiplyScalar(Math.pow(0.04, dt));
   }
 
-  const baseEye = state.crouch ? 1.12 : 1.72;
-  state.eyeH = THREE.MathUtils.lerp(state.eyeH, baseEye, dt * 11);
-  state.velY -= 17.5 * dt;
-  state.pos.y += state.velY * dt;
-  if (state.pos.y <= state.eyeH) {
-    if (!state.onGround && state.velY < -3.0) {
-      triggerLandingDip(Math.min(0.1, Math.abs(state.velY) * 0.01));
+  if (!vehicles.gunnerVehicle) {
+    const baseEye = state.crouch ? 1.12 : 1.72;
+    state.eyeH = THREE.MathUtils.lerp(state.eyeH, baseEye, dt * 11);
+    state.velY -= 17.5 * dt;
+    state.pos.y += state.velY * dt;
+    if (state.pos.y <= state.eyeH) {
+      if (!state.onGround && state.velY < -3.0) {
+        triggerLandingDip(Math.min(0.1, Math.abs(state.velY) * 0.01));
+      }
+      state.pos.y = state.eyeH;
+      state.velY = 0;
+      state.onGround = true;
     }
-    state.pos.y = state.eyeH;
-    state.velY = 0;
-    state.onGround = true;
   }
 
   if (state.fireCd > 0) state.fireCd -= dt;
@@ -2554,7 +2743,7 @@ function updatePlayer(dt, elapsed, pad) {
   });
 
   flashlight.intensity = state.flashOn ? 68 : 0;
-  coop.sendTransform(elapsed, state.pos, state.yaw, state.flashOn, state.hp, state.maxHp, state.kills, state.cash, state.downed, false, state.crouch, getPlayerName());
+  coop.sendTransform(elapsed, state.pos, state.yaw, state.flashOn, state.hp, state.maxHp, state.kills, state.cash, state.downed, !!vehicles.gunnerVehicle, state.crouch, getPlayerName(), vehicles.gunnerVehicle ? vehicles.gunnerVehicle.id : -1, !!vehicles.gunnerVehicle);
 }
 
 // ==================== RADAR MINIMAP ====================
@@ -2681,6 +2870,7 @@ function startGame(mode = 'story') {
 
 function triggerEnd(win) {
   if (vehicles.activeVehicle) exitActiveVehicle();
+  if (vehicles.gunnerVehicle) exitTruckBed();
   if (timeShift.active) timeShift.toggle();
   phase = 'end';
   mouseDown = false; mouseAds = false; touchAds = false; touchFiring = false; state.ads = false;
@@ -2706,6 +2896,8 @@ function triggerEnd(win) {
   document.getElementById('shop-modal').style.display = 'none';
   document.getElementById('mission-modal').style.display = 'none';
   document.getElementById('map-modal').style.display = 'none';
+  document.getElementById('garage-modal').style.display = 'none';
+  document.getElementById('bed-hud').style.display = 'none';
   document.getElementById('race-pill').style.display = 'none';
   document.getElementById('note-modal').style.display = 'none';
   document.getElementById('end-screen').style.display = 'flex';
@@ -2799,7 +2991,15 @@ window.addEventListener('keydown', (e) => {
   if (shopOpen) { if (e.code === 'Escape') toggleShop(false); return; }
   if (e.code === 'KeyT') { timeShift.toggle(); return; }
   if (e.code === 'KeyP') { toggleCameraPerspective(); return; }
+  if (garageModalOpen) { if (e.code === 'Escape') toggleGarageModal(false); return; }
   if (e.code === 'KeyE') { handleContextInteract(); return; }
+  if (e.code === 'KeyU' && (vehicles.activeVehicle || vehicles.gunnerVehicle)) { switchDriverAndBed(); return; }
+  if (e.code === 'KeyJ' && (vehicles.activeVehicle || vehicles.gunnerVehicle)) {
+    const st = carRadio.nextStation();
+    document.getElementById('veh-radio-lbl').textContent = st.name;
+    showToast(st.name, '#7dd3fc');
+    return;
+  }
   if (e.code === 'KeyH' && vehicles.activeVehicle) { vehicles.honk(); return; }
   if (vehicles.activeVehicle) return;
 
@@ -2818,7 +3018,7 @@ window.addEventListener('keyup', (e) => { keys[e.code] = false; });
 
 canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 canvas.addEventListener('mousedown', (e) => {
-  if (phase !== 'play' || shopOpen || noteOpen || missionModalOpen || mapModalOpen || padModalOpen || state.sleeping || isTouch) return;
+  if (phase !== 'play' || shopOpen || noteOpen || missionModalOpen || mapModalOpen || garageModalOpen || padModalOpen || state.sleeping || isTouch) return;
   if (document.pointerLockElement !== canvas) canvas.requestPointerLock?.();
   if (vehicles.activeVehicle) return;
   if (e.button === 0) { mouseDown = true; fireWeapon(); }
@@ -2829,7 +3029,7 @@ window.addEventListener('mouseup', (e) => {
   if (e.button === 2) { mouseAds = false; state.ads = touchAds; }
 });
 window.addEventListener('mousemove', (e) => {
-  if (document.pointerLockElement === canvas && phase === 'play' && !shopOpen && !noteOpen && !missionModalOpen && !mapModalOpen && !padModalOpen && !state.sleeping) {
+  if (document.pointerLockElement === canvas && phase === 'play' && !shopOpen && !noteOpen && !missionModalOpen && !mapModalOpen && !garageModalOpen && !padModalOpen && !state.sleeping) {
     if (vehicles.activeVehicle) {
       state.driveCamOffset = THREE.MathUtils.clamp(state.driveCamOffset - e.movementX * 0.0025, -1.2, 1.2);
       return;
@@ -2957,6 +3157,7 @@ function animate() {
     else if (phase === 'play') {
       if (state.sleeping && pad.back) cancelSleep();
       else if (noteOpen && (pad.confirm || pad.back)) closeLoreNote();
+      else if (garageModalOpen && pad.back) toggleGarageModal(false);
       else if (mapModalOpen && pad.back) toggleMapModal(false);
       else if (missionModalOpen && pad.back) toggleMissionModal(false);
       else if (pad.shopToggle) toggleShop();
@@ -3026,7 +3227,7 @@ function animate() {
     if (state.sleepAnimTimer <= 0) executeMorningWakeup(false);
   }
 
-  if (phase === 'play' && !shopOpen && !noteOpen && !missionModalOpen && !mapModalOpen && !padModalOpen && !state.sleeping) {
+  if (phase === 'play' && !shopOpen && !noteOpen && !missionModalOpen && !mapModalOpen && !garageModalOpen && !padModalOpen && !state.sleeping) {
     const focusPos = vehicles.activeVehicle ? vehicles.activeVehicle.mesh.position : state.pos;
     weather.update(dt, elapsed, focusPos, true);
 
@@ -3086,6 +3287,7 @@ function animate() {
       }
     }
 
+    traffic.update(dt, focusPos, vehicles.vehicles, isNightNow);
     citizens.update(
       dt, elapsed, focusPos, isNightNow, !!vehicles.activeVehicle, safeHouse,
       () => {
@@ -3108,7 +3310,7 @@ function animate() {
       dt, elapsed, focusPos, camera,
       (dmg, isBoss) => {
         if (state.downed) return;
-        const finalDmg = vehicles.activeVehicle ? dmg * 0.4 : dmg;
+        const finalDmg = vehicles.activeVehicle ? dmg * (vehicles.tuning.armorRam ? 0.2 : 0.4) : (vehicles.gunnerVehicle ? dmg * 0.6 : dmg);
         audio.play(vehicles.activeVehicle ? 'crash' : 'hurt', { volume: 0.88 });
         if (isBoss) audio.play('boss_roar', { volume: 0.85 });
         gamepad.rumble(isBoss ? 280 : 140, 0.7, 0.95);
@@ -3126,6 +3328,7 @@ function animate() {
 
         if (state.hp <= 0) {
           if (vehicles.activeVehicle) exitActiveVehicle();
+  if (vehicles.gunnerVehicle) exitTruckBed();
           if (coop.connected && !coop.friendStats.downed) {
             state.downed = true;
             state.respawnTimer = 5.0;

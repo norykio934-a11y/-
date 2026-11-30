@@ -144,6 +144,8 @@ export class CoopManager {
     this.targetPos = new THREE.Vector3(8.0, 0, 10.0);
     this.targetYaw = 0;
     this.friendInVeh = false;
+    this.friendVehId = -1;
+    this.friendInBed = false;
     this.friendCrouch = false;
     this.friendMoving = false;
     this.walkPhase = 0;
@@ -467,8 +469,11 @@ export class CoopManager {
       this.targetPos.set(msg.x, Math.max(0, (msg.y ?? 1.72) - (msg.cr ? 1.12 : 1.72)), msg.z);
       this.targetYaw = msg.yaw ?? 0;
       this.friendInVeh = !!msg.inVeh;
+      this.friendVehId = typeof msg.vid === 'number' ? msg.vid : -1;
+      this.friendInBed = !!msg.inBed;
       this.friendCrouch = !!msg.cr;
-      this.friendMesh.visible = !this.friendInVeh;
+      // Show friend's 3D avatar when on foot OR standing in Hilux cargo bed as Co-op Gunner!
+      this.friendMesh.visible = !this.friendInVeh || this.friendInBed;
       this.friendFlash.visible = !!msg.fl;
       this.friendStats.hp = msg.hp ?? 100;
       this.friendStats.maxHp = msg.mhp ?? 100;
@@ -637,7 +642,7 @@ export class CoopManager {
     } catch (_) {}
   }
 
-  sendTransform(elapsed, pos, yaw, flashOn, hp, maxHp, kills, cash, downed, inVeh = false, crouch = false, name = '') {
+  sendTransform(elapsed, pos, yaw, flashOn, hp, maxHp, kills, cash, downed, inVeh = false, crouch = false, name = '', vehId = -1, inBed = false) {
     if (!this.connected || elapsed - this.lastSend < 0.055) return;
     this.lastSend = elapsed;
     this.send({
@@ -653,6 +658,8 @@ export class CoopManager {
       c: cash,
       dn: downed ? 1 : 0,
       inVeh: inVeh ? 1 : 0,
+      vid: vehId,
+      inBed: inBed ? 1 : 0,
       cr: crouch ? 1 : 0,
       nm: name
     });

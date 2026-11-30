@@ -1135,3 +1135,64 @@ body.timeshift-on #timeshift-overlay { opacity: 1; }
   border: 1px solid rgba(212, 168, 83, 0.7);
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.72);
 }
+
+/* V13.0 Vehicle Radio, Truck Bed Gunner & Garage Workshop Styles */
+.veh-top-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 2px;
+}
+.veh-radio-lbl {
+  font-size: 0.66rem;
+  font-weight: 800;
+  color: #7dd3fc;
+  background: rgba(56, 189, 248, 0.14);
+  border: 1px solid rgba(56, 189, 248, 0.35);
+  padding: 1px 7px;
+  border-radius: 4px;
+}
+.veh-actions-row {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  margin: 5px 0 4px;
+  pointer-events: auto;
+}
+#bed-hud {
+  position: fixed;
+  bottom: 18px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 26;
+  pointer-events: auto;
+}
+.bed-pill {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 0.76rem;
+  font-weight: 800;
+  color: #f3d285;
+  padding: 6px 14px;
+}
+#garage-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 47;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: 12px;
+  background: rgba(4, 6, 11, 0.92);
+}
+.paint-row {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 7px;
+  margin-bottom: 10px;
+}
+@media (max-width: 600px) {
+  .paint-row { grid-template-columns: repeat(2, 1fr); }
+}

@@ -9,7 +9,9 @@ export class VehicleManager {
     this.audio = audio;
     this.vehicles = [];
     this.activeVehicle = null;
+    this.gunnerVehicle = null;
     this.hornCd = 0;
+    this.tuning = { colorHex: 0xe2e6ec, turbo: false, armorRam: false };
 
     this.headlight = new THREE.SpotLight(0xfff4d6, 0, 82, Math.PI / 3.3, 0.48, 1.2);
     this.headTarget = new THREE.Object3D();
@@ -49,6 +51,7 @@ export class VehicleManager {
     const wheels = [];
     const frontSteerPivots = [];
     const brakeLights = [];
+    let armorRamMesh = null;
     const isHilux = kind === 'hilux';
 
     if (isHilux) {
@@ -69,6 +72,17 @@ export class VehicleManager {
       bumper.position.set(0, 0.5, 2.5); bodyGroup.add(bumper);
       const bullbar = new THREE.Mesh(new THREE.BoxGeometry(1.25, 0.42, 0.08), chromeMat);
       bullbar.position.set(0, 0.84, 2.62); bodyGroup.add(bullbar);
+
+      // Heavy Armored Steel Ram Guard (unlocked in Al-Nasr Garage Workshop!)
+      armorRamMesh = new THREE.Group();
+      const ramPl = new THREE.Mesh(new THREE.BoxGeometry(2.26, 0.56, 0.34), darkMat);
+      ramPl.position.set(0, 0.62, 2.72);
+      const ramBarTop = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 2.2, 8), chromeMat);
+      ramBarTop.rotation.z = Math.PI / 2;
+      ramBarTop.position.set(0, 1.02, 2.74);
+      armorRamMesh.add(ramPl, ramBarTop);
+      armorRamMesh.visible = false;
+      bodyGroup.add(armorRamMesh);
       const grille = new THREE.Mesh(new THREE.BoxGeometry(1.28, 0.34, 0.08), darkMat);
       grille.position.set(0, 0.88, 2.47); bodyGroup.add(grille);
 
@@ -165,6 +179,10 @@ export class VehicleManager {
       steerVisual: 0,
       suspRoll: 0,
       suspPitch: 0,
+      paintMat: paint,
+      armorRamMesh,
+      baseMaxSpeed: isHilux ? 23.5 : 17.5,
+      baseAccel: isHilux ? 14.8 : 13.2,
       maxSpeed: isHilux ? 23.5 : 17.5,
       maxReverse: isHilux ? -8.5 : -6.5,
       accel: isHilux ? 14.8 : 13.2,
@@ -186,6 +204,26 @@ export class VehicleManager {
       v.bodyGroup.children.forEach((ch) => { if (!ch.isSprite) ch.visible = false; });
       v.bodyGroup.add(fitted);
     }
+  }
+
+  applyTuning(partial) {
+    this.tuning = { ...this.tuning, ...partial };
+    for (const v of this.vehicles) {
+      if (v.kind === 'hilux') {
+        if (this.tuning.colorHex && v.paintMat && v.id === 0) {
+          v.paintMat.color.setHex(this.tuning.colorHex);
+        }
+        if (v.armorRamMesh) v.armorRamMesh.visible = !!this.tuning.armorRam;
+      }
+      v.maxSpeed = v.baseMaxSpeed * (this.tuning.turbo ? 1.25 : 1.0);
+      v.accel = v.baseAccel * (this.tuning.turbo ? 1.28 : 1.0);
+    }
+  }
+
+  getBedWorldPosition(v) {
+    if (!v) return new THREE.Vector3();
+    // Standing right behind the steel rollbar in the Hilux cargo bed!
+    return new THREE.Vector3(0, 2.32, -1.22).applyMatrix4(v.mesh.matrixWorld);
   }
 
   findNearest(pos, maxDist = 4.6) {
@@ -360,7 +398,8 @@ export class VehicleManager {
         if (d < v.radius + 1.15 * m.scale) {
           v.ramCooldown = 0.22;
           const speedRatio = Math.abs(v.speed) / v.maxSpeed;
-          const ramDmg = (m.kind === 'boss' ? 115 : 165) * Math.max(0.45, speedRatio);
+          const ramMult = this.tuning.armorRam ? 1.6 : 1.0;
+          const ramDmg = (m.kind === 'boss' ? 115 : 165) * Math.max(0.45, speedRatio) * ramMult;
           this.audio.play('crash', { volume: 0.9 });
           if (onRamMonster) onRamMonster(m, ramDmg, v.mesh.position);
           v.speed *= m.kind === 'boss' ? 0.35 : 0.78;

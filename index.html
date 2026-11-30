@@ -8,7 +8,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="الأصداء 3D" />
-  <title>الأصداء: الخرطوم 00:00 — الإصدار الاحترافي V12.0</title>
+  <title>الأصداء: الخرطوم 00:00 — الإصدار الذهبي النهائي V13.0</title>
   <link rel="manifest" href="/manifest.json" />
   <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png" />
   <link rel="apple-touch-icon" href="/icons/icon-192.png" />
@@ -271,12 +271,28 @@
     </div>
   </div>
 
-  <!-- Vehicle Driving HUD -->
+  <!-- Vehicle Driving HUD (Speedometer + Car Radio + Truck Bed Gunner Switch) -->
   <div id="veh-hud" style="display:none;">
     <div class="panel veh-card">
-      <div class="veh-name" id="veh-name">بوكس هايلوكس 4x4</div>
+      <div class="veh-top-row">
+        <span class="veh-name" id="veh-name">بوكس هايلوكس 4x4</span>
+        <span class="veh-radio-lbl" id="veh-radio-lbl">102.1 FM • لو-فاي النيل</span>
+      </div>
       <div class="veh-speed"><b id="veh-kmh">0</b> <small>KM/H</small></div>
+      <div class="veh-actions-row">
+        <button class="hud-btn alt" id="btn-car-radio" type="button">تبديل الراديو [J]</button>
+        <button class="hud-btn" id="btn-to-bed" type="button">صندوق البوكس [U]</button>
+      </div>
       <div class="veh-hint">[W/S أو R2/L2] سرعة/فرملة • [Space/□] دريفت • [H/L3] بوري • [E/△] نزول</div>
+    </div>
+  </div>
+
+  <!-- Pickup Truck Bed Gunner Banner -->
+  <div id="bed-hud" style="display:none;">
+    <div class="panel bed-pill">
+      <span>موقع القناص — صندوق البوكس الخلفي</span>
+      <button class="hud-btn alt" id="btn-bed-to-driver" type="button">مقعد القيادة [U]</button>
+      <button class="hud-btn" id="btn-bed-exit" type="button">نزول [E]</button>
     </div>
   </div>
 
@@ -378,6 +394,33 @@
         </div>
       </div>
       <canvas id="full-map-canvas" width="720" height="430" style="width:100%;height:auto;border-radius:8px;border:1px solid rgba(212,168,83,0.45);display:block;cursor:crosshair;"></canvas>
+    </div>
+  </div>
+
+  <!-- Al-Nasr Safe House Garage Vehicle Tuning Workshop Modal -->
+  <div id="garage-modal">
+    <div class="shop-card" style="max-width:660px;">
+      <div class="shop-head">
+        <div>
+          <div class="shop-title">ورشة تعديل وتصفيح البوكس — مرآب حي النصر</div>
+          <div class="shop-sub">عدّل لون البوكس، ركّب تيربو المحرك، وأضف صداماً فولاذياً مصفّحاً للدهس</div>
+        </div>
+        <div class="shop-head-r">
+          <span class="cash-pill cash-lg"><b id="gar-cash">150</b> CP</span>
+          <button class="btn-sec btn-auto" id="close-garage-modal" type="button">عودة</button>
+        </div>
+      </div>
+
+      <div class="mis-section-title">طلاء البوكس (بوكس حي النصر)</div>
+      <div class="paint-row" id="garage-paints">
+        <button class="q-btn sel" data-hex="0xe2e6ec" id="paint-white" type="button">أبيض هايلوكس</button>
+        <button class="q-btn" data-hex="0x1c1e24" id="paint-black" type="button">أسود تكتيكي</button>
+        <button class="q-btn" data-hex="0xb89c72" id="paint-sand"  type="button">رملي صحراوي</button>
+        <button class="q-btn" data-hex="0x3b4d36" id="paint-olive" type="button">أخضر عسكري</button>
+      </div>
+
+      <div class="mis-section-title">ترقيات الأداء والتصفيح</div>
+      <div class="shop-grid" style="grid-template-columns:repeat(2,1fr);" id="garage-upgrades-grid"></div>
     </div>
   </div>
 
