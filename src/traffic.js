@@ -40,14 +40,20 @@ export class TrafficManager {
       };
     }
 
+    if (!this._sharedMats) {
+      this._sharedMats = {
+        glass:   new THREE.MeshStandardMaterial({ color: 0x081524, roughness: 0.06, metalness: 0.96 }),
+        dark:    new THREE.MeshStandardMaterial({ color: 0x16181f, roughness: 0.82 }),
+        tireMat: new THREE.MeshStandardMaterial({ color: 0x101114, roughness: 0.92 }),
+        rimMat:  new THREE.MeshStandardMaterial({ color: 0xcbd5e1, metalness: 0.9, roughness: 0.2 }),
+        hlMat:   new THREE.MeshBasicMaterial({ color: 0xf8fafc }),
+        tlMat:   new THREE.MeshBasicMaterial({ color: 0xef4444 }),
+        shadMat: shadMat
+      };
+    }
+    const { glass, dark, tireMat, rimMat, hlMat, tlMat, shadMat } = this._sharedMats;
     const g = new THREE.Group();
     const paint = new THREE.MeshStandardMaterial({ color: colorHex, roughness: 0.22, metalness: 0.62 });
-    const glass = new THREE.MeshStandardMaterial({ color: 0x081524, roughness: 0.06, metalness: 0.96 });
-    const dark = new THREE.MeshStandardMaterial({ color: 0x16181f, roughness: 0.82 });
-    const tireMat = new THREE.MeshStandardMaterial({ color: 0x101114, roughness: 0.92 });
-    const rimMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, metalness: 0.9, roughness: 0.2 });
-    const hlMat = new THREE.MeshBasicMaterial({ color: 0xf8fafc });
-    const tlMat = new THREE.MeshBasicMaterial({ color: 0xef4444 });
 
     const wheels = [];
     const lights = [];
@@ -213,14 +219,15 @@ export class TrafficManager {
     });
   }
 
-  update(dt, playerPos, playerVehicles, isNight) {
+  update(dt, playerPos, playerVehicles, isNight, isMobile = false) {
     for (let i = 0; i < this.cars.length; i++) {
       const c = this.cars[i];
       if (c.honkCd > 0) c.honkCd -= dt;
 
       const activeNow = !isNight || c.nightActive;
       const distSq = (playerPos.x - c.mesh.position.x) ** 2 + (playerPos.z - c.mesh.position.z) ** 2;
-      const near = distSq < 280 * 280;
+      const cullR = isMobile ? 145 : 290;
+      const near = distSq < cullR * cullR;
       c.mesh.visible = activeNow && near;
       if (!activeNow) continue;
       if (near) {

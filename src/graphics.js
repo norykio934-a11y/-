@@ -348,7 +348,7 @@ export class CinematicPipeline {
 
     this.mode = 'high';
     this.damagePulse = 0;
-    this.dynamicDpr = isMobile ? 1.15 : 1.3;
+    this.dynamicDpr = isMobile ? 0.95 : 1.3;
     this.lowFpsStreak = 0;
     this.highFpsStreak = 0;
 
@@ -388,21 +388,21 @@ export class CinematicPipeline {
     const dpr = window.devicePixelRatio || 1;
     if (mode === 'fast') {
       // 60 FPS Speed Mode: Direct forward render, clean 0.95x DPR, full PBR + IBL
-      this.dynamicDpr = this.isMobile ? Math.min(dpr, 0.95) : Math.min(dpr, 1.05);
+      this.dynamicDpr = this.isMobile ? Math.min(dpr, 0.85) : Math.min(dpr, 1.05);
       this.renderer.setPixelRatio(this.dynamicDpr);
-      this.renderer.toneMappingExposure = 1.22;
+      this.renderer.toneMappingExposure = 1.20;
       this.renderer.shadowMap.enabled = false;
       this.sunLight.castShadow = false;
       if (flashlight) flashlight.castShadow = false;
-      this.camera.far = this.isMobile ? 300 : 400;
+      this.camera.far = this.isMobile ? 180 : 400;
       this.camera.updateProjectionMatrix();
     } else if (mode === 'high') {
       // Mobile HD Direct Render (Razor-sharp 1.15x DPR + Full PBR + ZERO FBO bandwidth tax -> High FPS!)
       // PC High: Full Bloom + Filmic Grade + 2048 Sun Shadows
       if (!this.isMobile) this._ensureComposer(true);
-      this.dynamicDpr = this.isMobile ? Math.min(dpr, 1.15) : Math.min(dpr, 1.3);
+      this.dynamicDpr = this.isMobile ? Math.min(dpr, 1.0) : Math.min(dpr, 1.3);
       this.renderer.setPixelRatio(this.dynamicDpr);
-      this.renderer.toneMappingExposure = this.isMobile ? 1.22 : 1.18;
+      this.renderer.toneMappingExposure = this.isMobile ? 1.20 : 1.18;
       this.renderer.shadowMap.enabled = !this.isMobile;
       this.sunLight.castShadow = !this.isMobile;
       if (flashlight) flashlight.castShadow = false;
@@ -411,7 +411,7 @@ export class CinematicPipeline {
         this.bloomPass.strength = 0.28;
       }
       if (this.gradePass) this.gradePass.enabled = !this.isMobile;
-      this.camera.far = this.isMobile ? 380 : 460;
+      this.camera.far = this.isMobile ? 235 : 460;
       this.camera.updateProjectionMatrix();
     } else {
       // ULTRA: Full Shadows + Bloom + Filmic Grade + Super-Sampled Sharpness
@@ -443,8 +443,8 @@ export class CinematicPipeline {
   // Smart HD resolution balancer: keeps crisp 0.95x-1.20x HD on mobile while targeting 50-60 FPS!
   adaptMobileResolution(currentFps) {
     if (!this.isMobile || this.mode === 'ultra') return;
-    const minFloor = this.mode === 'high' ? 0.95 : 0.85;
-    const maxTarget = this.mode === 'high' ? 1.22 : 1.0;
+    const minFloor = this.mode === 'high' ? 0.84 : 0.72;
+    const maxTarget = this.mode === 'high' ? 1.05 : 0.92;
     if (currentFps < 34) {
       this.lowFpsStreak++;
       this.highFpsStreak = 0;

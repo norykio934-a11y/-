@@ -585,7 +585,7 @@ export class SplitScreenPlayer2 {
 
       if (pad.jump && !this.gunnerVehicle && this.state.onGround) { this.state.velY = 6.5; this.state.onGround = false; this.state.crouch = false; }
       if (pad.reload) this.startReload();
-      if (pad.interact) this.handleInteract();
+      if (pad.interact) { this.handleInteract(); if (this.activeVehicle) { this.weaponRig.visible = false; this.avatar.root.visible = false; return; } }
       if (pad.swapWeapon) this.cycleWeapon();
       if (pad.dash && !this.gunnerVehicle && this.state.dashCd <= 0) {
         this.state.dashCd = 1.2;

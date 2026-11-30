@@ -1497,3 +1497,298 @@ body.split-mode #hud .hud-top {
   border-radius: 999px;
   box-shadow: 0 4px 16px rgba(245, 158, 11, 0.4);
 }
+
+/* ==================== V31: AAA PSYCHOLOGICAL HORROR START SCREEN (ZERO CLUTTER) ==================== */
+.horror-menu {
+  padding: 0 !important;
+  background: transparent !important;
+  align-items: stretch !important;
+  justify-content: flex-start !important;
+  overflow: hidden;
+}
+
+/* Deep Pitch-Black & Dried-Blood Cinema Vignette letting the 3D Midnight City breathe on the left! */
+.horror-vignette {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    linear-gradient(270deg, rgba(4, 3, 6, 0.94) 0%, rgba(7, 4, 8, 0.80) 34%, rgba(5, 3, 6, 0.30) 64%, rgba(4, 2, 5, 0.72) 100%),
+    radial-gradient(ellipse at 32% 48%, transparent 28%, rgba(3, 1, 4, 0.88) 100%);
+}
+
+/* Subtle Eerie Analog VHS Scanlines */
+.horror-scanlines {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.22;
+  background: repeating-linear-gradient(
+    0deg,
+    rgba(0, 0, 0, 0.35) 0px,
+    rgba(0, 0, 0, 0.35) 1px,
+    transparent 1px,
+    transparent 3px
+  );
+}
+
+/* Slow Breathing Blood-Crimson Fog Glow at Bottom Edge */
+.horror-mist {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(ellipse at 25% 100%, rgba(153, 27, 27, 0.34) 0%, transparent 58%);
+  animation: horrorBreathe 6.5s ease-in-out infinite;
+}
+
+@keyframes horrorBreathe {
+  0%, 100% { opacity: 0.48; }
+  50% { opacity: 0.92; }
+}
+
+@keyframes horrorPulseDot {
+  0%, 100% { opacity: 1; box-shadow: 0 0 10px #ef4444; }
+  50% { opacity: 0.25; box-shadow: 0 0 2px #7f1d1d; }
+}
+
+@keyframes horrorTitleFlicker {
+  0%, 92%, 96%, 100% {
+    opacity: 1;
+    text-shadow: 0 0 28px rgba(185, 28, 28, 0.65), 2px 0 0 rgba(220, 38, 38, 0.45), -2px 0 0 rgba(255, 255, 255, 0.12);
+  }
+  93% {
+    opacity: 0.78;
+    text-shadow: 0 0 40px rgba(239, 68, 68, 0.95), -4px 1px 0 rgba(220, 38, 38, 0.8);
+  }
+  95% {
+    opacity: 0.9;
+    text-shadow: 0 0 16px rgba(153, 27, 27, 0.4), 3px -1px 0 rgba(220, 38, 38, 0.6);
+  }
+}
+
+.horror-stage {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  padding: max(20px, env(safe-area-inset-top)) clamp(22px, 5vw, 68px) max(18px, env(safe-area-inset-bottom));
+}
+
+.horror-rail {
+  width: min(88vw, 370px);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+.horror-live-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.8px;
+  color: #fca5a5;
+  margin-bottom: 10px;
+  text-shadow: 0 2px 8px #000;
+}
+
+.horror-rec-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #ef4444;
+  animation: horrorPulseDot 1.6s ease-in-out infinite;
+}
+
+.horror-title {
+  font-size: clamp(2.4rem, 6.2vw, 4.1rem);
+  font-weight: 900;
+  line-height: 0.98;
+  color: #f4f1ea;
+  letter-spacing: 1px;
+  margin: 0;
+  animation: horrorTitleFlicker 7s infinite;
+}
+
+.horror-subtitle {
+  font-size: clamp(0.95rem, 2.2vw, 1.32rem);
+  font-weight: 900;
+  color: #dc2626;
+  letter-spacing: 3px;
+  margin-top: 6px;
+  text-shadow: 0 0 18px rgba(220, 38, 38, 0.55);
+}
+
+.horror-divider {
+  width: 120px;
+  height: 2px;
+  margin: 14px 0 10px;
+  background: linear-gradient(270deg, #dc2626, rgba(220, 38, 38, 0.15) 75%, transparent);
+}
+
+.horror-whisper {
+  font-size: 0.8rem;
+  color: #a8a29e;
+  font-weight: 600;
+  line-height: 1.5;
+  margin: 0 0 22px;
+  text-shadow: 0 2px 6px #000;
+}
+
+.horror-nav {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.h-btn {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 11px 16px;
+  border: 1px solid rgba(255, 255, 255, 0.10);
+  border-right: 3px solid rgba(255, 255, 255, 0.22);
+  border-radius: 4px;
+  background: rgba(10, 8, 13, 0.62);
+  backdrop-filter: blur(6px);
+  color: #e7e5e4;
+  font-family: inherit;
+  font-size: 0.92rem;
+  font-weight: 800;
+  cursor: pointer;
+  text-align: right;
+  transition: transform 0.16s ease, background 0.16s ease, border-color 0.16s ease, color 0.16s ease;
+}
+
+.h-btn .h-arrow {
+  color: #78716c;
+  font-size: 0.82rem;
+  transition: transform 0.16s ease, color 0.16s ease;
+}
+
+.h-btn:hover,
+.h-btn:focus-visible {
+  background: rgba(127, 29, 29, 0.42);
+  border-color: rgba(239, 68, 68, 0.45);
+  border-right-color: #ef4444;
+  color: #ffffff;
+  transform: translateX(-6px);
+  outline: none;
+}
+
+.h-btn:hover .h-arrow {
+  color: #f87171;
+  transform: translateX(-3px);
+}
+
+.h-btn-primary {
+  background: linear-gradient(270deg, rgba(153, 27, 27, 0.88), rgba(69, 10, 10, 0.72));
+  border-color: rgba(248, 113, 113, 0.48);
+  border-right: 4px solid #ef4444;
+  color: #fef2f2;
+  font-size: 0.98rem;
+  font-weight: 900;
+  box-shadow: 0 8px 26px rgba(153, 27, 27, 0.42);
+}
+
+.h-btn-primary .h-arrow { color: #fca5a5; }
+.h-btn-primary:hover {
+  background: linear-gradient(270deg, rgba(185, 28, 28, 0.96), rgba(99, 15, 15, 0.85));
+  box-shadow: 0 10px 32px rgba(220, 38, 38, 0.6);
+}
+
+.h-btn-resume {
+  background: linear-gradient(270deg, rgba(146, 64, 14, 0.78), rgba(45, 20, 8, 0.72));
+  border-color: rgba(251, 191, 36, 0.48);
+  border-right: 4px solid #f59e0b;
+  color: #fef3c7;
+}
+
+.horror-footer {
+  margin-top: 22px;
+  display: flex;
+  gap: 8px;
+  font-size: 0.66rem;
+  font-weight: 800;
+  letter-spacing: 1.5px;
+  color: rgba(168, 162, 158, 0.55);
+}
+
+/* Clean Horror Sub-Modals */
+.horror-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 65;
+  background: rgba(3, 2, 6, 0.86);
+  backdrop-filter: blur(10px);
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: 14px;
+}
+
+.horror-modal-card {
+  width: min(94vw, 520px);
+  max-height: 90vh;
+  overflow-y: auto;
+  background: rgba(11, 9, 15, 0.96);
+  border: 1px solid rgba(220, 38, 38, 0.34);
+  border-top: 3px solid #dc2626;
+  border-radius: 10px;
+  padding: 18px 20px;
+  box-shadow: 0 24px 70px rgba(0, 0, 0, 0.92), 0 0 40px rgba(153, 27, 27, 0.16);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.horror-modal-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 10px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  padding-bottom: 10px;
+}
+
+.horror-modal-title {
+  font-size: 1.06rem;
+  font-weight: 900;
+  color: #f8fafc;
+}
+
+.horror-modal-sub {
+  font-size: 0.72rem;
+  color: #a8a29e;
+  margin-top: 2px;
+}
+
+.horror-modal-section {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.horror-lbl {
+  font-size: 0.72rem;
+  font-weight: 800;
+  color: #fca5a5;
+  letter-spacing: 0.3px;
+}
+
+/* Mobile Landscape Compact Fit (No Scrolling Needed!) */
+@media (max-height: 460px) {
+  .horror-title { font-size: 2.05rem; }
+  .horror-subtitle { font-size: 0.9rem; margin-top: 2px; }
+  .horror-divider { margin: 7px 0 6px; }
+  .horror-whisper { font-size: 0.72rem; margin-bottom: 10px; }
+  .horror-nav { gap: 5px; }
+  .h-btn { padding: 7px 12px; font-size: 0.8rem; }
+  .horror-footer { margin-top: 10px; }
+}

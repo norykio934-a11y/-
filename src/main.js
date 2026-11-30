@@ -38,6 +38,7 @@ import { LivingCityManager } from './livingCity.js';
 import { KhartoumCompleteExpansion } from './khartoumCompleteExpansion.js';
 import { DowntownKhartoumManager } from './downtownKhartoum.js';
 import { CityDensityAndNightManager } from './cityDensityAndNight.js';
+import { MobilePerformanceEngine } from './mobileOptimizer.js';
 
 // ==================== PWA SERVICE WORKER & INSTALL ====================
 let deferredInstallPrompt = null;
@@ -330,11 +331,11 @@ const renderer = new THREE.WebGLRenderer({
   canvas,
   antialias: !isTouch,
   powerPreference: 'high-performance',
-  precision: 'highp',
+  precision: isTouch ? 'mediump' : 'highp',
   stencil: false
 });
 renderer.setSize(window.innerWidth, window.innerHeight);
-renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isTouch ? 1.15 : 1.45));
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isTouch ? 1.0 : 1.45));
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.18;
 renderer.shadowMap.enabled = false;
@@ -349,11 +350,11 @@ const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x6c96c2);
 scene.fog = new THREE.FogExp2(0x95b2cc, 0.0055);
 
-const camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, 0.08, isTouch ? 380 : 480);
+const camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, 0.08, isTouch ? 235 : 480);
 camera.rotation.order = 'YXZ';
 scene.add(camera);
 
-applyKhartoumEnvironment(renderer, scene);
+if (!isTouch) applyKhartoumEnvironment(renderer, scene);
 
 const hemiLight = new THREE.HemisphereLight(0x8cb4e0, 0x3b2e20, 2.0);
 scene.add(hemiLight);
@@ -2490,7 +2491,9 @@ document.getElementById('btn-bed-exit').onclick = exitTruckBed;
 function enterVehicle(v) {
   if (!v || vehicles.activeVehicle) return;
   vehicles.enter(v);
-  state.ads = false; mouseAds = false; touchAds = false;
+  state.ads = false; mouseAds = false; touchAds = false; touchFiring = false; mouseDown = false;
+  state.reloading = false;
+  lastScoped = false;
   state.driveCamOffset = 0;
   weaponRig.visible = false;
   playerAvatar.root.visible = false;
@@ -2665,7 +2668,7 @@ function addCash(amount, reason = '') {
 const raycaster = new THREE.Raycaster();
 
 function selectWeapon(id) {
-  if (!weapons[id] || !weapons[id].owned) return;
+  if (vehicles.activeVehicle || !weapons[id] || !weapons[id].owned) return;
   currentWpn = weapons[id];
   state.reloading = false;
   for (const k of wpnOrder) wpnMeshes[k].visible = (k === id);
@@ -3723,6 +3726,7 @@ function updatePlayer(dt, elapsed, pad) {
   }
 
   if (vehicles.activeVehicle) {
+    weaponRig.visible = false;
     playerAvatar.root.visible = false;
     updateDriving(dt, elapsed, pad);
     return;
@@ -3801,7 +3805,10 @@ function updatePlayer(dt, elapsed, pad) {
 
     if (pad.jump) triggerJump();
     if (pad.reload) startReload();
-    if (pad.interact) handleContextInteract();
+    if (pad.interact) {
+      handleContextInteract();
+      if (vehicles.activeVehicle) { weaponRig.visible = false; playerAvatar.root.visible = false; return; }
+    }
     if (pad.swapWeapon) cycleWeapon();
     if (pad.dash) triggerDash();
     if (pad.crouch) state.crouch = !state.crouch;
@@ -3878,7 +3885,7 @@ function updatePlayer(dt, elapsed, pad) {
     document.getElementById('scope-overlay').style.display = scoped ? 'block' : 'none';
     document.getElementById('crosshair-wrap').style.display = scoped ? 'none' : 'block';
   }
-  weaponRig.visible = !scoped && !state.thirdPerson;
+  weaponRig.visible = !vehicles.activeVehicle && !scoped && !state.thirdPerson;
 
   state.swayX = THREE.MathUtils.lerp(state.swayX, 0, dt * 8);
   state.swayY = THREE.MathUtils.lerp(state.swayY, 0, dt * 8);
@@ -4013,6 +4020,8 @@ function startGame(mode = 'story', enableSplit = false) {
   }
   audio.init();
   document.getElementById('start-screen').style.display = 'none';
+  const mmEl = document.getElementById('modes-modal'); if (mmEl) mmEl.style.display = 'none';
+  const moEl = document.getElementById('menu-options-modal'); if (moEl) moEl.style.display = 'none';
   document.getElementById('hud').style.display = 'block';
   document.getElementById('crosshair-wrap').style.display = 'block';
   if (isTouch) document.getElementById('touch-controls').style.display = 'block';
@@ -4146,6 +4155,16 @@ document.getElementById('btn-resume').onclick = () => {
     showToast(`تم استئناف القصة من المهمة ${sv.mission}/15`, '#86efac');
   }
 };
+const modesModalEl = document.getElementById('modes-modal');
+const menuOptModalEl = document.getElementById('menu-options-modal');
+document.getElementById('btn-open-modes').onclick = () => { audio.playClick(); if (modesModalEl) modesModalEl.style.display = 'flex'; };
+document.getElementById('close-modes-modal').onclick = () => { audio.playClick(); if (modesModalEl) modesModalEl.style.display = 'none'; };
+if (modesModalEl) modesModalEl.addEventListener('click', (e) => { if (e.target === modesModalEl) modesModalEl.style.display = 'none'; });
+
+document.getElementById('btn-open-options').onclick = () => { audio.playClick(); if (menuOptModalEl) menuOptModalEl.style.display = 'flex'; };
+document.getElementById('close-options-modal').onclick = () => { audio.playClick(); if (menuOptModalEl) menuOptModalEl.style.display = 'none'; };
+if (menuOptModalEl) menuOptModalEl.addEventListener('click', (e) => { if (e.target === menuOptModalEl) menuOptModalEl.style.display = 'none'; });
+
 document.getElementById('btn-freeroam').onclick = () => startGame('freeroam', false);
 document.getElementById('btn-play').onclick = () => { clearStorySave(); startGame('story'); };
 document.getElementById('btn-splitscreen').onclick = () => { clearStorySave(); startGame('story', true); };
@@ -4369,8 +4388,10 @@ document.getElementById('dt-horn').onclick = () => vehicles.honk();
 
 // ==================== MAIN 60 FPS ANIMATION LOOP ====================
 initWorldEntities();
+const mobPerf = new MobilePerformanceEngine(scene, isTouch, { safeHouse, vehicles, skyDome, weaponRig, playerAvatar, monsters, coop, weather });
+mobPerf.bakeScene({ traffic, citizens, livingCity, cityDensity, downtown, interiors, completeExp, pickups, worldRefs });
 const clock = new THREE.Clock();
-const MENU_FOCUS_POS = new THREE.Vector3(242, 0, 10);
+const MENU_FOCUS_POS = new THREE.Vector3(-12, 0, -210);
 let fpsF = 0;
 let fpsT = performance.now();
 let lastHudUiTick = 0;
@@ -4513,6 +4534,7 @@ function animate() {
   completeExp.update(elapsed, phase === 'menu' ? MENU_FOCUS_POS : focusNow);
   downtown.update(elapsed, phase === 'menu' ? MENU_FOCUS_POS : focusNow, isNightNow);
   if (phase === 'menu') cityDensity.update(dt, elapsed, MENU_FOCUS_POS, weather, isNightNow, false);
+  mobPerf.update(elapsed, phase === 'menu' ? MENU_FOCUS_POS : focusNow, { flashlight, headlight: vehicles.headlight, fxLight, worldRefs, isNight: isNightNow });
   vfx.update(dt);
   gfx.updateShadowsAndGrade(dt, elapsed, phase === 'menu' ? MENU_FOCUS_POS : focusNow, weather, timeShift.blend);
   safeHouse.update(dt);
@@ -4641,7 +4663,7 @@ function animate() {
       }
     }
 
-    traffic.update(dt, focusPos, vehicles.vehicles, isNightNow);
+    traffic.update(dt, focusPos, vehicles.vehicles, isNightNow, isTouch);
     if (splitScreen) {
       player2.update(dt, elapsed, focusPos, pickups, isNightNow);
     }
@@ -4754,11 +4776,21 @@ function animate() {
     if (p >= 1) triggerEnd(true);
   } else if (phase === 'menu') {
     if (player2) player2.gamepad.poll();
+    if (Math.abs(weather.timeHours - 0.15) > 0.3) weather.setTime(0.15);
     weaponRig.visible = false;
     playerAvatar.root.visible = false;
     flashlight.intensity = 0;
-    camera.position.set(224 + Math.sin(elapsed * 0.16) * 6, 7.2, 22);
-    camera.lookAt(246, 3.8, 6);
+    // Haunting Midnight Horror Camera slowly stalking down dark foggy Nile Street toward Burj Al-Fateh & the Blood Rift!
+    const sway = Math.sin(elapsed * 0.22) * 3.8;
+    const driftZ = -172 + Math.sin(elapsed * 0.11) * 14;
+    camera.position.set(-2.5 + sway, 5.4 + Math.sin(elapsed * 0.45) * 0.35, driftZ);
+    camera.lookAt(-24, 24, -252);
+    // Subtle eerie crimson lightning flicker across the midnight sky
+    const flicker = Math.sin(elapsed * 1.9) * Math.sin(elapsed * 7.3) * Math.sin(elapsed * 13.7);
+    if (flicker > 0.88) {
+      riftDir.color.setHex(0xdc2626);
+      riftDir.intensity = 3.2;
+    }
   }
 
   if (splitScreen && phase === 'play') {
@@ -4783,6 +4815,10 @@ function animate() {
       }
     );
   } else {
+    if (vehicles.activeVehicle || phase !== 'play') {
+      weaponRig.visible = false;
+      if (vehicles.activeVehicle) playerAvatar.root.visible = false;
+    }
     gfx.render();
   }
 }

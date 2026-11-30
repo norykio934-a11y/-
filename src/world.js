@@ -11,7 +11,7 @@ function loadTex(loader, path, { repeatX = 1, repeatY = 1, srgb = true } = {}) {
     tex.repeat.set(repeatX, repeatY);
   }
   if (srgb) tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 4;
+  tex.anisotropy = _mobileTexMode ? 2 : 4;
   return tex;
 }
 

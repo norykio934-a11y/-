@@ -43,26 +43,33 @@ function getSudanPlateTexture() {
   return tex;
 }
 
-function buildDetailedWheel(radius, width, tireMat, rimMat, caliperMat = null) {
-  const spin = new THREE.Group();
-  const tire = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, width, 16), tireMat);
-  tire.rotation.z = Math.PI / 2;
-  const rim = new THREE.Mesh(new THREE.CylinderGeometry(radius * 0.62, radius * 0.62, width + 0.02, 12), rimMat);
-  rim.rotation.z = Math.PI / 2;
-  const hub = new THREE.Mesh(new THREE.CylinderGeometry(radius * 0.22, radius * 0.22, width + 0.05, 8), tireMat);
-  hub.rotation.z = Math.PI / 2;
-  spin.add(tire, rim, hub);
-  // 5-Spoke Alloy Rim Bars
+let _alloyRimTex = null;
+function getAlloyRimTexture() {
+  if (_alloyRimTex) return _alloyRimTex;
+  const c = document.createElement('canvas'); c.width = 128; c.height = 128;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#181c24'; ctx.fillRect(0, 0, 128, 128);
+  ctx.strokeStyle = '#d4dce8'; ctx.lineWidth = 10;
+  ctx.beginPath(); ctx.arc(64, 64, 54, 0, Math.PI * 2); ctx.stroke();
   for (let i = 0; i < 5; i++) {
-    const spoke = new THREE.Mesh(new THREE.BoxGeometry(width + 0.035, radius * 1.12, radius * 0.14), rimMat);
-    spoke.rotation.x = (i / 5) * Math.PI;
-    spin.add(spoke);
+    const a = (i / 5) * Math.PI * 2;
+    ctx.beginPath(); ctx.moveTo(64, 64); ctx.lineTo(64 + Math.cos(a) * 52, 64 + Math.sin(a) * 52); ctx.stroke();
   }
-  if (caliperMat) {
-    const cal = new THREE.Mesh(new THREE.BoxGeometry(width * 0.6, radius * 0.42, radius * 0.35), caliperMat);
-    cal.position.set(0, 0, -radius * 0.32);
-    spin.add(cal);
-  }
+  ctx.fillStyle = '#dc2626'; ctx.beginPath(); ctx.arc(64, 64, 14, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#0f172a'; ctx.beginPath(); ctx.arc(64, 64, 7, 0, Math.PI * 2); ctx.fill();
+  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+  _alloyRimTex = tex;
+  return tex;
+}
+
+// 2-Mesh Optimized Alloy Wheel (replaces 9 separate meshes per wheel -> saves ~980 draw calls across 35 cars!)
+function buildDetailedWheel(radius, width, tireMat, rimMat) {
+  const spin = new THREE.Group();
+  const tire = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, width, 12), tireMat);
+  tire.rotation.z = Math.PI / 2;
+  const rim = new THREE.Mesh(new THREE.CylinderGeometry(radius * 0.66, radius * 0.66, width + 0.03, 10), rimMat);
+  rim.rotation.z = Math.PI / 2;
+  spin.add(tire, rim);
   return spin;
 }
 
@@ -154,16 +161,21 @@ export class VehicleManager {
     const bodyGroup = new THREE.Group();
     g.add(bodyGroup);
 
+    if (!this._sharedMats) {
+      this._sharedMats = {
+        glassMat:   new THREE.MeshStandardMaterial({ color: 0x071322, roughness: 0.05, metalness: 0.98, envMapIntensity: 2.0 }),
+        tireMat:    new THREE.MeshStandardMaterial({ color: 0x111318, roughness: 0.92 }),
+        rimMat:     new THREE.MeshStandardMaterial({ map: getAlloyRimTexture(), metalness: 0.85, roughness: 0.22 }),
+        darkMat:    new THREE.MeshStandardMaterial({ color: 0x171a22, roughness: 0.72, metalness: 0.25 }),
+        chromeMat:  new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.96, roughness: 0.12 }),
+        ledWhite:   new THREE.MeshBasicMaterial({ color: 0xf8fafc }),
+        ledRed:     new THREE.MeshBasicMaterial({ color: 0xff2233 }),
+        plateMat:   new THREE.MeshBasicMaterial({ map: getSudanPlateTexture() }),
+        shadowMat:  shadowMat
+      };
+    }
+    const { glassMat, tireMat, rimMat, darkMat, chromeMat, ledWhite, ledRed, plateMat, shadowMat } = this._sharedMats;
     const paint = new THREE.MeshStandardMaterial({ color: colorHex, roughness: 0.18, metalness: 0.72, envMapIntensity: 1.65 });
-    const glassMat = new THREE.MeshStandardMaterial({ color: 0x071322, roughness: 0.05, metalness: 0.98, envMapIntensity: 2.0 });
-    const tireMat = new THREE.MeshStandardMaterial({ color: 0x111318, roughness: 0.92 });
-    const rimMat = new THREE.MeshStandardMaterial({ color: 0xd0d6e0, metalness: 0.94, roughness: 0.16 });
-    const darkMat = new THREE.MeshStandardMaterial({ color: 0x171a22, roughness: 0.72, metalness: 0.25 });
-    const chromeMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.96, roughness: 0.12 });
-    const ledWhite = new THREE.MeshBasicMaterial({ color: 0xf8fafc });
-    const ledRed = new THREE.MeshBasicMaterial({ color: 0xff2233 });
-    const caliperRed = new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.35, metalness: 0.5 });
-    const plateMat = new THREE.MeshBasicMaterial({ map: getSudanPlateTexture() });
 
     const wheels = [];
     const frontSteerPivots = [];
@@ -215,7 +227,7 @@ export class VehicleManager {
       [[-1.04, 1.46, true], [1.04, 1.46, true], [-1.04, -1.42, false], [1.04, -1.42, false]].forEach(([wx, wz, isFront]) => {
         const steerPivot = new THREE.Group();
         steerPivot.position.set(wx, 0.37, wz);
-        const wSpin = buildDetailedWheel(0.37, 0.34, tireMat, rimMat, caliperRed);
+        const wSpin = buildDetailedWheel(0.37, 0.34, tireMat, rimMat);
         steerPivot.add(wSpin); g.add(steerPivot);
         wheels.push(wSpin);
         if (isFront) frontSteerPivots.push(steerPivot);
@@ -430,6 +442,21 @@ export class VehicleManager {
     if (!v) return new THREE.Vector3();
     v.mesh.updateMatrixWorld(true);
     return new THREE.Vector3(0, 2.38, -1.45).applyMatrix4(v.mesh.matrixWorld);
+  }
+
+  updateVisibility(focusPos, isMobile = false) {
+    const maxD = isMobile ? 135 : 320;
+    const maxSq = maxD * maxD;
+    for (let i = 0; i < this.vehicles.length; i++) {
+      const v = this.vehicles[i];
+      if (v === this.activeVehicle || v === this.gunnerVehicle || v.netTarget) {
+        v.mesh.visible = true;
+        continue;
+      }
+      const dx = focusPos.x - v.mesh.position.x;
+      const dz = focusPos.z - v.mesh.position.z;
+      v.mesh.visible = (dx * dx + dz * dz) <= maxSq;
+    }
   }
 
   findNearest(pos, maxDist = 4.6) {

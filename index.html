@@ -408,59 +408,125 @@
     </div>
   </div>
 
-  <!-- Main Menu Screen (Grounded AAA Realism) -->
-  <div class="overlay-screen" id="start-screen">
-    <div class="menu-grid">
-      <div class="menu-info">
-        <div class="menu-brand">
-          <img src="/icons/icon-192.png" alt="الأصداء" class="brand-icon" />
-          <div>
-            <div class="badge">الخرطوم الحية المضيئة V29 • مدينة ممتلئة بالعمارات • إضاءة ليلية خلابة • أحداث ومرور وحشود في كل حي</div>
-            <h1 class="game-title">الأصداء: الخرطوم 00:00</h1>
-          </div>
+  <!-- Main Menu Screen — AAA Dark Psychological Horror Cinema (Zero Clutter) -->
+  <div class="overlay-screen horror-menu" id="start-screen">
+    <div class="horror-vignette"></div>
+    <div class="horror-scanlines"></div>
+    <div class="horror-mist"></div>
+
+    <div class="horror-stage">
+      <div class="horror-rail">
+        <div class="horror-live-tag">
+          <span class="horror-rec-dot"></span>
+          <span>بث طارئ • 00:00 — الخرطوم</span>
         </div>
-        <p class="game-sub">
-          استكشف شوارع الخرطوم في دورة <b>نهار وغروب وليل حقيقية</b> مع مواطنين وحركة في الشوارع. أدر قاعدتك في <b>منزلك الآمن بحي النصر مربع 26 — شرق النيل (15°34'44"N 32°38'24"E)</b> (بوابة حديدية، سرير لك ولسرير لشريكك للنوم الجماعي حتى الصباح، مرآب صيانة، وطاولة مهمات)، نفّذ مهمات الإنقاذ والإمدادات والتسلل، قُد البوكس والركشة، ونجُ مع صديقك أونلاين.
-        </p>
-        <div class="status-strip-row">
-          <span class="career-strip" id="career-strip">أعلى رصيد: 0 CP • الأصداء: 0</span>
-          <span class="pad-status" id="pad-menu-status">P1: وصّل ذراع سوني #1 أو كيبورد</span>
-          <span class="pad-status" id="p2-pad-status">P2: وصّل ذراع سوني #2 للشاشة المقسومة</span>
+
+        <h1 class="horror-title" data-text="الأصداء">الأصداء</h1>
+        <div class="horror-subtitle">الخرطوم &nbsp; 00:00</div>
+        <div class="horror-divider"></div>
+        <p class="horror-whisper">«عند منتصف الليل.. لا تثق بأي صوت ينادي باسمك.»</p>
+
+        <nav class="horror-nav">
+          <button class="h-btn h-btn-resume" id="btn-resume" type="button" style="display:none;">
+            <span class="h-arrow">◂</span>
+            <span>متابعة القصة المحفوظة</span>
+          </button>
+          <button class="h-btn h-btn-primary" id="btn-play" type="button">
+            <span class="h-arrow">◂</span>
+            <span>ابدأ القصة</span>
+          </button>
+          <button class="h-btn" id="btn-freeroam" type="button">
+            <span class="h-arrow">◂</span>
+            <span>تجوال حر — كامل الخرطوم</span>
+          </button>
+          <button class="h-btn" id="btn-open-modes" type="button">
+            <span class="h-arrow">◂</span>
+            <span>أونلاين وأطوار اللعب</span>
+          </button>
+          <button class="h-btn" id="btn-open-options" type="button">
+            <span class="h-arrow">◂</span>
+            <span>الإعدادات والتحكم والأبطال</span>
+          </button>
+        </nav>
+
+        <div class="horror-footer">
+          <span>ECHOES: KHARTOUM 00:00</span>
+          <span>•</span>
+          <span>V31</span>
         </div>
-        <div class="hint-box">
-          <b>الكمبيوتر:</b> WASD حركة • E تفاعل/ركوب/نوم • M لوحة المهمات • B المتجر • P منظور 1st/3rd • T شق الزمن • G قنبلة • R تعمير • Q إسعاف • F كشاف<br>
-          <b>ذراع سوني (GTA V):</b> L2 تصويب/فرملة • R2 إطلاق/بنزين • ✕ جري • □ قفز • ○ تعمير • △ تفاعل/ركوب/نوم • Options المتجر • Select المنظور
+      </div>
+    </div>
+  </div>
+
+  <!-- Clean Horror Sub-Modal 1: Online Co-op & Extra Modes -->
+  <div class="horror-modal" id="modes-modal" style="display:none;">
+    <div class="horror-modal-card">
+      <div class="horror-modal-head">
+        <div>
+          <div class="horror-modal-title">أونلاين وأطوار اللعب</div>
+          <div class="horror-modal-sub">العب مع أصدقائك أونلاين أو على نفس الجهاز أو تحدَّ موجات الصدع</div>
+        </div>
+        <button class="btn-sec btn-auto" id="close-modes-modal" type="button">إغلاق</button>
+      </div>
+
+      <div class="horror-modal-section">
+        <label class="horror-lbl">اسم الناجي</label>
+        <input class="coop-in" id="player-name-input" maxlength="18" placeholder="اكتب اسمك في لوحة أبطال الخرطوم" />
+      </div>
+
+      <div class="horror-modal-section">
+        <label class="horror-lbl">اللعب الجماعي أونلاين (منزل مشترك وصوت مكاني)</label>
+        <button class="btn-primary" id="btn-host" type="button" style="margin-bottom:8px;">إنشاء غرفة أونلاين جديدة</button>
+        <div class="row">
+          <input class="coop-in" id="join-code" maxlength="4" placeholder="كود الغرفة (4 أرقام)" />
+          <button class="btn-sec btn-auto" id="btn-join" type="button">انضمام للغرفة</button>
+        </div>
+        <div id="coop-msg" class="coop-msg">يدعم النوم الجماعي، المهمات المشتركة، والدردشة الصوتية المكانية</div>
+      </div>
+
+      <div class="horror-modal-section">
+        <label class="horror-lbl">أطوار إضافية</label>
+        <div style="display:flex;flex-direction:column;gap:8px;">
+          <button class="btn-split" id="btn-splitscreen" type="button">لعب ثنائي أوفلاين — شاشة مقسومة (PC • يدي بليستيشن)</button>
+          <button class="btn-endless" id="btn-endless" type="button">طور البقاء اللانهائي — موجات منتصف الليل</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Clean Horror Sub-Modal 2: Settings, Controller, Leaderboard & Install -->
+  <div class="horror-modal" id="menu-options-modal" style="display:none;">
+    <div class="horror-modal-card">
+      <div class="horror-modal-head">
+        <div>
+          <div class="horror-modal-title">الإعدادات والتحكم والأبطال</div>
+          <div class="horror-modal-sub" id="career-strip">أعلى رصيد: 0 CP • الأصداء: 0</div>
+        </div>
+        <button class="btn-sec btn-auto" id="close-options-modal" type="button">إغلاق</button>
+      </div>
+
+      <div class="horror-modal-section">
+        <label class="horror-lbl">جودة الرسوميات والأداء</label>
+        <div class="row">
+          <button class="q-btn" id="q-fast" type="button">أداء 60fps</button>
+          <button class="q-btn sel" id="q-high" type="button">HD سينمائي</button>
+          <button class="q-btn" id="q-ultra" type="button">Ultra ظلال</button>
         </div>
       </div>
 
-      <div class="actions">
-        <input class="coop-in" id="player-name-input" maxlength="18" placeholder="اسمك في لوحة أبطال الخرطوم" />
-
-        <div class="row">
-          <button class="q-btn" id="q-fast" type="button">أداء 60fps</button>
-          <button class="q-btn sel" id="q-high" type="button">سينمائي Bloom</button>
-          <button class="q-btn" id="q-ultra" type="button">Ultra ظلال</button>
+      <div class="horror-modal-section">
+        <label class="horror-lbl">أذرع البليستيشن (PS3 / PS4 / PS5)</label>
+        <div class="status-strip-row" style="margin-bottom:8px;">
+          <span class="pad-status" id="pad-menu-status">P1: وصّل ذراع سوني #1 أو كيبورد</span>
+          <span class="pad-status" id="p2-pad-status">P2: وصّل ذراع سوني #2 للشاشة المقسومة</span>
         </div>
+        <button class="btn-sec" id="btn-pad-guide" type="button">ضبط وبرمجة أزرار ذراع البليستيشن</button>
+      </div>
 
-        <button class="btn-primary" id="btn-resume" type="button" style="display:none;">متابعة القصة المحفوظة (المهمة 1/10)</button>
-        <button class="btn-freeroam" id="btn-freeroam" type="button">🌍 تجوال حر — كامل الخرطوم مفتوحة (35 حياً • 8 كباري • 25 سيارة)</button>
-        <button class="btn-primary" id="btn-play" type="button">بدء طور القصة الكامل (15 مهمة — 5 فصول)</button>
-        <button class="btn-split" id="btn-splitscreen" type="button">لعب ثنائي أوفلاين — شاشة مقسومة (PC • يدي سوني)</button>
-        <button class="btn-endless" id="btn-endless" type="button">طور البقاء اللانهائي — موجات المقرن</button>
-
+      <div class="horror-modal-section">
         <div class="row">
-          <button class="btn-sec" id="btn-leaderboard" type="button">لوحة الأبطال</button>
-          <button class="btn-sec" id="btn-pad-guide" type="button">ذراع السوني</button>
-          <button class="btn-install" id="btn-install" type="button" style="flex:1;">تثبيت الأيقونة</button>
-        </div>
-
-        <div class="coop-panel">
-          <button class="btn-sec" id="btn-host" type="button">اللعب الجماعي أونلاين — إنشاء غرفة (منزل مشترك)</button>
-          <div class="row">
-            <input class="coop-in" id="join-code" maxlength="4" placeholder="كود الغرفة (4 أرقام)" />
-            <button class="btn-sec btn-auto" id="btn-join" type="button">انضمام</button>
-          </div>
-          <div id="coop-msg" class="coop-msg">يدعم النوم الجماعي في المنزل، المهمات المشتركة، والدردشة الصوتية المكانية</div>
+          <button class="btn-sec" id="btn-leaderboard" type="button">لوحة أبطال الخرطوم</button>
+          <button class="btn-install" id="btn-install" type="button" style="flex:1;">تثبيت أيقونة اللعبة</button>
         </div>
       </div>
     </div>

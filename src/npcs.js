@@ -281,9 +281,10 @@ export class CitizenManager {
         continue;
       }
 
-      // Pedestrian movement (calm walk vs flee panic)
+      // Pedestrian movement (distance-culled beyond 135m to save mobile CPU!)
       const pos = c.rig.root.position;
       const distP = Math.hypot(playerPos.x - pos.x, playerPos.z - pos.z);
+      if (distP > 135) { c.rig.root.visible = false; continue; }
       if (this.panicTimer <= 0 && c.state === 'panic') c.state = 'walk';
 
       if (c.state === 'panic') {
