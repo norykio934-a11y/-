@@ -773,6 +773,7 @@ function advanceToMission(newMission, broadcast = true) {
     if (worldRefs.bridgeGate) worldRefs.bridgeGate.visible = false;
     worldRefs.beacon.orb.material.color.setHex(0x4ade80);
     worldRefs.beacon.orbGlow.material.map = textures.glowGreen;
+    worldRefs.beacon.orbGlow.material.needsUpdate = true;
     weather.setTime(21.5); // Dramatic nightfall for the Tuti Bridge Crossing!
     audio.play('thunder', { volume: 0.9 });
     gamepad.rumble(300, 0.6, 0.8);
@@ -948,6 +949,14 @@ function updateEndlessMode(dt) {
   }
 }
 
+function updateChargeBarUI() {
+  const pct = Math.min(100, Math.floor(state.beaconCharge));
+  const pctEl = document.getElementById('charge-pct');
+  const fillEl = document.getElementById('charge-fill');
+  if (pctEl) pctEl.textContent = `${pct}%`;
+  if (fillEl) fillEl.style.width = `${pct}%`;
+}
+
 function startTutiSiege(broadcast = true) {
   if (gameMode !== 'story' || state.siegeStarted || state.mission !== 4) return;
   state.siegeStarted = true;
@@ -956,6 +965,7 @@ function startTutiSiege(broadcast = true) {
   worldRefs.beacon.collected = true;
   worldRefs.beacon.orb.material.color.setHex(0x38bdf8);
   worldRefs.beacon.orbGlow.material.map = textures.glowCyan;
+  worldRefs.beacon.orbGlow.material.needsUpdate = true;
   document.getElementById('charge-wrap').style.display = 'block';
   updateChargeBarUI();
   audio.play('siren', { volume: 0.72 });
@@ -1822,7 +1832,8 @@ function updateDriving(dt, elapsed, pad) {
     for (const p of pickups) {
       if (p.collected || (p.mesh && !p.mesh.visible)) continue;
       const d = Math.hypot(vehState.pos.x - p.pos.x, vehState.pos.z - p.pos.z);
-      if (d < 3.8 && p.type !== 'note') {
+      const triggerR = p.type === 'beacon' ? 5.2 : 3.8;
+      if (d < triggerR && p.type !== 'note') {
         if (p.type === 'beacon') {
           if (gameMode === 'story' && state.mission === 4 && !state.siegeStarted) startTutiSiege(true);
         } else {
