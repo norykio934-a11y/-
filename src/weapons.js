@@ -175,7 +175,9 @@ export function buildWeaponRig(camera, tex) {
     meshes.sniper = g;
   }
 
-  // Rely on HemisphereLight + PMREM environment map for crisp metallic gun shading without an extra global PointLight!
+  const gunFill = new THREE.PointLight(0x526b96, 0.65, 1.8);
+  gunFill.position.set(-0.12, 0.12, -0.22);
+  camera.add(gunFill);
 
   // Fluid Procedural Weapon Animation State (Spring Physics, Equip Draw, Pump Cycle, 3-Stage Reload!)
   const animState = {

@@ -38,7 +38,7 @@ export class SplitScreenPlayer2 {
     this.active = false;
     this.camera = new THREE.PerspectiveCamera(72, (window.innerWidth * 0.5) / window.innerHeight, 0.08, 480);
     this.camera.rotation.order = 'YXZ';
-    // Only added to scene during enable() so P2's SpotLight does not compile into solo/mobile shaders!
+    scene.add(this.camera);
 
     // P2 Tactical Flashlight
     this.flashlight = new THREE.SpotLight(0xfff2d8, 0, 52, Math.PI / 4.0, 0.55, 1.35);
@@ -124,7 +124,6 @@ export class SplitScreenPlayer2 {
 
   enable(spawnPos) {
     this.active = true;
-    if (!this.camera.parent) this.deps.scene.add(this.camera);
     this.gamepad.reloadPrefs();
     this.state.pos.copy(spawnPos);
     this.state.yaw = Math.PI / 2;
@@ -147,7 +146,6 @@ export class SplitScreenPlayer2 {
 
   disable() {
     this.active = false;
-    if (this.camera.parent) this.deps.scene.remove(this.camera);
     this.activeVehicle = null;
     this.gunnerVehicle = null;
     this.weaponRig.visible = false;

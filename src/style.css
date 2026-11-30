@@ -770,14 +770,12 @@ body.cutscene .cinema-bar { height: 12vh; }
 .veh-hint { font-size: 0.64rem; color: #cbd5e1; }
 
 /* Mobile Driving Touch Buttons */
-#drive-touch { position: fixed; inset: 0; z-index: 23; pointer-events: none; direction: ltr; }
+#drive-touch { position: fixed; inset: 0; z-index: 23; pointer-events: none; }
 .drive-left {
   position: fixed;
   bottom: 22px;
   left: max(20px, env(safe-area-inset-left));
   display: flex;
-  flex-direction: row;
-  direction: ltr;
   gap: 14px;
   pointer-events: auto;
 }
@@ -787,7 +785,6 @@ body.cutscene .cinema-bar { height: 12vh; }
   right: max(18px, env(safe-area-inset-right));
   display: grid;
   grid-template-columns: repeat(2, 68px);
-  direction: ltr;
   gap: 10px;
   pointer-events: auto;
 }
@@ -799,11 +796,8 @@ body.cutscene .cinema-bar { height: 12vh; }
   background: rgba(10, 12, 20, 0.82);
   color: #ffdf9a;
   font-family: inherit;
-  font-size: 0.82rem;
+  font-size: 0.85rem;
   font-weight: 900;
-  touch-action: none;
-  user-select: none;
-  -webkit-user-select: none;
 }
 .dt-btn:active { transform: scale(0.92); background: rgba(245, 158, 11, 0.45); }
 .dt-gas   { background: rgba(22, 163, 74, 0.78); color: #fff; border-color: #86efac; }

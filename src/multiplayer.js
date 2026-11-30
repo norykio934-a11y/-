@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 
-// Firewall-Proof Real-Time Multi-Player Co-op Engine (MQTT 3.1.1 over Secure WebSockets WSS Port 443)
-// Supports 2+ players in the same room with per-peer 3D avatars, auto-reconnect & zero packet glitches!
+// Firewall-Proof Real-Time Multiplayer Engine (MQTT 3.1.1 over Secure WebSockets WSS Port 443)
+// Works 100% across PC, Android, iPhone, Zain/Sudani mobile data, Wi-Fi & strict NATs — ZERO WebRTC timeout!
 
 const WSS_BROKERS = [
   { name: 'EMQX',      url: 'wss://broker.emqx.io:8084/mqtt' },
@@ -46,8 +46,8 @@ function concatBytes(parts) {
 }
 
 function buildMqttConnect(clientId) {
-  // Protocol "MQTT", Level 4 (3.1.1), CleanSession=1 (0x02), KeepAlive=60s
-  const varHdr = new Uint8Array([0, 4, 77, 81, 84, 84, 4, 2, 0, 60]);
+  // Protocol "MQTT", Level 4 (3.1.1), CleanSession=1 (0x02), KeepAlive=30s
+  const varHdr = new Uint8Array([0, 4, 77, 81, 84, 84, 4, 2, 0, 30]);
   const payload = encodeUtf8Str(clientId);
   const remLen = new Uint8Array(encodeVarLen(varHdr.length + payload.length));
   return concatBytes([new Uint8Array([0x10]), remLen, varHdr, payload]);
@@ -104,8 +104,6 @@ function makeNameTagTexture(nameText, hpRatio = 1) {
   return tex;
 }
 
-const PEER_JACKET_COLORS = [0x1e3a5f, 0x3b4d2b, 0x5c2d2d, 0x3e2d5c, 0x264e52];
-
 export class CoopManager {
   constructor(scene, textures, handlers) {
     this.scene = scene;
@@ -116,13 +114,10 @@ export class CoopManager {
     this.ws = null;
     this.rxBuf = new Uint8Array(0);
     this.brokerReady = false;
-    this.activeBrokerIdx = 0;
-    this.intentionalClose = false;
     this.pingTimer = null;
     this.beaconTimer = null;
     this.joinTimeout = null;
     this.peerTimeoutCheck = null;
-    this.reconnectTimer = null;
     this.lastPeerRxTime = 0;
 
     this.isOnline = false;
@@ -136,36 +131,39 @@ export class CoopManager {
     this.remotePeerId = null;
     this.voice = null;
 
-    // Multi-peer room map: sid -> peer record (supports 2, 3, 4+ players cleanly!)
-    this.peers = new Map();
-    this.primaryPeerSid = null;
-    this.customAssetData = null;
-
-    // Legacy compatibility mirrors (synced from primary peer)
+    // Articulated 3D Teammate Avatar + smooth interpolation
     this.friendMesh = null;
+    this.friendParts = null;
+    this.friendFlash = null;
+    this.nameSprite = null;
+    this.beaconBeam = null;
+    this.lastNameRendered = '';
+    this.lastHpBucket = -1;
+
     this.livePos = new THREE.Vector3(8.0, 0, 10.0);
     this.targetPos = new THREE.Vector3(8.0, 0, 10.0);
-    this.lastLocalPos = new THREE.Vector3(8.0, 0, 10.0);
+    this.targetYaw = 0;
     this.friendInVeh = false;
     this.friendVehId = -1;
     this.friendInBed = false;
-    this.friendStats = { name: 'شريكك', hp: 100, maxHp: 100, kills: 0, cash: 0, downed: false, sleeping: false };
+    this.friendCrouch = false;
+    this.friendMoving = false;
+    this.walkPhase = 0;
+    this.friendMixer = null;
+    this.friendClips = {};
+    this.friendActiveAct = null;
 
+    this.friendStats = { name: 'شريكك', hp: 100, maxHp: 100, kills: 0, cash: 0, downed: false, sleeping: false };
     this.lastSend = 0;
-    this._lastCriticalKey = '';
   }
 
-  _cleanupSocket(isReconnect = false) {
+  _cleanupSocket() {
     if (this.pingTimer) { clearInterval(this.pingTimer); this.pingTimer = null; }
-    if (!isReconnect) {
-      if (this.beaconTimer) { clearInterval(this.beaconTimer); this.beaconTimer = null; }
-      if (this.joinTimeout) { clearTimeout(this.joinTimeout); this.joinTimeout = null; }
-      if (this.peerTimeoutCheck) { clearInterval(this.peerTimeoutCheck); this.peerTimeoutCheck = null; }
-      if (this.reconnectTimer) { clearTimeout(this.reconnectTimer); this.reconnectTimer = null; }
-      this.connected = false;
-      this._clearAllPeers();
-    }
+    if (this.beaconTimer) { clearInterval(this.beaconTimer); this.beaconTimer = null; }
+    if (this.joinTimeout) { clearTimeout(this.joinTimeout); this.joinTimeout = null; }
+    if (this.peerTimeoutCheck) { clearInterval(this.peerTimeoutCheck); this.peerTimeoutCheck = null; }
     this.brokerReady = false;
+    this.connected = false;
     this.rxBuf = new Uint8Array(0);
     if (this.ws) {
       try {
@@ -176,46 +174,34 @@ export class CoopManager {
     }
   }
 
-  _disposePeer(p) {
-    if (!p) return;
-    if (p.mesh) this.scene.remove(p.mesh);
-    if (p.nameSprite?.material?.map) p.nameSprite.material.map.dispose();
-  }
-
-  _clearAllPeers() {
-    for (const p of this.peers.values()) this._disposePeer(p);
-    this.peers.clear();
-    this.primaryPeerSid = null;
-    this.friendMesh = null;
-  }
-
-  _createPeerAvatar(colorIdx = 0) {
+  _ensureFriendMesh() {
+    if (this.friendMesh) return;
     const root = new THREE.Group();
-    const jacketColor = PEER_JACKET_COLORS[colorIdx % PEER_JACKET_COLORS.length];
 
-    const jacketMat = new THREE.MeshLambertMaterial({ color: jacketColor });
-    const vestMat = new THREE.MeshLambertMaterial({ color: 0x0f172a });
-    const pantsMat = new THREE.MeshLambertMaterial({ color: 0x262420 });
-    const skinMat = new THREE.MeshLambertMaterial({ color: 0x7c4a26 });
-    const gunMat = new THREE.MeshLambertMaterial({ color: 0x2a303c });
+    const jacketMat = new THREE.MeshStandardMaterial({ color: 0x1e3a5f, roughness: 0.7, metalness: 0.15 });
+    const vestMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.58, metalness: 0.3 });
+    const pantsMat = new THREE.MeshStandardMaterial({ color: 0x262420, roughness: 0.85 });
+    const skinMat = new THREE.MeshStandardMaterial({ color: 0x7c4a26, roughness: 0.75 });
+    const gunMat = new THREE.MeshStandardMaterial({ color: 0x2a303c, metalness: 0.85, roughness: 0.28 });
 
     const bodyPivot = new THREE.Group();
     bodyPivot.position.y = 0.9;
     root.add(bodyPivot);
 
-    const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.22, 0.68, 8), jacketMat);
+    const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.22, 0.68, 10), jacketMat);
     torso.position.y = 0.34;
+    torso.castShadow = true;
     const chest = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.45, 0.33), vestMat);
     chest.position.y = 0.38;
     const pack = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.4, 0.18), vestMat);
     pack.position.set(0, 0.38, 0.22);
     bodyPivot.add(torso, chest, pack);
 
-    const head = new THREE.Mesh(new THREE.SphereGeometry(0.19, 10, 10), skinMat);
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.19, 12, 12), skinMat);
     head.position.y = 0.82;
     const hair = new THREE.Mesh(
-      new THREE.SphereGeometry(0.196, 10, 6, 0, Math.PI * 2, 0, Math.PI * 0.55),
-      new THREE.MeshLambertMaterial({ color: 0x111114 })
+      new THREE.SphereGeometry(0.196, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.55),
+      new THREE.MeshStandardMaterial({ color: 0x111114, roughness: 0.92 })
     );
     hair.position.y = 0.84;
     const visor = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.065, 0.1), new THREE.MeshBasicMaterial({ color: 0x4ade80 }));
@@ -224,7 +210,7 @@ export class CoopManager {
 
     const armL = new THREE.Group();
     armL.position.set(-0.32, 0.58, 0);
-    const aLM = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.065, 0.54, 7), jacketMat);
+    const aLM = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.065, 0.54, 8), jacketMat);
     aLM.position.set(0.06, -0.22, -0.14);
     aLM.rotation.x = 0.75;
     armL.add(aLM);
@@ -232,7 +218,7 @@ export class CoopManager {
 
     const armR = new THREE.Group();
     armR.position.set(0.32, 0.58, 0);
-    const aRM = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.065, 0.54, 7), jacketMat);
+    const aRM = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.065, 0.54, 8), jacketMat);
     aRM.position.set(-0.04, -0.2, -0.16);
     aRM.rotation.x = 1.05;
     const gun = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.09, 0.74), gunMat);
@@ -243,7 +229,7 @@ export class CoopManager {
     const mkLeg = (xOff) => {
       const hip = new THREE.Group();
       hip.position.set(xOff, 0.9, 0);
-      const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.105, 0.085, 0.88, 7), pantsMat);
+      const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.105, 0.085, 0.88, 8), pantsMat);
       leg.position.y = -0.44;
       const boot = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.12, 0.25), vestMat);
       boot.position.set(0, -0.84, -0.04);
@@ -262,7 +248,7 @@ export class CoopManager {
     root.add(nameSprite);
 
     const beaconBeam = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.07, 0.16, 26, 6, 1, true),
+      new THREE.CylinderGeometry(0.07, 0.16, 26, 8, 1, true),
       new THREE.MeshBasicMaterial({
         color: 0x4ade80, transparent: true, opacity: 0.16,
         blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false
@@ -276,145 +262,30 @@ export class CoopManager {
     }));
     flash.scale.set(1.9, 1.9, 1);
     flash.position.set(0.26, 1.32, -0.88);
-    flash.visible = false;
     root.add(flash);
 
+    root.position.copy(this.livePos);
     root.visible = false;
     this.scene.add(root);
 
-    return {
-      root,
-      parts: { bodyPivot, armL, armR, legL, legR },
-      flash,
-      nameSprite,
-      beaconBeam
-    };
+    this.friendMesh = root;
+    this.friendParts = { bodyPivot, armL, armR, legL, legR };
+    this.friendFlash = flash;
+    this.nameSprite = nameSprite;
+    this.beaconBeam = beaconBeam;
   }
 
-  _getOrCreatePeer(sid) {
-    let p = this.peers.get(sid);
-    if (p) return p;
-
-    const av = this._createPeerAvatar(this.peers.size);
-    p = {
-      sid,
-      mesh: av.root,
-      parts: av.parts,
-      flash: av.flash,
-      nameSprite: av.nameSprite,
-      beaconBeam: av.beaconBeam,
-      lastNameRendered: '',
-      lastHpBucket: -1,
-      livePos: new THREE.Vector3(8.0, 0, 10.0),
-      targetPos: new THREE.Vector3(8.0, 0, 10.0),
-      hasPos: false,
-      targetYaw: 0,
-      inVeh: false,
-      vehId: -1,
-      inBed: false,
-      crouch: false,
-      moving: false,
-      walkPhase: 0,
-      mixer: null,
-      clips: {},
-      activeAct: null,
-      lastRxTime: performance.now(),
-      stats: { name: 'شريكك', hp: 100, maxHp: 100, kills: 0, cash: 0, downed: false, sleeping: false }
-    };
-    this.peers.set(sid, p);
-
-    if (this.customAssetData && this.peers.size === 1) {
-      this._attachCustomAssetToPeer(p, this.customAssetData);
-    }
-
-    if (!this.primaryPeerSid) {
-      this.primaryPeerSid = sid;
-      this._syncLegacyMirrors();
-    }
-    return p;
-  }
-
-  _attachCustomAssetToPeer(p, asset) {
-    if (!p || !asset || p.mixer) return;
-    try {
-      const fitted = asset.modelLib.fitModelToSize(asset.glbScene, 1.78, true, Math.PI);
-      if (p.parts) {
-        p.parts.bodyPivot.visible = false;
-        p.parts.legL.visible = false;
-        p.parts.legR.visible = false;
-      }
-      p.mesh.add(fitted);
-      if (asset.animations && asset.animations.length > 0) {
-        p.mixer = new THREE.AnimationMixer(fitted);
-        for (const clip of asset.animations) {
-          const n = (clip.name || '').toLowerCase();
-          if (n.includes('run') || n.includes('walk')) p.clips.move = p.mixer.clipAction(clip);
-          else if (n.includes('idle')) p.clips.idle = p.mixer.clipAction(clip);
-        }
-        p.activeAct = p.clips.idle || p.mixer.clipAction(asset.animations[0]);
-        p.activeAct.play();
-      }
-    } catch (_) {}
-  }
-
-  _syncLegacyMirrors() {
-    let primary = this.primaryPeerSid ? this.peers.get(this.primaryPeerSid) : null;
-    if (!primary && this.peers.size > 0) {
-      primary = this.peers.values().next().value;
-      this.primaryPeerSid = primary.sid;
-    }
-    if (primary) {
-      this.friendMesh = primary.mesh;
-      this.livePos.copy(primary.livePos);
-      this.targetPos.copy(primary.targetPos);
-      this.friendInVeh = primary.inVeh;
-      this.friendVehId = primary.vehId;
-      this.friendInBed = primary.inBed;
-      this.friendStats = primary.stats;
-    } else {
-      this.primaryPeerSid = null;
-      this.friendMesh = null;
-      this.friendInVeh = false;
-      this.friendVehId = -1;
-      this.friendInBed = false;
-    }
-  }
-
-  _refreshPeerNameTag(p) {
-    if (!p?.nameSprite) return;
-    const { name, hp, maxHp } = p.stats;
+  _refreshNameTag(name, hp, maxHp) {
+    if (!this.nameSprite) return;
     const ratio = maxHp > 0 ? hp / maxHp : 1;
     const bucket = Math.round(ratio * 10);
-    if (name === p.lastNameRendered && bucket === p.lastHpBucket) return;
-    p.lastNameRendered = name;
-    p.lastHpBucket = bucket;
-    const oldMap = p.nameSprite.material.map;
-    p.nameSprite.material.map = makeNameTagTexture(name, ratio);
-    p.nameSprite.material.needsUpdate = true;
+    if (name === this.lastNameRendered && bucket === this.lastHpBucket) return;
+    this.lastNameRendered = name;
+    this.lastHpBucket = bucket;
+    const oldMap = this.nameSprite.material.map;
+    this.nameSprite.material.map = makeNameTagTexture(name, ratio);
+    this.nameSprite.material.needsUpdate = true;
     if (oldMap) oldMap.dispose();
-  }
-
-  _scheduleReconnect() {
-    if (this.intentionalClose || !this.isOnline || !this.topic) return;
-    if (this.reconnectTimer) return;
-    this.reconnectTimer = setTimeout(() => {
-      this.reconnectTimer = null;
-      if (this.intentionalClose || !this.isOnline || !this.topic) return;
-      this._cleanupSocket(true);
-      this._connectToBroker(
-        this.activeBrokerIdx,
-        this.topic,
-        () => {
-          if (this.isHost) {
-            this.send({ t: 'host_here' });
-          } else {
-            this.send({ t: 'guest_join' });
-            this.send({ t: 'req_state' });
-          }
-        },
-        () => this._scheduleReconnect()
-      );
-    }, 2200);
   }
 
   _connectToBroker(brokerIdx, topic, onBrokerReady, onBrokerFailed) {
@@ -424,7 +295,6 @@ export class CoopManager {
       return;
     }
 
-    this.activeBrokerIdx = brokerIdx;
     let settled = false;
     let ws;
     try {
@@ -449,7 +319,7 @@ export class CoopManager {
 
     ws.onopen = () => {
       try {
-        ws.send(buildMqttConnect('ek_' + this.sid + '_' + (Date.now() % 10000)));
+        ws.send(buildMqttConnect('ek_' + this.sid));
       } catch (_) {
         if (!settled) { settled = true; clearTimeout(connectTimer); onBrokerFailed?.(); }
       }
@@ -468,12 +338,12 @@ export class CoopManager {
           clearTimeout(connectTimer);
           this.brokerReady = true;
           try { ws.send(buildMqttSubscribe(1, topic)); } catch (_) {}
-          if (this.pingTimer) clearInterval(this.pingTimer);
+          // Keepalive PINGREQ every 18 seconds
           this.pingTimer = setInterval(() => {
             if (this.ws && this.ws.readyState === WebSocket.OPEN) {
               try { this.ws.send(new Uint8Array([0xc0, 0x00])); } catch (_) {}
             }
-          }, 22000);
+          }, 18000);
           if (onBrokerReady) onBrokerReady(brokerIdx, broker.name);
         }
       });
@@ -492,9 +362,10 @@ export class CoopManager {
         settled = true;
         clearTimeout(connectTimer);
         if (onBrokerFailed) onBrokerFailed();
-      } else if (!this.intentionalClose && this.isOnline) {
-        this.brokerReady = false;
-        this._scheduleReconnect();
+      } else if (this.connected) {
+        this.connected = false;
+        if (this.friendMesh) this.friendMesh.visible = false;
+        this.handlers.onStatus?.('disconnected', this.roomCode);
       }
     };
   }
@@ -504,6 +375,7 @@ export class CoopManager {
       const b0 = this.rxBuf[0];
       const pktType = (b0 >> 4) & 0x0f;
 
+      // Decode variable-length Remaining Length
       let mult = 1;
       let remLen = 0;
       let idx = 1;
@@ -514,17 +386,19 @@ export class CoopManager {
         mult *= 128;
         if ((enc & 0x80) === 0) { hasLen = true; break; }
       }
-      if (!hasLen) return;
+      if (!hasLen) return; // Wait for more bytes
       const totalPktLen = idx + remLen;
-      if (this.rxBuf.length < totalPktLen) return;
+      if (this.rxBuf.length < totalPktLen) return; // Wait for full packet
 
       const body = this.rxBuf.subarray(idx, totalPktLen);
       this.rxBuf = this.rxBuf.subarray(totalPktLen);
 
       if (pktType === 2) {
+        // CONNACK
         const returnCode = body.length >= 2 ? body[1] : 1;
         if (onConnAck) onConnAck(returnCode === 0);
       } else if (pktType === 3) {
+        // PUBLISH
         if (body.length < 2) continue;
         const tLen = (body[0] << 8) | body[1];
         const qos = (b0 >> 1) & 0x03;
@@ -540,124 +414,79 @@ export class CoopManager {
     }
   }
 
-  _startWatchdog() {
-    if (this.peerTimeoutCheck) return;
-    this.peerTimeoutCheck = setInterval(() => {
-      const now = performance.now();
-      let removedAny = false;
-      for (const [sid, p] of this.peers.entries()) {
-        if (now - p.lastRxTime > 14000) {
-          this._disposePeer(p);
-          this.peers.delete(sid);
-          removedAny = true;
-        }
-      }
-      if (removedAny) {
-        this._syncLegacyMirrors();
-        if (this.peers.size === 0 && this.connected) {
-          this.connected = false;
-          this.handlers.onStatus?.('disconnected', this.roomCode);
-        }
-      }
-    }, 3000);
-  }
-
-  _markPeerConnected(sid, onFirstConnect = null) {
-    const now = performance.now();
-    this.lastPeerRxTime = now;
-    const isNewPeer = sid && !this.peers.has(sid);
-    if (sid) {
-      const p = this._getOrCreatePeer(sid);
-      p.lastRxTime = now;
-      if (p.hasPos) p.mesh.visible = !p.inVeh || p.inBed;
-    }
-
-    const wasConnected = this.connected;
+  _markPeerConnected(onFirstConnect = null) {
+    this.lastPeerRxTime = performance.now();
     if (!this.connected) {
       this.connected = true;
       this.isOnline = true;
       if (this.joinTimeout) { clearTimeout(this.joinTimeout); this.joinTimeout = null; }
-      this._startWatchdog();
+      this._ensureFriendMesh();
+      this.friendMesh.visible = true;
       this.handlers.onStatus?.('connected', this.roomCode);
       if (onFirstConnect) onFirstConnect(this.roomCode);
-    } else if (isNewPeer && this.isHost) {
-      // Another player joined the room — sync full state to them!
-      this.handlers.onStateRequested?.();
-    } else if (!wasConnected && onFirstConnect) {
-      onFirstConnect(this.roomCode);
+
+      // Watchdog: if no packet from partner for 12s, mark disconnected gracefully
+      if (!this.peerTimeoutCheck) {
+        this.peerTimeoutCheck = setInterval(() => {
+          if (this.connected && performance.now() - this.lastPeerRxTime > 12000) {
+            this.connected = false;
+            if (this.friendMesh) this.friendMesh.visible = false;
+            this.handlers.onStatus?.('disconnected', this.roomCode);
+          }
+        }, 3000);
+      }
     }
   }
 
   _handleIncomingMsg(msg) {
-    if (!msg || typeof msg !== 'object' || !msg.sid || msg.sid === this.sid) return;
+    if (!msg || typeof msg !== 'object' || msg.sid === this.sid) return;
 
-    // Room Handshake & State Requests
+    // Room Handshake Packets
     if (msg.t === 'guest_join') {
       if (this.isHost) {
         this.send({ t: 'welcome' });
-        this._markPeerConnected(msg.sid);
-        this.handlers.onStateRequested?.();
-      }
-      return;
-    }
-    if (msg.t === 'req_state') {
-      if (this.isHost) {
-        this._markPeerConnected(msg.sid);
-        this.handlers.onStateRequested?.();
+        this._markPeerConnected();
       }
       return;
     }
     if (msg.t === 'welcome' || msg.t === 'host_here') {
       if (!this.isHost) {
-        this._markPeerConnected(msg.sid, this._pendingJoinCallback);
+        this._markPeerConnected(this._pendingJoinCallback);
         this._pendingJoinCallback = null;
         if (this.beaconTimer) { clearInterval(this.beaconTimer); this.beaconTimer = null; }
       }
       return;
     }
 
-    // Any real gameplay packet confirms live connection for this peer
-    this._markPeerConnected(msg.sid, this._pendingJoinCallback);
+    // Any real gameplay packet also confirms live connection
+    this._markPeerConnected(this._pendingJoinCallback);
     this._pendingJoinCallback = null;
 
-    if (msg.t === 'p') {
-      const p = this._getOrCreatePeer(msg.sid);
-      const nx = Number(msg.x) || 0;
-      const ny = Math.max(0, (Number(msg.y) || 1.72) - (msg.cr ? 1.12 : 1.72));
-      const nz = Number(msg.z) || 0;
+    if (msg.t === 'p' && this.friendMesh) {
+      const dx = msg.x - this.targetPos.x;
+      const dz = msg.z - this.targetPos.z;
+      this.friendMoving = Math.hypot(dx, dz) > 0.03;
+      this.targetPos.set(msg.x, Math.max(0, (msg.y ?? 1.72) - (msg.cr ? 1.12 : 1.72)), msg.z);
+      this.targetYaw = msg.yaw ?? 0;
+      this.friendInVeh = !!msg.inVeh;
+      this.friendVehId = typeof msg.vid === 'number' ? msg.vid : -1;
+      this.friendInBed = !!msg.inBed;
+      this.friendCrouch = !!msg.cr;
+      // Show friend's 3D avatar when on foot OR standing in Hilux cargo bed as Co-op Gunner!
+      this.friendMesh.visible = !this.friendInVeh || this.friendInBed;
+      this.friendFlash.visible = !!msg.fl;
+      this.friendStats.hp = msg.hp ?? 100;
+      this.friendStats.maxHp = msg.mhp ?? 100;
+      this.friendStats.kills = msg.k ?? 0;
+      this.friendStats.cash = msg.c ?? 0;
+      this.friendStats.downed = !!msg.dn;
+      if (msg.nm) this.friendStats.name = msg.nm;
+      this._refreshNameTag(this.friendStats.name, this.friendStats.hp, this.friendStats.maxHp);
 
-      if (!p.hasPos) {
-        p.hasPos = true;
-        p.livePos.set(nx, ny, nz);
-        p.targetPos.set(nx, ny, nz);
-        p.mesh.position.copy(p.livePos);
-        p.mesh.rotation.y = msg.yaw ?? 0;
-      } else {
-        const dx = nx - p.targetPos.x;
-        const dz = nz - p.targetPos.z;
-        p.moving = Math.hypot(dx, dz) > 0.03;
-        p.targetPos.set(nx, ny, nz);
+      if (this.livePos.distanceTo(this.targetPos) > 14) {
+        this.livePos.copy(this.targetPos);
+        this.friendMesh.position.copy(this.livePos);
       }
-      p.targetYaw = msg.yaw ?? 0;
-      p.inVeh = !!msg.inVeh;
-      p.vehId = typeof msg.vid === 'number' ? msg.vid : -1;
-      p.inBed = !!msg.inBed;
-      p.crouch = !!msg.cr;
-      p.mesh.visible = !p.inVeh || p.inBed;
-      p.flash.visible = !!msg.fl;
-      p.stats.hp = msg.hp ?? 100;
-      p.stats.maxHp = msg.mhp ?? 100;
-      p.stats.kills = msg.k ?? 0;
-      p.stats.cash = msg.c ?? 0;
-      p.stats.downed = !!msg.dn;
-      if (msg.nm) p.stats.name = msg.nm;
-      this._refreshPeerNameTag(p);
-
-      if (p.livePos.distanceTo(p.targetPos) > 15) {
-        p.livePos.copy(p.targetPos);
-        p.mesh.position.copy(p.livePos);
-      }
-      if (msg.sid === this.primaryPeerSid) this._syncLegacyMirrors();
     } else if (msg.t === 'veh') {
       this.handlers.onVehicleSync?.(msg.id, msg.x, msg.z, msg.ry, msg.spd || 0, msg.st || 0);
     } else if (msg.t === 'mons') {
@@ -667,28 +496,25 @@ export class CoopManager {
     } else if (msg.t === 'full_state') {
       this.handlers.onFullState?.(msg.st);
     } else if (msg.t === 'ev') {
-      this.handlers.onGameEvent?.(msg.ev, msg.sid);
+      this.handlers.onGameEvent?.(msg.ev);
     } else if (msg.t === 'shot') {
       this.handlers.onShot?.(msg.w || 'akm');
     } else if (msg.t === 'voice_clip') {
       if (this.voice) {
-        const sender = this.peers.get(msg.sid);
-        const dist = sender ? sender.livePos.distanceTo(this.lastLocalPos) : 10;
+        const dist = this.livePos ? this.livePos.distanceTo(this.targetPos) : 10;
         this.voice.playIncomingWssVoiceClip(msg.b64, dist);
       }
     } else if (msg.t === 'chapter') {
-      this.handlers.onChapterSync?.(msg.ch, msg.charge || 0, msg.siegeStarted || false, msg.by || '');
+      this.handlers.onChapterSync?.(msg.ch, msg.charge || 0, msg.siegeStarted || false);
     } else if (msg.t === 'boss_dmg') {
       this.handlers.onBossDmg?.(msg.dmg);
     } else if (msg.t === 'boss_hp') {
       this.handlers.onBossHp?.(msg.hp, msg.maxHp);
     } else if (msg.t === 'sleep') {
-      const p = this._getOrCreatePeer(msg.sid);
-      p.stats.sleeping = !!msg.ready;
-      if (msg.sid === this.primaryPeerSid) this._syncLegacyMirrors();
+      this.friendStats.sleeping = !!msg.ready;
       this.handlers.onSleepSync?.(!!msg.ready, msg.wakeMorning || false);
     } else if (msg.t === 'fuel') {
-      this.handlers.onFuelSync?.(msg.idx, msg.by || '');
+      this.handlers.onFuelSync?.(msg.idx);
     } else if (msg.t === 'gate') {
       this.handlers.onGateSync?.(!!msg.open);
     } else if (msg.t === 'time') {
@@ -699,12 +525,13 @@ export class CoopManager {
   }
 
   host(onReady) {
-    this.intentionalClose = false;
-    this._cleanupSocket(false);
+    this._cleanupSocket();
     this.isHost = true;
     this.isOnline = true;
     this._pendingJoinCallback = null;
+    this._ensureFriendMesh();
 
+    // Try brokers 0 -> 1 -> 2 automatically; first digit of room code encodes the active broker (1/2/3)!
     const suffix = String(100 + Math.floor(Math.random() * 900));
     const tryBroker = (idx) => {
       if (idx >= WSS_BROKERS.length) {
@@ -720,10 +547,11 @@ export class CoopManager {
         `echoes-krt-v83/room/${code}`,
         () => {
           this.handlers.onStatus?.('hosting', code);
+          // Host broadcasts presence heartbeat every 1.2s until Guest joins so handshake is instant!
           this.send({ t: 'host_here' });
           this.beaconTimer = setInterval(() => {
-            if (this.brokerReady) this.send({ t: 'host_here' });
-          }, 1800);
+            if (!this.connected && this.brokerReady) this.send({ t: 'host_here' });
+          }, 1200);
           if (onReady) onReady(code);
         },
         () => tryBroker(idx + 1)
@@ -733,21 +561,21 @@ export class CoopManager {
   }
 
   join(code, onConnected) {
-    this.intentionalClose = false;
-    this._cleanupSocket(false);
+    this._cleanupSocket();
     this.isHost = false;
     this.isOnline = true;
     this.roomCode = code;
     this._pendingJoinCallback = onConnected;
+    this._ensureFriendMesh();
     this.handlers.onStatus?.('connecting', code);
 
+    // First digit (1, 2, or 3) tells us the exact WSS broker the Host is using!
     const firstDigit = parseInt(code[0], 10);
     const brokerIdx = (firstDigit >= 1 && firstDigit <= WSS_BROKERS.length) ? (firstDigit - 1) : 0;
 
     this.joinTimeout = setTimeout(() => {
       if (!this.connected) {
-        this.intentionalClose = true;
-        this._cleanupSocket(false);
+        this._cleanupSocket();
         this.handlers.onStatus?.(
           'error',
           code,
@@ -767,56 +595,51 @@ export class CoopManager {
         }, 900);
       },
       () => {
-        this.intentionalClose = true;
-        this._cleanupSocket(false);
+        this._cleanupSocket();
         this.handlers.onStatus?.('error', code, 'تعذر الوصول لخادم الغرفة — تحقق من اتصال الإنترنت وحاول مجدداً.');
       }
     );
   }
 
   update(dt, localPlayerPos) {
-    if (localPlayerPos) this.lastLocalPos.copy(localPlayerPos);
-    if (!this.connected || this.peers.size === 0) return;
+    if (!this.connected || !this.friendMesh) return;
 
-    const lerpF = Math.min(1, dt * 13);
-    for (const p of this.peers.values()) {
-      p.livePos.lerp(p.targetPos, lerpF);
-      p.mesh.position.copy(p.livePos);
+    const lerpF = Math.min(1, dt * 14);
+    this.livePos.lerp(this.targetPos, lerpF);
+    this.friendMesh.position.copy(this.livePos);
 
-      let yawDiff = p.targetYaw - p.mesh.rotation.y;
-      while (yawDiff > Math.PI) yawDiff -= Math.PI * 2;
-      while (yawDiff < -Math.PI) yawDiff += Math.PI * 2;
-      p.mesh.rotation.y += yawDiff * lerpF;
+    let yawDiff = this.targetYaw - this.friendMesh.rotation.y;
+    while (yawDiff > Math.PI) yawDiff -= Math.PI * 2;
+    while (yawDiff < -Math.PI) yawDiff += Math.PI * 2;
+    this.friendMesh.rotation.y += yawDiff * lerpF;
 
-      if (p.mixer && p.mesh.visible) {
-        const want = p.moving ? (p.clips.move || p.activeAct) : (p.clips.idle || p.activeAct);
-        if (want && want !== p.activeAct) {
-          want.reset().fadeIn(0.18).play();
-          if (p.activeAct) p.activeAct.fadeOut(0.18);
-          p.activeAct = want;
-        }
-        p.mixer.update(dt);
-      } else if (p.parts && p.mesh.visible) {
-        const targetBodyY = p.crouch ? 0.62 : 0.9;
-        p.parts.bodyPivot.position.y = THREE.MathUtils.lerp(p.parts.bodyPivot.position.y, targetBodyY, dt * 12);
-
-        if (p.moving) {
-          p.walkPhase += dt * 11;
-          const sw = Math.sin(p.walkPhase);
-          p.parts.legL.rotation.x = sw * 0.6;
-          p.parts.legR.rotation.x = -sw * 0.6;
-        } else {
-          p.parts.legL.rotation.x = THREE.MathUtils.lerp(p.parts.legL.rotation.x, 0, dt * 10);
-          p.parts.legR.rotation.x = THREE.MathUtils.lerp(p.parts.legR.rotation.x, 0, dt * 10);
-        }
+    if (this.friendMixer && this.friendMesh.visible) {
+      const want = this.friendMoving ? (this.friendClips.move || this.friendActiveAct) : (this.friendClips.idle || this.friendActiveAct);
+      if (want && want !== this.friendActiveAct) {
+        want.reset().fadeIn(0.18).play();
+        if (this.friendActiveAct) this.friendActiveAct.fadeOut(0.18);
+        this.friendActiveAct = want;
       }
+      this.friendMixer.update(dt);
+    } else if (this.friendParts && this.friendMesh.visible) {
+      const targetBodyY = this.friendCrouch ? 0.62 : 0.9;
+      this.friendParts.bodyPivot.position.y = THREE.MathUtils.lerp(this.friendParts.bodyPivot.position.y, targetBodyY, dt * 12);
 
-      if (p.beaconBeam && localPlayerPos) {
-        const d = Math.hypot(localPlayerPos.x - p.livePos.x, localPlayerPos.z - p.livePos.z);
-        p.beaconBeam.visible = d > 16;
+      if (this.friendMoving) {
+        this.walkPhase += dt * 11;
+        const sw = Math.sin(this.walkPhase);
+        this.friendParts.legL.rotation.x = sw * 0.6;
+        this.friendParts.legR.rotation.x = -sw * 0.6;
+      } else {
+        this.friendParts.legL.rotation.x = THREE.MathUtils.lerp(this.friendParts.legL.rotation.x, 0, dt * 10);
+        this.friendParts.legR.rotation.x = THREE.MathUtils.lerp(this.friendParts.legR.rotation.x, 0, dt * 10);
       }
     }
-    this._syncLegacyMirrors();
+
+    if (this.beaconBeam && localPlayerPos) {
+      const d = Math.hypot(localPlayerPos.x - this.livePos.x, localPlayerPos.z - this.livePos.z);
+      this.beaconBeam.visible = d > 16;
+    }
   }
 
   send(payload) {
@@ -827,17 +650,9 @@ export class CoopManager {
     } catch (_) {}
   }
 
-  requestFullState() {
-    this.send({ t: 'req_state' });
-  }
-
   sendTransform(elapsed, pos, yaw, flashOn, hp, maxHp, kills, cash, downed, inVeh = false, crouch = false, name = '', vehId = -1, inBed = false) {
-    if (!this.connected) return;
-    const critKey = `${downed ? 1 : 0}_${inVeh ? 1 : 0}_${vehId}_${inBed ? 1 : 0}`;
-    const forceNow = critKey !== this._lastCriticalKey || this.lastSend < 0;
-    if (!forceNow && elapsed - this.lastSend < 0.08) return;
+    if (!this.connected || elapsed - this.lastSend < 0.055) return;
     this.lastSend = elapsed;
-    this._lastCriticalKey = critKey;
     this.send({
       t: 'p',
       x: Number(pos.x.toFixed(2)),
@@ -859,7 +674,6 @@ export class CoopManager {
   }
 
   sendVehicle(id, x, z, ry, spd = 0, steer = 0) {
-    if (!this.connected) return;
     this.send({
       t: 'veh', id,
       x: Number(x.toFixed(2)), z: Number(z.toFixed(2)), ry: Number(ry.toFixed(3)),
@@ -872,21 +686,36 @@ export class CoopManager {
   }
   sendFullState(st) { if (this.connected) this.send({ t: 'full_state', st }); }
   sendEvent(ev) { if (this.connected) this.send({ t: 'ev', ev }); }
-  sendShot(wpnId) { if (this.connected) this.send({ t: 'shot', w: wpnId }); }
+  sendShot(wpnId) { this.send({ t: 'shot', w: wpnId }); }
   sendVoiceClip(b64) { if (this.connected) this.send({ t: 'voice_clip', b64 }); }
-  sendChapter(ch, charge = 0, siegeStarted = false, by = '') { if (this.connected) this.send({ t: 'chapter', ch, charge: Math.round(charge), siegeStarted, by }); }
-  sendBossDamage(dmg) { if (this.connected) this.send({ t: 'boss_dmg', dmg: Math.round(dmg) }); }
-  sendBossHp(hp, maxHp) { if (this.connected) this.send({ t: 'boss_hp', hp: Math.round(hp), maxHp: Math.round(maxHp) }); }
-  sendSleep(ready, wakeMorning = false) { if (this.connected) this.send({ t: 'sleep', ready, wakeMorning }); }
-  sendFuel(idx, by = '') { if (this.connected) this.send({ t: 'fuel', idx, by }); }
-  sendGate(open) { if (this.connected) this.send({ t: 'gate', open }); }
-  sendTime(hours) { if (this.connected) this.send({ t: 'time', hours: Number(hours.toFixed(2)) }); }
-  sendVictory() { if (this.connected) this.send({ t: 'victory' }); }
+  sendChapter(ch, charge = 0, siegeStarted = false) { this.send({ t: 'chapter', ch, charge: Math.round(charge), siegeStarted }); }
+  sendBossDamage(dmg) { this.send({ t: 'boss_dmg', dmg: Math.round(dmg) }); }
+  sendBossHp(hp, maxHp) { this.send({ t: 'boss_hp', hp: Math.round(hp), maxHp: Math.round(maxHp) }); }
+  sendSleep(ready, wakeMorning = false) { this.send({ t: 'sleep', ready, wakeMorning }); }
+  sendFuel(idx) { this.send({ t: 'fuel', idx }); }
+  sendGate(open) { this.send({ t: 'gate', open }); }
+  sendTime(hours) { this.send({ t: 'time', hours: Number(hours.toFixed(2)) }); }
+  sendVictory() { this.send({ t: 'victory' }); }
 
   setCustomFriendAsset(glbScene, animations, modelLib) {
-    this.customAssetData = { glbScene, animations, modelLib };
-    const first = this.peers.values().next().value;
-    if (first) this._attachCustomAssetToPeer(first, this.customAssetData);
+    this._ensureFriendMesh();
+    const fitted = modelLib.fitModelToSize(glbScene, 1.78, true, Math.PI);
+    if (this.friendParts) {
+      this.friendParts.bodyPivot.visible = false;
+      this.friendParts.legL.visible = false;
+      this.friendParts.legR.visible = false;
+    }
+    this.friendMesh.add(fitted);
+    if (animations && animations.length > 0) {
+      this.friendMixer = new THREE.AnimationMixer(fitted);
+      for (const clip of animations) {
+        const n = (clip.name || '').toLowerCase();
+        if (n.includes('run') || n.includes('walk')) this.friendClips.move = this.friendMixer.clipAction(clip);
+        else if (n.includes('idle')) this.friendClips.idle = this.friendMixer.clipAction(clip);
+      }
+      this.friendActiveAct = this.friendClips.idle || this.friendMixer.clipAction(animations[0]);
+      this.friendActiveAct.play();
+    }
   }
 
   attachVoice(voiceManager) {
@@ -897,43 +726,7 @@ export class CoopManager {
   }
 
   getFriendPos() {
-    if (!this.connected || this.peers.size === 0) return null;
-    const primary = this.primaryPeerSid ? this.peers.get(this.primaryPeerSid) : this.peers.values().next().value;
-    return primary ? primary.livePos : null;
-  }
-
-  getAllFriendPositions() {
-    const out = [];
-    if (!this.connected) return out;
-    for (const p of this.peers.values()) {
-      out.push({ sid: p.sid, pos: p.livePos, name: p.stats.name, downed: p.stats.downed, sleeping: p.stats.sleeping });
-    }
-    return out;
-  }
-
-  getDriverForVehicle(vehId) {
-    if (!this.connected) return null;
-    for (const p of this.peers.values()) {
-      if (p.inVeh && !p.inBed && p.vehId === vehId) return p;
-    }
+    if (this.connected) return this.livePos;
     return null;
-  }
-
-  isAnyPeerAlive() {
-    if (!this.connected) return false;
-    for (const p of this.peers.values()) {
-      if (!p.stats.downed) return true;
-    }
-    return false;
-  }
-
-  getPeerCount() {
-    return this.peers.size;
-  }
-
-  getTotalFriendKills() {
-    let total = 0;
-    for (const p of this.peers.values()) total += (p.stats.kills || 0);
-    return total;
   }
 }
