@@ -16,12 +16,6 @@ export class PhysicsWorld {
     this.omdurmanUnlocked = false;  // Unlocks Mission 7 (Old Omdurman, Shambat Bridge & Omdurman North)
     this.safeGateClosed = false;
 
-    // V25 Real 1:1 Greater Khartoum Free-World Mode + Spatial Hash Grid (O(1) collision for 10,000+ buildings!)
-    this.freeWorldMode = false;
-    this.gridCellSize = 24;
-    this.chunkColliders = new Map(); // chunkKey -> Array<{minX,maxX,minZ,maxZ}>
-    this.spatialGrid = new Map();    // "gx,gz" -> Array<{minX,maxX,minZ,maxZ}>
-
     // 20 Connected Greater Khartoum Districts + 5 Driveable Bridges (~3.5x larger map!)
     this.zones = {
       nile:            { minX: -12.0,  maxX: 12.0,   minZ: -206.0, maxZ: 96.0 },
@@ -29,6 +23,8 @@ export class PhysicsWorld {
       souq:            { minX: 4.0,    maxX: 52.5,   minZ: -122.0, maxZ: -50.0 },
       museum:          { minX: 4.0,    maxX: 48.0,   minZ: -196.0, maxZ: -142.0 },
       mugran:          { minX: -56.0,  maxX: 16.0,   minZ: -268.0, maxZ: -194.0 },
+      downtown_qasr:   { minX: 4.0,    maxX: 56.0,   minZ: -54.0,  maxZ: 22.0 },
+      downtown_gumh:   { minX: 24.0,   maxX: 44.0,   minZ: -146.0, maxZ: -116.0 },
 
       // South Khartoum Expansion (Open from Start)
       africa_st:       { minX: -14.0,  maxX: 14.0,   minZ: 84.0,   maxZ: 238.0 },
@@ -66,7 +62,18 @@ export class PhysicsWorld {
       mamoura:         { minX: 204.0,  maxX: 348.0,  minZ: 230.0,  maxZ: 376.0 },
       soba_link:       { minX: 300.0,  maxX: 348.0,  minZ: 128.0,  maxZ: 244.0 },
       safia_kafouri:   { minX: 264.0,  maxX: 424.0,  minZ: -396.0, maxZ: -218.0 },
-      mohandeseen:     { minX: -392.0, maxX: -222.0, minZ: -124.0, maxZ: 36.0 }
+      mohandeseen:     { minX: -392.0, maxX: -222.0, minZ: -124.0, maxZ: 36.0 },
+
+      // V27 Complete Khartoum GTA-Scale Expansion (8 More Districts & 3 New Bridges = 35 Districts + 8 Bridges!)
+      amarat_sahafa:   { minX: -176.0, maxX: -66.0,  minZ: 248.0,  maxZ: 386.0 },
+      kalakla:         { minX: -130.0, maxX: 112.0,  minZ: 326.0,  maxZ: 480.0 },
+      inqaz_bridge:    { minX: -242.0, maxX: -124.0, minZ: 238.0,  maxZ: 256.0 },
+      fitaihab:        { minX: -392.0, maxX: -222.0, minZ: 24.0,   maxZ: 276.0 },
+      ombada_merrikh:  { minX: -520.0, maxX: -384.0, minZ: -380.0, maxZ: -176.0 },
+      halfaya_bahri:   { minX: 128.0,  maxX: 290.0,  minZ: -510.0, maxZ: -384.0 },
+      halfaya_bridge:  { minX: -242.0, maxX: 140.0,  minZ: -474.0, maxZ: -456.0 },
+      karari_omdurman: { minX: -396.0, maxX: -222.0, minZ: -510.0, maxZ: -384.0 },
+      bluenile_bridge: { minX: 8.0,    maxX: 140.0,  minZ: -269.0, maxZ: -253.0 }
     };
 
     this.safeGateBox = { minX: 245.75, maxX: 246.65, minZ: 5.6, maxZ: 14.4 };
@@ -96,64 +103,6 @@ export class PhysicsWorld {
     });
   }
 
-  setFreeWorldMode(enabled) {
-    this.freeWorldMode = !!enabled;
-  }
-
-  _gridKey(gx, gz) { return `${gx},${gz}`; }
-
-  setChunkColliders(chunkKey, boxes) {
-    this.removeChunkColliders(chunkKey);
-    if (!boxes || boxes.length === 0) return;
-    this.chunkColliders.set(chunkKey, boxes);
-    const cs = this.gridCellSize;
-    for (let i = 0; i < boxes.length; i++) {
-      const b = boxes[i];
-      const gx0 = Math.floor(b.minX / cs);
-      const gx1 = Math.floor(b.maxX / cs);
-      const gz0 = Math.floor(b.minZ / cs);
-      const gz1 = Math.floor(b.maxZ / cs);
-      for (let gx = gx0; gx <= gx1; gx++) {
-        for (let gz = gz0; gz <= gz1; gz++) {
-          const k = this._gridKey(gx, gz);
-          let arr = this.spatialGrid.get(k);
-          if (!arr) { arr = []; this.spatialGrid.set(k, arr); }
-          arr.push(b);
-        }
-      }
-    }
-  }
-
-  removeChunkColliders(chunkKey) {
-    const old = this.chunkColliders.get(chunkKey);
-    if (!old) return;
-    this.chunkColliders.delete(chunkKey);
-    const oldSet = new Set(old);
-    const cs = this.gridCellSize;
-    for (let i = 0; i < old.length; i++) {
-      const b = old[i];
-      const gx0 = Math.floor(b.minX / cs);
-      const gx1 = Math.floor(b.maxX / cs);
-      const gz0 = Math.floor(b.minZ / cs);
-      const gz1 = Math.floor(b.maxZ / cs);
-      for (let gx = gx0; gx <= gx1; gx++) {
-        for (let gz = gz0; gz <= gz1; gz++) {
-          const k = this._gridKey(gx, gz);
-          const arr = this.spatialGrid.get(k);
-          if (!arr) continue;
-          const kept = arr.filter((item) => !oldSet.has(item));
-          if (kept.length === 0) this.spatialGrid.delete(k);
-          else this.spatialGrid.set(k, kept);
-        }
-      }
-    }
-  }
-
-  clearAllChunkColliders() {
-    this.chunkColliders.clear();
-    this.spatialGrid.clear();
-  }
-
   _getActiveZones() {
     const list = [
       this.zones.nile,
@@ -174,16 +123,25 @@ export class PhysicsWorld {
       this.zones.university,
       this.zones.souq,
       this.zones.museum,
+      this.zones.downtown_qasr,
+      this.zones.downtown_gumh,
       this.zones.burri,
       this.zones.sitteen,
       this.zones.obeid_khatim,
       this.zones.mamoura,
       this.zones.soba_link,
-      this.zones.safia_kafouri
+      this.zones.safia_kafouri,
+      this.zones.amarat_sahafa,
+      this.zones.kalakla,
+      this.zones.halfaya_bahri
     ];
-    if (this.mugranUnlocked) list.push(this.zones.mugran, this.zones.mak_nimr_bridge);
+    if (this.mugranUnlocked) list.push(this.zones.mugran, this.zones.mak_nimr_bridge, this.zones.bluenile_bridge);
     if (this.bridgeUnlocked) list.push(this.zones.bridge, this.zones.tuti);
-    if (this.omdurmanUnlocked) list.push(this.zones.omd_bridge, this.zones.omdurman, this.zones.shambat_bridge, this.zones.omdurman_north, this.zones.mohandeseen);
+    if (this.omdurmanUnlocked) list.push(
+      this.zones.omd_bridge, this.zones.omdurman, this.zones.shambat_bridge,
+      this.zones.omdurman_north, this.zones.mohandeseen, this.zones.inqaz_bridge,
+      this.zones.fitaihab, this.zones.ombada_merrikh, this.zones.halfaya_bridge, this.zones.karari_omdurman
+    );
     return list;
   }
 
@@ -218,36 +176,6 @@ export class PhysicsWorld {
   resolveHorizontal(x, z, radius = 0.52, ignoreObstacles = false) {
     let rx = x;
     let rz = z;
-
-    // V25 Real 1:1 Khartoum Mode: Infinite Open State + Fast O(1) Spatial Hash Grid Collisions!
-    if (this.freeWorldMode) {
-      // Soft Khartoum State outer safety bounds (~48km x 48km)
-      rx = Math.max(-24000, Math.min(24000, rx));
-      rz = Math.max(-24000, Math.min(24000, rz));
-      if (!ignoreObstacles && this.spatialGrid.size > 0) {
-        const cs = this.gridCellSize;
-        for (let pass = 0; pass < 2; pass++) {
-          const gx0 = Math.floor((rx - radius) / cs);
-          const gx1 = Math.floor((rx + radius) / cs);
-          const gz0 = Math.floor((rz - radius) / cs);
-          const gz1 = Math.floor((rz + radius) / cs);
-          for (let gx = gx0; gx <= gx1; gx++) {
-            for (let gz = gz0; gz <= gz1; gz++) {
-              const cell = this.spatialGrid.get(this._gridKey(gx, gz));
-              if (!cell) continue;
-              for (let i = 0; i < cell.length; i++) {
-                const b = cell[i];
-                if (rx + radius < b.minX || rx - radius > b.maxX || rz + radius < b.minZ || rz - radius > b.maxZ) continue;
-                const out = this._pushOutOfBox(rx, rz, b, radius);
-                rx = out.x;
-                rz = out.z;
-              }
-            }
-          }
-        }
-      }
-      return { x: rx, z: rz };
-    }
 
     const activeZones = this._getActiveZones();
     let insideAny = false;
@@ -298,6 +226,15 @@ export class PhysicsWorld {
 
   getDistrictName(x, z) {
     if (x >= 245.8 && x <= 274 && z >= -2 && z <= 22) return 'المنزل الآمن • حي النصر مربع 26';
+    if (x <= -386 && z <= -176) return 'أمبدة • إستاد المريخ (القلعة الحمراء) وسوق ليبيا';
+    if (x <= -222 && z <= -388) return 'كرري والثورات • شمال أم درمان';
+    if (x >= 128 && z <= -388) return 'حلفاية الملوك • شمال بحري';
+    if (x >= -236 && x <= 134 && z <= -452 && z >= -478) return 'كبري الحلفايا الكبير • النيل الرئيسي';
+    if (x >= 14 && x <= 134 && z <= -251 && z >= -271) return 'كبري النيل الأزرق الحديدي';
+    if (x >= -238 && x <= -126 && z >= 236 && z <= 258) return 'كبري الإنقاذ (الفتيحاب) • النيل الأبيض';
+    if (x <= -222 && z >= 28) return 'حي الفتيحاب وأبوسعد • جنوب أم درمان';
+    if (z >= 334 && x >= -130 && x <= 112) return 'الكلاكلة اللفة وجنوب الخرطوم';
+    if (x <= -72 && x >= -176 && z >= 256) return 'حي العمارات (شارع 15) والصحافة';
     if (x >= 274 && z <= -218) return 'الصافية وكافوري • الخرطوم بحري';
     if (x <= -222 && z >= -116) return 'حي المهندسين وبرج الإذاعة • أم درمان';
     if (x >= 210 && z >= 230) return 'حي المعمورة وأركويت • الخرطوم جنوب شرق';
@@ -329,7 +266,9 @@ export class PhysicsWorld {
     if (z < -196) return 'ساحة المقرن • برج الفاتح';
     if (x > 11 && z >= 28) return 'جامعة الخرطوم • كلية العلوم';
     if (x > 11 && z < -138) return 'ساحة المتحف القومي السوداني';
-    if (x > 11 && z > -126 && z < -46) return 'ساحة السوق العربي';
+    if (x > 22 && z >= -142 && z <= -122) return 'شارع الجمهورية وبنك السودان • وسط الخرطوم';
+    if (x > 20 && z >= -48 && z <= -2) return 'ساحة القصر ومول الواحة • وسط الخرطوم';
+    if (x > 11 && z > -126 && z < -46) return 'السوق العربي والجامع الكبير • وسط الخرطوم';
     return 'شارع النيل • الخرطوم';
   }
 

@@ -126,6 +126,13 @@ export class VehicleManager {
     this.spawnVehicle('cruiser', 'لاندكروزر V8 — حي المعمورة',          258.0, 304.0,  Math.PI / 2,  0xf8fafc);
     this.spawnVehicle('gt',      'سيارة سباق GT — الصافية وكافوري',     328.0,-268.0,  Math.PI,      0x10b981);
     this.spawnVehicle('hilux',   'بوكس هايلوكس — حي المهندسين',         -266.0,-72.0,  0,            0xe2e6ec);
+    // V27 Complete Khartoum Fleet (Amarat, Kalakla, Fitaihab, Al-Merrikh, Halfaya, Karari)
+    this.spawnVehicle('gt',      'سيارة سباق GT — العمارات ش15',        -120.0, 290.0,  0,            0xf43f5e);
+    this.spawnVehicle('hilux',   'بوكس هايلوكس — الكلاكلة اللفة',        16.0,  406.0,  Math.PI,      0xf8fafc);
+    this.spawnVehicle('cruiser', 'لاندكروزر V8 — حي الفتيحاب',          -254.0, 210.0,  Math.PI,      0x1e293b);
+    this.spawnVehicle('gt',      'سيارة سباق GT — إستاد المريخ',        -434.0,-236.0,  Math.PI / 2,  0xdc2626);
+    this.spawnVehicle('cruiser', 'لاندكروزر V8 — حلفاية الملوك',         202.0,-432.0,  0,            0xe2e8f0);
+    this.spawnVehicle('hilux',   'بوكس هايلوكس — كرري والثورات',        -254.0,-430.0,  0,            0xb89f78);
   }
 
   spawnVehicle(kind, name, x, z, rotY, colorHex) {

@@ -73,6 +73,9 @@
     <div class="gta-top-right">
       <div class="gta-cash-line">
         <span class="gta-cash-num"><b id="cash-val">150</b> <small>CP</small></span>
+        <button class="gta-menu-btn gta-fs-btn" id="hud-fs-btn" type="button" title="تكبير الشاشة (ملء الشاشة)">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>
+        </button>
         <button class="gta-menu-btn" id="open-pause-btn" type="button" title="القائمة والخريطة [Start / Tab]">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
           <span>القائمة</span>
@@ -154,7 +157,6 @@
             <button class="hud-btn alt" id="btn-map-zoom-in" type="button">تقريب +</button>
             <button class="hud-btn alt" id="btn-map-zoom-out" type="button">تبعيد -</button>
             <button class="hud-btn alt" id="btn-map-center" type="button">موقعي</button>
-            <button class="hud-btn" id="btn-summon-cars" type="button" style="display:none;">🚗 استدعاء سياراتي هنا</button>
             <button class="hud-btn" id="btn-fast-travel-home" type="button">انتقال للمنزل</button>
             <button class="btn-sec btn-auto" id="btn-clear-pin" type="button">مسح المسار [□]</button>
           </div>
@@ -162,10 +164,11 @@
         <div class="gta-map-stage">
           <canvas id="full-map-canvas" width="880" height="470"></canvas>
         </div>
-        <div class="ft-hubs-bar" id="story-ft-bar">
+        <div class="ft-hubs-bar">
           <span>التنقل السريع:</span>
           <button class="hud-btn alt ft-hub-btn" data-hub="home" type="button">حي النصر (منزلك)</button>
           <button class="hud-btn alt ft-hub-btn" data-hub="nile" type="button">شارع النيل</button>
+          <button class="hud-btn alt ft-hub-btn" data-hub="downtown" type="button">وسط الخرطوم / الواحة</button>
           <button class="hud-btn alt ft-hub-btn" data-hub="airport" type="button">مطار الخرطوم</button>
           <button class="hud-btn alt ft-hub-btn" data-hub="saha" type="button">الساحة الخضراء</button>
           <button class="hud-btn alt ft-hub-btn" data-hub="soba" type="button">سوبا شرق</button>
@@ -173,26 +176,11 @@
           <button class="hud-btn alt ft-hub-btn" data-hub="sitteen" type="button">شارع الستين / المعمورة</button>
           <button class="hud-btn alt ft-hub-btn" data-hub="safia" type="button">الصافية وكافوري</button>
           <button class="hud-btn alt ft-hub-btn" data-hub="omd" type="button">أم درمان / الإستاد</button>
-          <button class="hud-btn alt ft-hub-btn" data-hub="mohandeseen" type="button">حي المهندسين</button>
-        </div>
-        <div class="ft-hubs-bar" id="real-ft-bar" style="display:none;">
-          <span>الانتقال الفوري لأي منطقة حقيقية في الخرطوم 1:1:</span>
-          <button class="hud-btn alt real-ft-btn" data-rhub="alnasr" type="button">حي النصر م26</button>
-          <button class="hud-btn alt real-ft-btn" data-rhub="mugran" type="button">المقرن / برج الفاتح</button>
-          <button class="hud-btn alt real-ft-btn" data-rhub="nile_uni" type="button">شارع النيل / الجامعة</button>
-          <button class="hud-btn alt real-ft-btn" data-rhub="souq_arabi" type="button">السوق العربي</button>
-          <button class="hud-btn alt real-ft-btn" data-rhub="riyadh" type="button">الرياض / عفراء</button>
-          <button class="hud-btn alt real-ft-btn" data-rhub="airport" type="button">مطار الخرطوم</button>
-          <button class="hud-btn alt real-ft-btn" data-rhub="amarat" type="button">العمارات ش15</button>
-          <button class="hud-btn alt real-ft-btn" data-rhub="saha" type="button">الساحة الخضراء</button>
-          <button class="hud-btn alt real-ft-btn" data-rhub="kalakla" type="button">الكلاكلة</button>
-          <button class="hud-btn alt real-ft-btn" data-rhub="bahri" type="button">بحري / كافوري</button>
-          <button class="hud-btn alt real-ft-btn" data-rhub="omdurman" type="button">أم درمان / القبة</button>
-          <button class="hud-btn alt real-ft-btn" data-rhub="tuti" type="button">جزيرة توتي</button>
-          <button class="hud-btn alt real-ft-btn" data-rhub="nilin" type="button">مسجد النيلين</button>
-          <button class="hud-btn alt real-ft-btn" data-rhub="stadiums" type="button">الهلال والمريخ</button>
-          <button class="hud-btn alt real-ft-btn" data-rhub="manshiya" type="button">كبري المنشية</button>
-          <button class="hud-btn alt real-ft-btn" data-rhub="halfaya" type="button">كبري الحلفايا</button>
+          <button class="hud-btn alt ft-hub-btn" data-hub="amarat" type="button">العمارات ش15</button>
+          <button class="hud-btn alt ft-hub-btn" data-hub="kalakla" type="button">الكلاكلة اللفة</button>
+          <button class="hud-btn alt ft-hub-btn" data-hub="mohandeseen" type="button">المهندسين / الفتيحاب</button>
+          <button class="hud-btn alt ft-hub-btn" data-hub="merrikh" type="button">إستاد المريخ</button>
+          <button class="hud-btn alt ft-hub-btn" data-hub="halfaya" type="button">الحلفايا / كرري</button>
         </div>
       </div>
 
@@ -420,7 +408,7 @@
         <div class="menu-brand">
           <img src="/icons/icon-192.png" alt="الأصداء" class="brand-icon" />
           <div>
-            <div class="badge">الخرطوم الحقيقية 1:1 (V26 — الخطوة 2) • النيلان + الـ 10 كباري + 15 معلماً حقيقياً + بث شوارع الولاية</div>
+            <div class="badge">الخرطوم الكبرى V28 • دقة وسط الخرطوم الفائقة (الواحة، الجامع الكبير، بنك السودان، الكورنيش) • 35 حياً • 8 كباري</div>
             <h1 class="game-title">الأصداء: الخرطوم 00:00</h1>
           </div>
         </div>
@@ -448,7 +436,7 @@
         </div>
 
         <button class="btn-primary" id="btn-resume" type="button" style="display:none;">متابعة القصة المحفوظة (المهمة 1/10)</button>
-        <button class="btn-real-world" id="btn-real-khartoum" type="button">🌍 الخرطوم الحقيقية 1:1 — كل الشوارع والمباني (العالم الكامل)</button>
+        <button class="btn-freeroam" id="btn-freeroam" type="button">🌍 تجوال حر — كامل الخرطوم مفتوحة (35 حياً • 8 كباري • 25 سيارة)</button>
         <button class="btn-primary" id="btn-play" type="button">بدء طور القصة الكامل (15 مهمة — 5 فصول)</button>
         <button class="btn-split" id="btn-splitscreen" type="button">لعب ثنائي أوفلاين — شاشة مقسومة (PC • يدي سوني)</button>
         <button class="btn-endless" id="btn-endless" type="button">طور البقاء اللانهائي — موجات المقرن</button>

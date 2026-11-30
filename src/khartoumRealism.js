@@ -343,14 +343,7 @@ export class KhartoumRealismManager {
     palace.add(pTerrace, pBase, pRoof, pPortico, pPed, pDome, pFlagPole, flagMesh);
     this.scene.add(palace);
 
-    // Al-Waha Twin Glass Towers (East of Souq Al-Arabi skyline at x=76, z=-88)
-    const waha = new THREE.Group();
-    waha.position.set(76, 0, -88);
-    const wt1 = new THREE.Mesh(new THREE.BoxGeometry(14, 44, 14), this.mats.ntcGlass); wt1.position.set(0, 22, -10);
-    const wt2 = new THREE.Mesh(new THREE.BoxGeometry(14, 36, 14), this.mats.ntcGlass); wt2.position.set(0, 18, 10);
-    const wBridge = new THREE.Mesh(new THREE.BoxGeometry(10, 4.5, 12), this.mats.silverSteel); wBridge.position.set(0, 22, 0);
-    waha.add(wt1, wt2, wBridge);
-    this.scene.add(waha);
+    // Al-Waha Twin Glass Towers & Walk-In Mall Atrium are now built in high detail in src/downtownKhartoum.js!
   }
 
   // ==================== B. AUTHENTIC SUDANESE COMPOUNDS & RED-BRICK APARTMENTS ====================

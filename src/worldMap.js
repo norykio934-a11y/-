@@ -1,6 +1,6 @@
 // GTA V Greater Khartoum Tactical Map, Real Road-Network GPS Pathfinding & Rotating Radar Minimap (V24)
 
-export const MAP_BOUNDS = { minX: -415, spanX: 870, minZ: -415, spanZ: 815 };
+export const MAP_BOUNDS = { minX: -540, spanX: 1000, minZ: -530, spanZ: 1030 };
 
 const ROAD_NODES = [
   { id: 'mugran',       x: -20,  z: -222, req: 'mugran' },
@@ -9,7 +9,10 @@ const ROAD_NODES = [
   { id: 'museum_in',    x: 32,   z: -170 },
   { id: 'nile_tuti',    x: 0,    z: -150 },
   { id: 'nile_souq',    x: 0,    z: -86  },
-  { id: 'souq_in',      x: 32,   z: -86  },
+  { id: 'souq_in',      x: 34,   z: -86  },
+  { id: 'qasr_plaza',   x: 34,   z: -20  },
+  { id: 'qasr_mansh',   x: 34,   z: 9    },
+  { id: 'gumh_jct',     x: 34,   z: -132 },
   { id: 'nile_mansh',   x: 0,    z: 9    },
   { id: 'nile_uni',     x: 0,    z: 61   },
   { id: 'uni_in',       x: 34,   z: 61   },
@@ -57,7 +60,23 @@ const ROAD_NODES = [
   { id: 'omd_stad_in',  x: -308, z: -292, req: 'omd' },
   { id: 'omd_shamb',    x: -254, z: -339, req: 'omd' },
   { id: 'omd_moh_mid',  x: -254, z: -48,  req: 'omd' },
-  { id: 'omd_tv',       x: -304, z: -48,  req: 'omd' }
+  { id: 'omd_tv',       x: -304, z: -48,  req: 'omd' },
+  // V27 Complete Greater Khartoum Nodes
+  { id: 'amarat_n',     x: -120, z: 247 },
+  { id: 'amarat_mid',   x: -120, z: 318 },
+  { id: 'amarat_s',     x: -120, z: 376 },
+  { id: 'kalakla_mid',  x: 0,    z: 406 },
+  { id: 'kalakla_w',    x: -108, z: 406 },
+  { id: 'kalakla_e',    x: 86,   z: 406 },
+  { id: 'fitaihab_s',   x: -254, z: 247, req: 'omd' },
+  { id: 'fitaihab_mid', x: -254, z: 148, req: 'omd' },
+  { id: 'fitaihab_w',   x: -340, z: 247, req: 'omd' },
+  { id: 'merrikh_jct',  x: -396, z: -236, req: 'omd' },
+  { id: 'merrikh_stad', x: -452, z: -236, req: 'omd' },
+  { id: 'bahri_bn',     x: 202,  z: -261, req: 'mugran' },
+  { id: 'mugran_bn',    x: 0,    z: -261, req: 'mugran' },
+  { id: 'halfaya_e',    x: 202,  z: -465 },
+  { id: 'karari_w',     x: -254, z: -465, req: 'omd' }
 ];
 
 const ROAD_EDGES = [
@@ -67,6 +86,12 @@ const ROAD_EDGES = [
   ['nile_museum', 'nile_tuti'],
   ['nile_tuti', 'nile_souq'],
   ['nile_souq', 'souq_in'],
+  ['nile_mansh', 'qasr_mansh'],
+  ['qasr_mansh', 'mansh_mid'],
+  ['qasr_mansh', 'qasr_plaza'],
+  ['qasr_plaza', 'souq_in'],
+  ['souq_in', 'gumh_jct'],
+  ['gumh_jct', 'museum_in'],
   ['nile_souq', 'nile_mansh'],
   ['nile_mansh', 'nile_uni'],
   ['nile_uni', 'uni_in'],
@@ -120,7 +145,28 @@ const ROAD_EDGES = [
   ['omd_stad_e', 'omd_stad_in', 'omd'],
   ['omd_stad_e', 'omd_shamb', 'omd'],
   ['omd_center', 'omd_moh_mid', 'omd'],
-  ['omd_moh_mid', 'omd_tv', 'omd']
+  ['omd_moh_mid', 'omd_tv', 'omd'],
+  // V27 Complete Greater Khartoum Roads & 3 New Bridges!
+  ['riyadh_obeid', 'amarat_n'],
+  ['amarat_n', 'amarat_mid'],
+  ['amarat_mid', 'amarat_s'],
+  ['amarat_s', 'kalakla_w'],
+  ['saha_center', 'kalakla_mid'],
+  ['kalakla_w', 'kalakla_mid'],
+  ['kalakla_mid', 'kalakla_e'],
+  ['amarat_n', 'fitaihab_s', 'omd'],       // Al-Inqaz / Fitaihab Bridge!
+  ['fitaihab_s', 'fitaihab_w', 'omd'],
+  ['fitaihab_s', 'fitaihab_mid', 'omd'],
+  ['fitaihab_mid', 'omd_moh_mid', 'omd'],
+  ['omd_n_mid', 'merrikh_jct', 'omd'],
+  ['merrikh_jct', 'merrikh_stad', 'omd'],
+  ['nile_mugran', 'mugran_bn', 'mugran'],
+  ['mugran_bn', 'bahri_bn', 'mugran'],     // Blue Nile Historic Iron Bridge!
+  ['bahri_mak', 'bahri_bn'],
+  ['bahri_bn', 'bahri_safia'],
+  ['bahri_n', 'halfaya_e'],
+  ['halfaya_e', 'karari_w', 'omd'],        // Al-Halfaya Grand Bridge!
+  ['omd_shamb', 'karari_w', 'omd']
 ];
 
 const NODE_BY_ID = new Map(ROAD_NODES.map((n) => [n.id, n]));
@@ -272,6 +318,7 @@ export function mapCanvasPointToWorld(canvas, clientX, clientY, view = null) {
 
 const MAP_ROAD_RIBBONS = [
   [0, -222, 0, 284, 15, null],
+  [34, -170, 34, 9, 13, null],
   [-58, 135, -58, 247, 13, null],
   [0, 135, 184, 135, 14, null],
   [0, 206, 154, 206, 18, null],
@@ -291,7 +338,18 @@ const MAP_ROAD_RIBBONS = [
   [202, -339, -254, -339, 15, 'omd'],
   [-254, -380, -254, 24, 15, 'omd'],
   [-254, -292, -308, -292, 14, 'omd'],
-  [-254, -48, -320, -48, 13, 'omd']
+  [-254, -48, -320, -48, 13, 'omd'],
+  // V27 Complete Khartoum Arterials & 3 New Bridges
+  [-120, 247, -120, 406, 15, null],       // Amarat Share'a 15 & Sahafa
+  [0, 284, 0, 474, 16, null],             // Kalakla South Highway
+  [-120, 406, 102, 406, 15, null],        // Kalakla Al-Laffa Blvd
+  [-120, 247, -370, 247, 16, 'omd'],      // Inqaz Bridge & Fitaihab Blvd
+  [-254, 24, -254, 247, 15, 'omd'],       // Fitaihab - Mohandeseen Ave
+  [-254, -236, -508, -236, 15, 'omd'],    // Ombada & Al-Merrikh Stadium Blvd
+  [0, -261, 202, -261, 15, 'mugran'],     // Blue Nile Iron Bridge
+  [202, -390, 202, -496, 15, null],       // Halfaya Al-Muluk Ave
+  [-254, -380, -254, -496, 15, 'omd'],    // Karari North Ave
+  [-254, -465, 202, -465, 16, 'omd']      // Al-Halfaya Grand Bridge
 ];
 
 export function drawFullCityMap(canvas, {
@@ -314,9 +372,9 @@ export function drawFullCityMap(canvas, {
 
   ctx.save();
   ctx.fillStyle = '#0c2742';
-  ctx.fillRect(toX(-232), toY(-420), toW(222), toH(538));
-  ctx.fillRect(toX(54), toY(-260), toW(78), toH(370));
-  ctx.fillRect(toX(-232), toY(-420), toW(366), toH(170));
+  ctx.fillRect(toX(-232), toY(-525), toW(222), toH(800));
+  ctx.fillRect(toX(54), toY(-270), toW(78), toH(380));
+  ctx.fillRect(toX(-232), toY(-525), toW(366), toH(275));
   ctx.restore();
 
   ctx.strokeStyle = 'rgba(148, 163, 184, 0.06)';
@@ -346,6 +404,7 @@ export function drawFullCityMap(canvas, {
 
   drawLand(-12, 12, -206, 94, '#1b2028', '#2a323f');
   drawLand(12, 56, 30, 92, '#1d2734', '#2e3e52', 'جامعة الخرطوم');
+  drawLand(12, 56, -50, 20, '#232836', '#4c5c75', 'القصر / الواحة');
   drawLand(12, 53, -122, -50, '#26221c', '#453928', 'السوق العربي');
   drawLand(12, 48, -196, -142, '#27231d', '#473c2a', 'المتحف');
   drawLand(-56, 16, -268, -196, physics.mugranUnlocked ? '#27241c' : '#181416', physics.mugranUnlocked ? '#6b5632' : '#4c1d1d', physics.mugranUnlocked ? 'المقرن • برج الفاتح' : 'المقرن (مغلق)', !physics.mugranUnlocked);
@@ -375,6 +434,13 @@ export function drawFullCityMap(canvas, {
   drawLand(-286, -224, -186, -114, physics.omdurmanUnlocked ? '#2d2219' : '#171314', physics.omdurmanUnlocked ? '#664a32' : '#334155', 'أم درمان القديمة', !physics.omdurmanUnlocked);
   drawLand(-396, -224, -396, -184, physics.omdurmanUnlocked ? '#2e1f1e' : '#171314', physics.omdurmanUnlocked ? '#6b373a' : '#334155', 'الثورة / الإستاد', !physics.omdurmanUnlocked);
   drawLand(-392, -224, -116, 36, physics.omdurmanUnlocked ? '#2b2027' : '#171314', physics.omdurmanUnlocked ? '#633752' : '#334155', 'المهندسين / الإذاعة', !physics.omdurmanUnlocked);
+  // V27 Complete Khartoum Districts
+  drawLand(-176, -66, 250, 386, '#1e2736', '#38bdf8', 'العمارات ش15 / الصحافة');
+  drawLand(-130, 112, 336, 480, '#2a2219', '#c89a49', 'الكلاكلة اللفة');
+  drawLand(-392, -222, 24, 276, physics.omdurmanUnlocked ? '#2d231a' : '#171314', physics.omdurmanUnlocked ? '#d97706' : '#334155', physics.omdurmanUnlocked ? 'الفتيحاب وأبوسعد' : 'الفتيحاب', !physics.omdurmanUnlocked);
+  drawLand(-520, -384, -380, -176, physics.omdurmanUnlocked ? '#361c1f' : '#171314', physics.omdurmanUnlocked ? '#ef4444' : '#334155', physics.omdurmanUnlocked ? 'أمبدة • إستاد المريخ' : 'أمبدة / المريخ', !physics.omdurmanUnlocked);
+  drawLand(128, 290, -510, -388, '#1a2b25', '#34d399', 'حلفاية الملوك');
+  drawLand(-396, -222, -510, -388, physics.omdurmanUnlocked ? '#2b221b' : '#171314', physics.omdurmanUnlocked ? '#e59f56' : '#334155', physics.omdurmanUnlocked ? 'كرري والثورات' : 'كرري', !physics.omdurmanUnlocked);
 
   // GTA V Road & Bridge Vector Ribbons
   ctx.save();

@@ -1459,20 +1459,29 @@ body.split-mode #hud .hud-top {
 .gta-stat-row { display: flex; justify-content: space-between; font-size: 0.8rem; color: #cbd5e1; padding: 6px 8px; background: rgba(255, 255, 255, 0.04); border-radius: 6px; }
 .gta-stat-row b { color: #fde047; }
 
-/* V25 Real 1:1 Khartoum Full-World Button */
-.btn-real-world {
+/* V27 Free-Roam Full Khartoum Button */
+.btn-freeroam {
   width: 100%;
   cursor: pointer;
   border: 1.5px solid rgba(52, 211, 153, 0.85);
   border-radius: 10px;
-  padding: 12px 14px;
+  padding: 11px 14px;
   font-family: inherit;
-  font-size: 0.92rem;
+  font-size: 0.9rem;
   font-weight: 900;
   color: #ecfdf5;
   background: linear-gradient(135deg, #065f46, #0d9488 55%, #0284c7);
-  box-shadow: 0 8px 24px rgba(13, 148, 136, 0.35);
-  transition: transform 0.14s, filter 0.14s;
+  box-shadow: 0 8px 22px rgba(13, 148, 136, 0.35);
 }
-.btn-real-world:hover { transform: translateY(-1px); filter: brightness(1.12); }
-.real-ft-btn { padding: 4px 8px !important; font-size: 0.69rem !important; }
+.btn-freeroam:hover { filter: brightness(1.12); }
+
+/* V27.1 Restored Gameplay HUD Fullscreen Button */
+.gta-fs-btn {
+  padding: 5px 8px;
+  justify-content: center;
+}
+.gta-fs-btn.fs-active {
+  background: rgba(245, 158, 11, 0.88);
+  color: #09090b;
+  border-color: #fde047;
+}

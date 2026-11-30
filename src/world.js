@@ -702,12 +702,13 @@ export function buildKhartoumWorld(scene, physics, tex, isMobile = false) {
 
   const signTextures = [tex.signBaqala, tex.signMugran, tex.signSouq, tex.signPharmacy];
   const bldgSlots = [
-    [17.5, -12, 10, 18, 1, 0],
-    [17.5, -36, 10, 22, 0, 2],
-    [35, -45, 38, 10, 1, -1],
-    [57, -86, 10, 82, 0, -1],
-    [34, -132, 43, 18, 1, 3],
-    [53, -170, 10, 62, 0, -1],
+    [17.5, -12, 10, 18, 1, 0],   // Nile Baqala & Osman (preserved!)
+    [17.5, -36, 10, 22, 0, 2],   // Nile–Souq corner arcade
+    [48, -45, 14, 10, 1, -1],    // East corner of Qasr Ave (opens x=23..41!)
+    [57, -86, 10, 82, 0, -1],    // Souq East Arcade backing Grand Mosque
+    [18, -132, 12, 18, 1, 3],    // West Gumhuriya Pharmacy & Dr. Tariq (preserved!)
+    [49, -132, 14, 18, 1, -1],   // East Gumhuriya Central Bank base (opens x=24..42!)
+    [57, -170, 10, 62, 0, -1],   // National Museum East Pavilion backdrop
     [34, -201, 36, 10, 1, -1]
   ];
 

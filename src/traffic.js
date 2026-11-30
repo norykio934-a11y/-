@@ -153,7 +153,11 @@ export class TrafficManager {
       // V22 New Arterial Traffic (Share'a Al-Sitteen, Obeid Khatim & Mamoura-Soba Ring!)
       { kind: 'sedan',   color: 0x0f172a, laneX: 184.0, axis: 'z', min: 162,  max: 274, dir: 1,  speed: 12.6, nightActive: true },
       { kind: 'amjad',   color: 0xf8fafc, laneZ: 247.0, axis: 'x', min: -118, max: 146, dir: 1,  speed: 11.4, nightActive: true },
-      { kind: 'minibus', color: 0xe2e8f0, laneX: 324.0, axis: 'z', min: 138,  max: 282, dir: -1, speed: 10.6, nightActive: false }
+      { kind: 'minibus', color: 0xe2e8f0, laneX: 324.0, axis: 'z', min: 138,  max: 282, dir: -1, speed: 10.6, nightActive: false },
+      // V27 Complete Khartoum Traffic (Kalakla Blvd, Fitaihab-Mohandeseen & Halfaya Bridge!)
+      { kind: 'amjad',   color: 0xf8fafc, laneZ: 406.0, axis: 'x', min: -108, max: 96,  dir: 1,  speed: 10.8, nightActive: true },
+      { kind: 'minibus', color: 0xe6e8ec, laneX: -254.0,axis: 'z', min: 40,   max: 228, dir: -1, speed: 10.4, nightActive: false },
+      { kind: 'sedan',   color: 0x1e3a5f, laneZ: -465.0,axis: 'x', min: -230, max: 184, dir: 1,  speed: 12.8, nightActive: true }
     ];
 
     specs.forEach((sp, idx) => {
