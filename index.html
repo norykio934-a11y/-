@@ -53,83 +53,63 @@
   <div id="mission-banner"><div class="mb-sub">اكتملت المهمة</div><div class="mb-title" id="mb-title"></div><div class="mb-reward" id="mb-reward"></div></div>
   <div id="interact-prompt">[E] تفاعل</div>
 
-  <!-- Clean AAA Realistic HUD (SVG Icons — Zero Emojis) -->
+  <!-- Clean Zero-Clutter GTA V Style Gameplay HUD -->
   <div id="hud">
-    <div class="hud-top">
-      <div class="panel mission-box">
-        <div class="m-header">
-          <span class="m-t" id="chapter-badge">المهمة 1/5</span>
-          <span class="safe-tag" id="safezone-tag" style="display:none;">منطقة آمنة</span>
-        </div>
-        <div class="m-d" id="obj-text">أحضر جالون الوقود من السوق العربي لتشغيل مولّد منزلك</div>
-        <div class="m-loc-row">
-          <span id="loc-badge">شارع النيل</span>
-          <span id="dist-badge">الهدف: 0م</span>
-          <span id="weather-badge">سماء صافية</span>
-        </div>
-        <div class="m-c">
-          <span>التسجيلات <b id="c-notes">0/8</b></span>
-          <span>الأصداء <b id="c-kills">0</b></span>
-          <span>قنابل <b id="c-nades">2</b></span>
-          <span>إسعاف <b id="c-meds">2</b></span>
-        </div>
+    <div class="gta-top-alerts">
+      <div id="race-pill" style="display:none;">سباق العودة إلى المقرن: 120ث</div>
+      <div id="side-mission-pill" style="display:none;"></div>
+      <div id="activity-pill" style="display:none;"></div>
+      <div id="pursuit-pill" style="display:none;"></div>
+      <div id="charge-wrap">
+        <div class="charge-lbl">شحن محطة إرسال جزيرة توتي — <b id="charge-pct">0%</b></div>
+        <div class="boss-track"><div id="charge-fill"></div></div>
       </div>
-
-      <div class="top-center">
-        <div class="compass-strip" id="compass-strip">
-          <span class="compass-lbl" id="compass-dir">شمال • 000°</span>
-          <div class="compass-scale" id="compass-scale">غرب • شمال غرب • <b>شمال</b> • شمال شرق • شرق</div>
-        </div>
-        <div class="panel sys-strip">
-          <span class="clock-pill" id="hud-clock">15:30 عصراً</span>
-          <span class="rank-pill" id="rank-badge">رتبة 1 • ناجي حي النصر</span>
-          <span class="cash-pill"><b id="cash-val">150</b> CP</span>
-          <button class="hud-btn" id="open-map-btn" type="button">الخريطة [Tab]</button>
-          <button class="hud-btn" id="open-missions-btn" type="button">المهمات [M]</button>
-          <button class="hud-btn" id="open-shop-btn" type="button">المتجر [B]</button>
-          <button class="hud-btn alt" id="ts-hud-btn" type="button" title="شق الزمن [T]">الزمن [T]</button>
-          <button class="hud-btn alt" id="cam-hud-btn" type="button" title="تبديل المنظور [P]">1st / 3rd</button>
-          <button class="hud-btn alt" id="mic-hud-btn" type="button" title="الدردشة الصوتية">الصوت</button>
-          <button class="hud-btn alt on-pill" id="vo-hud-btn" type="button" title="راديو عربي">راديو</button>
-          <button class="hud-btn alt" id="fs-btn" type="button" title="ملء الشاشة">
-            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>
-          </button>
-          <span id="fps-badge">60 FPS</span>
-          <button id="pad-hud-badge" class="hud-btn pad-btn" type="button" style="display:none;">ذراع سوني</button>
-          <span id="room-tag"></span>
-        </div>
-
-        <!-- Side Mission Timer Pill -->
-        <div id="race-pill" style="display:none;">سباق العودة إلى المقرن: 95ث</div>
-        <div id="side-mission-pill" style="display:none;"></div>
-        <div id="activity-pill" style="display:none;"></div>
-
-        <!-- Chapter 4: Beacon Charge Progress -->
-        <div id="charge-wrap">
-          <div class="charge-lbl">شحن محطة إرسال جزيرة توتي — <b id="charge-pct">0%</b></div>
-          <div class="boss-track"><div id="charge-fill"></div></div>
-        </div>
-
-        <!-- Chapter 5: Boss Health Bar -->
-        <div id="boss-wrap">
-          <div id="boss-name">ملِك الصدع الكوشي</div>
-          <div class="boss-track"><div id="boss-fill"></div></div>
-        </div>
+      <div id="boss-wrap">
+        <div id="boss-name">ملِك الصدع الكوشي</div>
+        <div class="boss-track"><div id="boss-fill"></div></div>
       </div>
+    </div>
 
-      <div class="hud-right">
-        <div class="panel bars-box">
-          <div class="b-row"><span>الصحة</span><div class="b-tr"><div class="b-fl" id="hp-bar"></div></div></div>
-          <div class="b-row"><span>الدرع</span><div class="b-tr"><div class="b-fl" id="arm-bar"></div></div></div>
-          <div class="b-row"><span>الزمن</span><div class="b-tr"><div class="b-fl" id="ts-bar"></div></div></div>
-          <div class="perk-pills" id="perk-pills"></div>
-          <div class="wpn-readout">
-            <span id="ammo-txt">30 / 120</span>
-            <small id="wpn-name">AKM الخرطوم</small>
-          </div>
-        </div>
-        <canvas id="minimap" width="96" height="96"></canvas>
+    <div class="gta-top-right">
+      <div class="gta-cash-line">
+        <span class="gta-cash-num"><b id="cash-val">150</b> <small>CP</small></span>
+        <button class="gta-menu-btn" id="open-pause-btn" type="button" title="القائمة والخريطة [Start / Tab]">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+          <span>القائمة</span>
+        </button>
       </div>
+      <div class="gta-wpn-line">
+        <span id="ammo-txt">30 / 120</span>
+        <small id="wpn-name">AKM الخرطوم</small>
+      </div>
+      <div class="gta-mini-meta">
+        <span>قنابل <b id="c-nades">2</b></span>
+        <span>إسعاف <b id="c-meds">2</b></span>
+        <span id="room-tag"></span>
+      </div>
+      <div class="perk-pills" id="perk-pills"></div>
+    </div>
+
+    <div class="gta-radar-wrap" id="gta-radar-wrap">
+      <div class="gta-radar-top">
+        <span id="loc-badge">حي النصر مربع 26</span>
+        <span class="safe-tag" id="safezone-tag" style="display:none;">منطقة آمنة</span>
+        <span id="hud-clock">15:30</span>
+      </div>
+      <div class="gta-radar-frame" id="open-map-btn" title="اضغط لفتح خريطة GTA [Start / Tab]">
+        <canvas id="minimap" width="196" height="118"></canvas>
+      </div>
+      <div class="gta-bars-row">
+        <div class="gta-bar-track gta-hp-t"><div class="b-fl" id="hp-bar"></div></div>
+        <div class="gta-bar-track gta-arm-t"><div class="b-fl" id="arm-bar"></div></div>
+        <div class="gta-bar-track gta-ts-t"><div class="b-fl" id="ts-bar"></div></div>
+      </div>
+    </div>
+
+    <div class="gta-obj-strip">
+      <span class="gta-obj-ch" id="chapter-badge">المهمة 1/15</span>
+      <span class="gta-obj-txt" id="obj-text">أحضر جالوني الوقود لتشغيل مولّد منزلك</span>
+      <span class="gta-obj-dist" id="dist-badge">الهدف: 0م</span>
     </div>
   </div>
 
@@ -141,49 +121,123 @@
     </div>
   </div>
 
-  <!-- Mission Board & Safe House Upgrades Modal -->
-  <div id="mission-modal">
-    <div class="shop-card" style="max-width:740px;">
-      <div class="shop-head">
-        <div>
-          <div class="shop-title">لوحة المهمات وإدارة المنزل الآمن</div>
-          <div class="shop-sub">اختر مهمة جانبية إضافية أو طوّر منزلك وحوش النيل بالكاش بوينت</div>
+  <!-- ==================== UNIFIED GTA V PAUSE MENU (PLAYSTATION START / TAB / ESC) ==================== -->
+  <div id="gta-pause-modal" style="display:none;">
+    <div class="gta-pause-shell">
+      <div class="gta-pause-header">
+        <div class="gta-pause-brand">
+          <span class="gta-pause-logo">الأصداء: الخرطوم 00:00</span>
+          <span class="rank-pill" id="rank-badge">رتبة 1 • ناجي حي النصر</span>
+          <span class="gta-status-chip" id="weather-badge">سماء صافية</span>
+          <span class="gta-status-chip" id="fps-badge">60 FPS</span>
         </div>
-        <div class="shop-head-r">
+        <div class="gta-pause-head-r">
           <span class="cash-pill cash-lg"><b id="mis-cash">150</b> CP</span>
-          <button class="btn-sec btn-auto" id="close-mission-modal" type="button">عودة</button>
+          <span style="display:none;" id="shop-cash">150</span>
+          <button class="btn-sec btn-auto" id="close-pause-btn" type="button">استئناف اللعب [Start / ○]</button>
         </div>
       </div>
-      <div class="mis-section-title">المهمة الرئيسية الحالية</div>
-      <div id="main-mission-card" class="active-mis-card"></div>
 
-      <div class="mis-section-title">نشاطات العالم المفتوح (سباقات، تاكسي، عقود صيد، إنزال جوي)</div>
-      <div id="activities-grid" class="shop-grid" style="grid-template-columns:repeat(2,1fr);margin-bottom:10px;"></div>
+      <div class="gta-pause-tabs" id="gta-pause-tabs">
+        <span class="gta-bumper-hint">L1</span>
+        <button class="gta-tab active" data-gtab="map" id="gtab-btn-map" type="button">الخريطة والمسار GPS</button>
+        <button class="gta-tab" data-gtab="missions" id="open-missions-btn" type="button">المهمات والنشاطات</button>
+        <button class="gta-tab" data-gtab="shop" id="open-shop-btn" type="button">المتجر والتسليح</button>
+        <button class="gta-tab" data-gtab="settings" id="gtab-btn-settings" type="button">الإعدادات والتحكم</button>
+        <span class="gta-bumper-hint">R1</span>
+      </div>
 
-      <div class="mis-section-title">مهمات جانبية في شوارع الخرطوم الكبرى (15 مهمة)</div>
-      <div id="side-missions-grid" class="shop-grid" style="grid-template-columns:repeat(2,1fr);"></div>
+      <div class="gta-tab-pane active" id="gtab-map">
+        <div class="gta-map-toolbar">
+          <div class="gta-map-route-info" id="gps-route-readout">اضغط على أي مكان في الخريطة (أو حرّك العصا واضغط ✕) لحساب مسار GPS على الشوارع</div>
+          <div class="gta-map-actions">
+            <button class="hud-btn alt" id="btn-map-zoom-in" type="button">تقريب +</button>
+            <button class="hud-btn alt" id="btn-map-zoom-out" type="button">تبعيد -</button>
+            <button class="hud-btn alt" id="btn-map-center" type="button">موقعي</button>
+            <button class="hud-btn" id="btn-fast-travel-home" type="button">انتقال للمنزل</button>
+            <button class="btn-sec btn-auto" id="btn-clear-pin" type="button">مسح المسار [□]</button>
+          </div>
+        </div>
+        <div class="gta-map-stage">
+          <canvas id="full-map-canvas" width="880" height="470"></canvas>
+        </div>
+        <div class="ft-hubs-bar">
+          <span>التنقل السريع:</span>
+          <button class="hud-btn alt ft-hub-btn" data-hub="home" type="button">حي النصر (منزلك)</button>
+          <button class="hud-btn alt ft-hub-btn" data-hub="nile" type="button">شارع النيل</button>
+          <button class="hud-btn alt ft-hub-btn" data-hub="airport" type="button">مطار الخرطوم</button>
+          <button class="hud-btn alt ft-hub-btn" data-hub="saha" type="button">الساحة الخضراء</button>
+          <button class="hud-btn alt ft-hub-btn" data-hub="soba" type="button">سوبا شرق</button>
+          <button class="hud-btn alt ft-hub-btn" data-hub="bahri" type="button">الخرطوم بحري</button>
+          <button class="hud-btn alt ft-hub-btn" data-hub="sitteen" type="button">شارع الستين / المعمورة</button>
+          <button class="hud-btn alt ft-hub-btn" data-hub="safia" type="button">الصافية وكافوري</button>
+          <button class="hud-btn alt ft-hub-btn" data-hub="omd" type="button">أم درمان / الإستاد</button>
+          <button class="hud-btn alt ft-hub-btn" data-hub="mohandeseen" type="button">حي المهندسين</button>
+        </div>
+      </div>
 
-      <div class="mis-section-title">تطوير المنزل الآمن (الحوش والغرفة)</div>
-      <div id="house-upgrades-grid" class="shop-grid" style="grid-template-columns:repeat(2,1fr);"></div>
+      <div class="gta-tab-pane" id="gtab-missions">
+        <div class="mis-section-title">المهمة الرئيسية الحالية</div>
+        <div id="main-mission-card" class="active-mis-card"></div>
+
+        <div class="mis-section-title">نشاطات العالم المفتوح (سباقات، تاكسي، عقود صيد، إنزال جوي)</div>
+        <div id="activities-grid" class="shop-grid" style="grid-template-columns:repeat(2,1fr);margin-bottom:10px;"></div>
+
+        <div class="mis-section-title">مهمات جانبية ومهمات داخلية سينمائية (18 مهمة)</div>
+        <div id="side-missions-grid" class="shop-grid" style="grid-template-columns:repeat(2,1fr);"></div>
+
+        <div class="mis-section-title">تطوير المنزل الآمن (الحوش والغرفة)</div>
+        <div id="house-upgrades-grid" class="shop-grid" style="grid-template-columns:repeat(2,1fr);"></div>
+      </div>
+
+      <div class="gta-tab-pane" id="gtab-shop">
+        <div class="shop-sub" style="margin-bottom:8px;">ذراع البليستيشن: الأسهم للتنقل بين الأسلحة • ✕ شراء أو تجهيز • L1/R1 لتبديل التبويبات</div>
+        <div class="shop-grid" id="shop-grid"></div>
+      </div>
+
+      <div class="gta-tab-pane" id="gtab-settings">
+        <div class="gta-settings-grid">
+          <div class="gta-set-card">
+            <div class="mis-section-title" style="margin-top:0;">جودة الرسوميات والأداء</div>
+            <div class="row" style="gap:6px;margin-top:8px;">
+              <button class="q-btn" id="pq-fast" type="button">أداء 60fps</button>
+              <button class="q-btn sel" id="pq-high" type="button">HD سينمائي</button>
+              <button class="q-btn" id="pq-ultra" type="button">Ultra ظلال</button>
+            </div>
+            <div class="mis-section-title" style="margin-top:14px;">خيارات اللعب والصوت</div>
+            <div class="gta-set-btns">
+              <button class="hud-btn alt" id="cam-hud-btn" type="button">تبديل المنظور (1st / 3rd)</button>
+              <button class="hud-btn alt" id="ts-hud-btn" type="button">تفعيل شق الزمن الكوشي [T]</button>
+              <button class="hud-btn alt" id="mic-hud-btn" type="button">الدردشة الصوتية</button>
+              <button class="hud-btn alt on-pill" id="vo-hud-btn" type="button">صوت الراديو العربي</button>
+              <button class="hud-btn alt" id="fs-btn" type="button">ملء الشاشة</button>
+              <button class="hud-btn pad-btn" id="pad-hud-badge" type="button">إعدادات وبرمجة ذراع البليستيشن</button>
+            </div>
+          </div>
+
+          <div class="gta-set-card">
+            <div class="mis-section-title" style="margin-top:0;">إحصائيات الرحلة في الخرطوم الكبرى</div>
+            <div class="gta-stats-list">
+              <div class="gta-stat-row"><span>الأعداء المقضي عليهم</span><b id="c-kills">0</b></div>
+              <div class="gta-stat-row"><span>التسجيلات الصوتية المكتشفة</span><b id="c-notes">0/12</b></div>
+              <div class="gta-stat-row"><span>الاتجاه الحالي</span><b id="compass-dir">شمال • 000°</b></div>
+              <div class="gta-stat-row" style="display:none;"><span id="compass-scale"></span></div>
+            </div>
+            <div class="mis-section-title" style="margin-top:14px;">أزرار ذراع البليستيشن (نظام GTA V)</div>
+            <div class="shop-sub" style="line-height:1.7;">
+              <b>Start / Options</b>: فتح قائمة GTA والخريطة • <b>L1 / R1</b>: التنقل بين التبويبات<br/>
+              <b>العصا اليسرى + ✕</b>: تحديد مسار GPS على الخريطة • <b>□</b>: مسح المسار • <b>L2 / R2</b>: تقريب وتبعيد الخريطة
+            </div>
+          </div>
+        </div>
+      </div>
     </div>
   </div>
 
-  <!-- Tactical Cashpoint Armory Shop -->
-  <div id="shop-modal">
-    <div class="shop-card">
-      <div class="shop-head">
-        <div>
-          <div class="shop-title">مخزن التسليح والكاش بوينت</div>
-          <div class="shop-sub">ذراع سوني: الأسهم للتنقل • ✕ شراء/تجهيز • ○ إغلاق</div>
-        </div>
-        <div class="shop-head-r">
-          <span class="cash-pill cash-lg"><b id="shop-cash">150</b> CP</span>
-          <button class="btn-sec btn-auto" id="close-shop-btn" type="button">عودة</button>
-        </div>
-      </div>
-      <div class="shop-grid" id="shop-grid"></div>
-    </div>
-  </div>
+  <!-- Hidden compatibility stubs for legacy modal IDs -->
+  <div id="mission-modal" style="display:none;"><button id="close-mission-modal" type="button"></button></div>
+  <div id="shop-modal" style="display:none;"><button id="close-shop-btn" type="button"></button></div>
+  <div id="map-modal" style="display:none;"><button id="close-map-modal" type="button"></button></div>
 
   <!-- Story Cassette Modal -->
   <div id="note-modal">
@@ -346,7 +400,7 @@
         <div class="menu-brand">
           <img src="/icons/icon-192.png" alt="الأصداء" class="brand-icon" />
           <div>
-            <div class="badge">الخرطوم الكبرى V22 • 27 حياً • 5 مبانٍ مفتوحة للدخول • شارع الستين والمعمورة وكافوري والمهندسين</div>
+            <div class="badge">الخرطوم الكبرى V24 • سيارات حقيقية وأصوات محركات واقعية • خريطة GTA ومسار GPS • واجهة نظيفة</div>
             <h1 class="game-title">الأصداء: الخرطوم 00:00</h1>
           </div>
         </div>
@@ -407,37 +461,6 @@
         <button class="btn-sec btn-auto" id="close-lb-modal" type="button">إغلاق</button>
       </div>
       <div id="lb-list" class="lb-list"></div>
-    </div>
-  </div>
-
-  <!-- AAA Interactive Metropolitan Tactical GPS Map Modal -->
-  <div id="map-modal">
-    <div class="shop-card map-card" style="max-width:780px;">
-      <div class="shop-head">
-        <div>
-          <div class="shop-title">الخريطة التكتيكية GPS — شرق النيل، الخرطوم، توتي، وأم درمان</div>
-          <div class="shop-sub">اضغط على أي موقع في الخريطة لتثبيت علامة GPS صفراء • الأزرق: المهمة • الأخضر: منزلك وشريكك • الأصفر: المركبات</div>
-        </div>
-        <div class="shop-head-r">
-          <button class="hud-btn" id="btn-fast-travel-home" type="button">انتقال للمنزل الآمن</button>
-          <button class="btn-sec btn-auto" id="btn-clear-pin" type="button">مسح العلامة</button>
-          <button class="btn-sec btn-auto" id="close-map-modal" type="button">إغلاق [Tab / Esc]</button>
-        </div>
-      </div>
-      <canvas id="full-map-canvas" width="740" height="460" style="width:100%;height:auto;border-radius:8px;border:1px solid rgba(212,168,83,0.45);display:block;cursor:crosshair;"></canvas>
-      <div class="ft-hubs-bar">
-        <span>التنقل السريع:</span>
-        <button class="hud-btn alt ft-hub-btn" data-hub="home" type="button">حي النصر (منزلك)</button>
-        <button class="hud-btn alt ft-hub-btn" data-hub="nile" type="button">شارع النيل</button>
-        <button class="hud-btn alt ft-hub-btn" data-hub="airport" type="button">مطار الخرطوم</button>
-        <button class="hud-btn alt ft-hub-btn" data-hub="saha" type="button">الساحة الخضراء</button>
-        <button class="hud-btn alt ft-hub-btn" data-hub="soba" type="button">سوبا شرق</button>
-        <button class="hud-btn alt ft-hub-btn" data-hub="bahri" type="button">الخرطوم بحري</button>
-        <button class="hud-btn alt ft-hub-btn" data-hub="sitteen" type="button">شارع الستين / المعمورة</button>
-        <button class="hud-btn alt ft-hub-btn" data-hub="safia" type="button">الصافية وكافوري</button>
-        <button class="hud-btn alt ft-hub-btn" data-hub="omd" type="button">أم درمان / الإستاد</button>
-        <button class="hud-btn alt ft-hub-btn" data-hub="mohandeseen" type="button">حي المهندسين</button>
-      </div>
     </div>
   </div>
 

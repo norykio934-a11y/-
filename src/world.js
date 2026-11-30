@@ -248,13 +248,33 @@ export function buildKhartoumWorld(scene, physics, tex, isMobile = false) {
   const uniGroup = new THREE.Group();
   const uniCornice = new THREE.Mesh(new THREE.BoxGeometry(12.2, 1.0, 59.5), uniTrimMat);
   uniCornice.position.set(58.2, 14.3, 61);
-  const uniPediment = new THREE.Mesh(new THREE.ConeGeometry(5.5, 4.2, 4), uniMat);
-  uniPediment.rotation.y = Math.PI / 4;
-  uniPediment.position.set(55.5, 16.6, 61);
-  const uniClock = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.1, 0.3, 14), uniTrimMat);
-  uniClock.rotation.z = Math.PI / 2;
-  uniClock.position.set(53.4, 15.6, 61);
-  uniGroup.add(uniCornice, uniPediment, uniClock);
+  // Authentic University of Khartoum Sloped Red-Brick Roof + Iconic Central Clock Tower & Belfry Cupola!
+  const uniRoofPitch = new THREE.Mesh(new THREE.CylinderGeometry(3.2, 7.6, 58, 4), new THREE.MeshStandardMaterial({ color: 0x7c2d12, roughness: 0.85 }));
+  uniRoofPitch.rotation.x = Math.PI / 2;
+  uniRoofPitch.rotation.y = Math.PI / 4;
+  uniRoofPitch.scale.set(1.0, 1.0, 0.45);
+  uniRoofPitch.position.set(59, 15.8, 61);
+
+  const clockTower = new THREE.Group();
+  clockTower.position.set(56.5, 14, 61);
+  const ctShaft = new THREE.Mesh(new THREE.BoxGeometry(5.2, 9.5, 5.2), uniMat); ctShaft.position.y = 4.75;
+  const ctCornice = new THREE.Mesh(new THREE.BoxGeometry(5.8, 0.6, 5.8), uniTrimMat); ctCornice.position.y = 9.6;
+  const ctCupola = new THREE.Mesh(new THREE.SphereGeometry(2.3, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.55), uniTrimMat); ctCupola.position.y = 9.9;
+  const ctSpire = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.16, 3.2, 6), new THREE.MeshBasicMaterial({ color: 0xffc857 })); ctSpire.position.y = 13.4;
+  const faceMat = new THREE.MeshBasicMaterial({ color: 0xfefce8 });
+  const rimMatC = new THREE.MeshBasicMaterial({ color: 0x1e293b });
+  [[-2.68, 0], [2.68, 0], [0, -2.68], [0, 2.68]].forEach(([fx, fz]) => {
+    const cf = new THREE.Mesh(new THREE.CircleGeometry(1.15, 16), faceMat);
+    cf.position.set(fx, 6.2, fz);
+    if (fx !== 0) cf.rotation.y = fx < 0 ? -Math.PI / 2 : Math.PI / 2;
+    else if (fz < 0) cf.rotation.y = Math.PI;
+    const hand = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.85, 0.04), rimMatC);
+    hand.position.set(0, 0.22, 0.03);
+    cf.add(hand);
+    clockTower.add(cf);
+  });
+  clockTower.add(ctShaft, ctCornice, ctCupola, ctSpire);
+  uniGroup.add(uniCornice, uniRoofPitch, clockTower);
   // Classical Two-Story Bawaki (Arched Colonnade Piers along West Campus Facade!)
   const pierInst = new THREE.InstancedMesh(new THREE.BoxGeometry(1.2, 13.6, 1.0), uniTrimMat, 12);
   const archInst = new THREE.InstancedMesh(new THREE.TorusGeometry(2.1, 0.35, 6, 12, Math.PI), uniTrimMat, 22);
@@ -406,16 +426,29 @@ export function buildKhartoumWorld(scene, physics, tex, isMobile = false) {
   lobbyRim.position.set(0, 5.6, 13.5);
   burj.add(podium1, podium2, lobbyCanopy, lobbyRim);
 
+  // Authentic Corinthia Hotel (برج الفاتح) Horizontal Floor Bands + Criss-Crossing Steel Diagrid Fins & Golden Crown!
   const ribMat = new THREE.MeshBasicMaterial({ color: 0xffc452 });
-  for (let y = 12; y <= 76; y += 7.5) {
-    const rf = Math.sin(((y + 10) / 104) * Math.PI);
-    if (rf < 0.2) continue;
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(17.8 * rf, 0.28, 8, 28), ribMat);
+  const diagMat = new THREE.MeshStandardMaterial({ color: 0xd9a84e, metalness: 0.92, roughness: 0.18 });
+  for (let y = 12; y <= 82; y += 6.5) {
+    const rf = Math.sin(((y + 8) / 104) * Math.PI);
+    if (rf < 0.18) continue;
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(17.9 * rf, 0.26, 8, 28), ribMat);
     ring.rotation.x = Math.PI / 2;
     ring.scale.set(1.06, 0.56, 1);
     ring.position.y = y;
     burj.add(ring);
   }
+  for (let i = 0; i < 10; i++) {
+    const ang = (i / 10) * Math.PI * 2;
+    const fin = new THREE.Mesh(new THREE.TorusGeometry(18.0, 0.28, 6, 26), diagMat);
+    fin.scale.set(1.06, 3.3, 0.56);
+    fin.position.y = 35;
+    fin.rotation.y = ang;
+    burj.add(fin);
+  }
+  const burjSpire = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.55, 14, 8), diagMat);
+  burjSpire.position.y = 95;
+  burj.add(burjSpire);
   addGlowSprite(burj, tex.glowGold, 26, 0, 92, 0);
   scene.add(burj);
   physics.addBox(-32, -256, 22, 16);
@@ -616,9 +649,20 @@ export function buildKhartoumWorld(scene, physics, tex, isMobile = false) {
   const mahdiDome = new THREE.Mesh(new THREE.ConeGeometry(8.4, 18.5, 12), mahdiSilver); mahdiDome.position.y = 23.0;
   const mahdiRing = new THREE.Mesh(new THREE.TorusGeometry(8.6, 0.32, 6, 16), new THREE.MeshBasicMaterial({ color: 0xffc857 }));
   mahdiRing.rotation.x = Math.PI / 2; mahdiRing.position.y = 14.0;
-  const mahdiFinial = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.24, 4.2, 6), new THREE.MeshBasicMaterial({ color: 0xffc857 }));
-  mahdiFinial.position.y = 33.8;
-  mahdi.add(mahdiBase, mahdiOct, mahdiDome, mahdiRing, mahdiFinial);
+  const mahdiParapet = new THREE.Mesh(new THREE.BoxGeometry(18.6, 0.85, 18.6), mahdiWhite);
+  mahdiParapet.position.y = 9.7;
+  const winDark = new THREE.MeshBasicMaterial({ color: 0x1e2530 });
+  [-4.6, 0, 4.6].forEach((wz) => {
+    const wArch = new THREE.Mesh(new THREE.BoxGeometry(0.3, 3.2, 1.8), winDark);
+    wArch.position.set(9.05, 5.2, wz);
+    mahdi.add(wArch);
+  });
+  const goldFinMat = new THREE.MeshBasicMaterial({ color: 0xffc857 });
+  const mahdiFinial = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.22, 4.8, 6), goldFinMat); mahdiFinial.position.y = 34.0;
+  const mOrb1 = new THREE.Mesh(new THREE.SphereGeometry(0.62, 10, 10), goldFinMat); mOrb1.position.y = 32.8;
+  const mOrb2 = new THREE.Mesh(new THREE.SphereGeometry(0.45, 10, 10), goldFinMat); mOrb2.position.y = 34.1;
+  const mOrb3 = new THREE.Mesh(new THREE.SphereGeometry(0.32, 10, 10), goldFinMat); mOrb3.position.y = 35.1;
+  mahdi.add(mahdiBase, mahdiParapet, mahdiOct, mahdiDome, mahdiRing, mahdiFinial, mOrb1, mOrb2, mOrb3);
   addGlowSprite(mahdi, tex.glowGold, 15, 0, 35.5, 0);
   scene.add(mahdi);
 
@@ -1025,7 +1069,7 @@ export function buildKhartoumWorld(scene, physics, tex, isMobile = false) {
   scene.add(s6Sign);
 
   // Souq 6 Perimeter Buildings & Market Stalls (Wide alleys for Hilux driving!)
-  [[190, -72, 8, 76], [270, -72, 8, 76], [202, -114, 26, 8], [258, -114, 26, 8]].forEach(([wx, wz, ww, wd]) => {
+  [[190, -72, 8, 76], [270, -72, 8, 76], [256, -114, 24, 8]].forEach(([wx, wz, ww, wd]) => {
     const w = new THREE.Mesh(new THREE.BoxGeometry(ww, 9, wd), bMat2);
     w.position.set(wx, 4.5, wz);
     scene.add(w);
@@ -1187,32 +1231,32 @@ export function buildKhartoumWorld(scene, physics, tex, isMobile = false) {
 
   // Authentic Afra Mall (عفراء مول — حي الرياض): Stepped Cream & Terracotta Facade + Glass Atrium + Skylight Dome!
   const afraMall = new THREE.Group();
-  afraMall.position.set(-78, 0, 146);
+  afraMall.position.set(-88, 0, 146);
   const afraCream = new THREE.MeshStandardMaterial({ color: 0xece3d0, roughness: 0.65 });
   const afraTerra = new THREE.MeshStandardMaterial({ color: 0xa63a2a, roughness: 0.62 });
-  const afraMain = new THREE.Mesh(new THREE.BoxGeometry(36, 13.5, 24), afraCream); afraMain.position.y = 6.75;
-  const afraBand = new THREE.Mesh(new THREE.BoxGeometry(36.8, 2.2, 24.8), afraTerra); afraBand.position.y = 12.6;
-  const afraAtrium = new THREE.Mesh(new THREE.CylinderGeometry(8.5, 8.5, 11.5, 16, 1, false, -Math.PI * 0.5, Math.PI), expGlassMat);
-  afraAtrium.position.set(0, 5.75, 11.6);
-  const afraSkylight = new THREE.Mesh(new THREE.SphereGeometry(7.2, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.5), expGlassMat);
+  const afraMain = new THREE.Mesh(new THREE.BoxGeometry(32, 13.5, 22), afraCream); afraMain.position.y = 6.75;
+  const afraBand = new THREE.Mesh(new THREE.BoxGeometry(32.8, 2.2, 22.8), afraTerra); afraBand.position.y = 12.6;
+  const afraAtrium = new THREE.Mesh(new THREE.CylinderGeometry(8.0, 8.0, 11.5, 16, 1, false, -Math.PI * 0.5, Math.PI), expGlassMat);
+  afraAtrium.position.set(0, 5.75, 10.6);
+  const afraSkylight = new THREE.Mesh(new THREE.SphereGeometry(6.8, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.5), expGlassMat);
   afraSkylight.position.set(0, 13.5, 0);
   const afraSignTex = makeArabicSignTexture('عفراء مول • AFRA MALL', 'حي الرياض • شارع المشتل', { bg: '#7f1d1d', border: '#fde047', w: 512, h: 140 });
   const afraSign = new THREE.Mesh(new THREE.PlaneGeometry(14.5, 3.6), new THREE.MeshBasicMaterial({ map: afraSignTex }));
-  afraSign.position.set(0, 11.6, 12.6);
+  afraSign.position.set(0, 11.6, 11.6);
   afraMall.add(afraMain, afraBand, afraAtrium, afraSkylight, afraSign);
   addGlowSprite(afraMall, tex.glowGold, 16, 0, 19.5, 6);
   scene.add(afraMall);
-  physics.addBox(-78, 146, 36.5, 24.5);
+  physics.addBox(-88, 146, 32.5, 22.5);
 
   // Batched InstancedMesh for 22 New Buildings across Riyadh, Bahri, Omdurman North & Soba (1 draw call!)
   const villaCoords = [
     [-34, 138, 14, 11, 12], [-34, 176, 14, 12, 12], [-34, 212, 14, 10, 12],
-    [-108, 138, 16, 13, 14], [-108, 182, 16, 11, 14], [-108, 216, 16, 12, 14],
+    [-116, 132, 14, 13, 12], [-108, 182, 14, 11, 12], [-108, 216, 16, 12, 14],
     [152, -138, 20, 13, 18], [152, -184, 22, 15, 18], [254, -148, 18, 14, 20],
-    [254, -206, 18, 16, 20], [154, -296, 20, 14, 18], [254, -298, 20, 13, 18],
+    [254, -206, 18, 16, 20], [154, -280, 20, 14, 18], [254, -278, 20, 13, 18],
     [154, -366, 22, 15, 18], [254, -366, 22, 14, 18],
-    [-248, -216, 16, 10, 14], [-368, -216, 18, 11, 16], [-368, -280, 18, 12, 16],
-    [-368, -356, 18, 11, 16], [-248, -372, 16, 10, 14],
+    [-232, -216, 14, 10, 14], [-368, -216, 18, 11, 16], [-368, -280, 18, 12, 16],
+    [-368, -356, 18, 11, 16], [-232, -372, 14, 10, 14],
     [324, -22, 18, 11, 16], [412, -18, 18, 12, 18], [412, 112, 18, 10, 16]
   ];
   const expBldgInst = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), bMat2, villaCoords.length);
@@ -1339,6 +1383,16 @@ export function buildKhartoumWorld(scene, physics, tex, isMobile = false) {
   const midCircle = new THREE.Mesh(new THREE.RingGeometry(8.2, 8.75, 28), lineMat);
   midCircle.rotation.x = -Math.PI / 2; midCircle.position.set(-308, 0.06, -292);
   scene.add(midLine, midCircle);
+  const goalPostMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.35 });
+  [-330, -254].forEach((gz) => {
+    const pBox = new THREE.Mesh(new THREE.PlaneGeometry(28, 0.45), lineMat);
+    pBox.rotation.x = -Math.PI / 2; pBox.position.set(-308, 0.06, gz < -292 ? gz + 12 : gz - 12);
+    const gL = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 3.2, 6), goalPostMat); gL.position.set(-313, 1.6, gz);
+    const gR = gL.clone(); gR.position.x = -303;
+    const gBar = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 10.2, 6), goalPostMat);
+    gBar.rotation.z = Math.PI / 2; gBar.position.set(-308, 3.2, gz);
+    scene.add(pBox, gL, gR, gBar);
+  });
 
   // Multi-Tiered Sculpted Stadium Stands with Sudanese Blue/Gold Seating & Cantilevered Roof Canopies!
   const seatBlueMat = new THREE.MeshStandardMaterial({ color: 0x1d4ed8, roughness: 0.72 });

@@ -21,7 +21,7 @@ import { TimeShiftManager } from './timeshift.js';
 import { ModelLibrary } from './modelLoader.js';
 import { VolumetricSkyDome, CinematicPipeline } from './graphics.js';
 import { CombatVFX } from './vfx.js';
-import { drawFullCityMap, mapCanvasPointToWorld } from './worldMap.js';
+import { drawFullCityMap, drawGtaMinimap, computeGpsRoute, mapCanvasPointToWorld } from './worldMap.js';
 import { TrafficManager } from './traffic.js';
 import { CarRadio } from './carRadio.js';
 import { SplitScreenPlayer2 } from './splitscreen.js';
@@ -34,6 +34,7 @@ import { STORY_CASSETTES, buildEndingContent } from './story.js';
 import { ActivitiesManager } from './activities.js';
 import { KhartoumRealismManager } from './khartoumRealism.js';
 import { InteriorsAndDistrictsManager } from './interiorsAndDistricts.js';
+import { LivingCityManager } from './livingCity.js';
 
 // ==================== PWA SERVICE WORKER & INSTALL ====================
 let deferredInstallPrompt = null;
@@ -445,8 +446,7 @@ const weapons = createWeaponsCatalog();
 const wpnOrder = ['akm', 'mp5', 'shotgun', 'pkm', 'sniper'];
 let currentWpn = weapons.akm;
 function playWeaponSfx(wpnId, volume = 0.92, pitchVar = 0.035) {
-  if (wpnId === 'mp5') audio.play('akm', { volume: volume * 0.78, rate: 1.38, pitchVar });
-  else if (wpnId === 'pkm') audio.play('akm', { volume: Math.min(1.0, volume * 1.05), rate: 0.76, pitchVar });
+  if (audio.playWeaponShot) audio.playWeaponShot(wpnId, volume, pitchVar);
   else audio.play(wpnId === 'shotgun' || wpnId === 'sniper' ? wpnId : 'akm', { volume, pitchVar });
 }
 const { rig: weaponRig, meshes: wpnMeshes, applyGoldSkin, applyCustomWeaponModel, triggerEquip, triggerShotAnim, triggerLandingDip, updateRig } = buildWeaponRig(camera, textures);
@@ -516,7 +516,7 @@ function spawnPickup(type, pos, { idx = 0, visibleInit = true, customLabel = '' 
     g.add(box, mark);
     addGlowSprite(g, textures.glowGreen, 2.6, 0, 0.1, 0);
     label = 'التقاط صندوق الأدوية الطارئة (توصيل للدكتور طارق)';
-  } else if (type === 'airport_blackbox' || type === 'riyadh_relief' || type === 'shambat_fuel' || type === 'sitteen_supply') {
+  } else if (type === 'airport_blackbox' || type === 'riyadh_relief' || type === 'shambat_fuel' || type === 'sitteen_supply' || type === 'pharmacy_vaccine') {
     const cHex = type === 'airport_blackbox' ? 0xf97316 : (type === 'riyadh_relief' ? 0x22c55e : 0xeab308);
     const box = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.36, 0.44), new THREE.MeshStandardMaterial({ color: cHex, roughness: 0.42, metalness: 0.35 }));
     const band = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.08, 0.46), new THREE.MeshBasicMaterial({ color: 0xffffff }));
@@ -558,6 +558,7 @@ let airportBlackboxCrate = null;
 let riyadhReliefCrate = null;
 let shambatFuelCrate = null;
 let sitteenSupplyCrate = null;
+let pharmacyVaccineCrate = null;
 let uniDecoderItem = null;
 
 function initWorldEntities() {
@@ -576,9 +577,10 @@ function initWorldEntities() {
   omdSupplyCrate       = spawnPickup('omd_supply', new THREE.Vector3(8.5, 0.45, -10), { idx: 0, visibleInit: false });
   eastHospCrate        = spawnPickup('east_hosp_crate', new THREE.Vector3(228.0, 0.45, -60.0), { idx: 0, visibleInit: false });
   airportBlackboxCrate = spawnPickup('airport_blackbox', new THREE.Vector3(84.0, 0.55, 184.0), { idx: 0, visibleInit: false, customLabel: 'التقاط الصندوق الأسود — طائرة الشحن' });
-  riyadhReliefCrate    = spawnPickup('riyadh_relief', new THREE.Vector3(-76.0, 0.55, 164.0), { idx: 0, visibleInit: false, customLabel: 'التقاط طرد الإغاثة — عفراء مول (الرياض)' });
+  riyadhReliefCrate    = spawnPickup('riyadh_relief', new THREE.Vector3(-86.0, 0.55, 162.0), { idx: 0, visibleInit: false, customLabel: 'التقاط طرد الإغاثة — عفراء مول (الرياض)' });
   shambatFuelCrate     = spawnPickup('shambat_fuel', new THREE.Vector3(202.0, 0.55, -338.0), { idx: 0, visibleInit: false, customLabel: 'التقاط شحنة الوقود — شمبات (بحري)' });
-  sitteenSupplyCrate   = spawnPickup('sitteen_supply', new THREE.Vector3(188.0, 0.55, 206.0), { idx: 0, visibleInit: false, customLabel: 'التقاط صندوق تموين شارع الستين' });
+  sitteenSupplyCrate   = spawnPickup('sitteen_supply', new THREE.Vector3(193.5, 0.55, 206.0), { idx: 0, visibleInit: false, customLabel: 'التقاط صندوق تموين شارع الستين' });
+  pharmacyVaccineCrate = spawnPickup('pharmacy_vaccine', new THREE.Vector3(141.0, 0.58, 26.5), { idx: 0, visibleInit: false, customLabel: 'التقاط صندوق اللقاحات الطارئ (داخل صيدلية الفيحاء)' });
 
   // 6 Story Lore Cassettes across all 7 Districts!
   spawnPickup('note', new THREE.Vector3(-6.0, 0.65, -8),      { idx: 0 }); // Nile St
@@ -866,7 +868,8 @@ const coop = new CoopManager(scene, textures, {
         [airportBlackboxCrate, 'side_airport_blackbox'],
         [riyadhReliefCrate, 'side_riyadh_saha'],
         [shambatFuelCrate, 'side_shambat_express'],
-        [sitteenSupplyCrate, 'side_sitteen_express']
+        [sitteenSupplyCrate, 'side_sitteen_express'],
+        [pharmacyVaccineCrate, 'side_indoor_pharmacy']
       ];
       for (const [cr, cid] of crateMap) {
         if (!cr) continue;
@@ -990,6 +993,7 @@ const coop = new CoopManager(scene, textures, {
         if (ev.sideId === 'side_riyadh_saha' && riyadhReliefCrate) { riyadhReliefCrate.collected = true; riyadhReliefCrate.mesh.visible = false; }
         if (ev.sideId === 'side_shambat_express' && shambatFuelCrate) { shambatFuelCrate.collected = true; shambatFuelCrate.mesh.visible = false; }
         if (ev.sideId === 'side_sitteen_express' && sitteenSupplyCrate) { sitteenSupplyCrate.collected = true; sitteenSupplyCrate.mesh.visible = false; }
+        if (ev.sideId === 'side_indoor_pharmacy' && pharmacyVaccineCrate) { pharmacyVaccineCrate.collected = true; pharmacyVaccineCrate.mesh.visible = false; }
         audio.play('cash', { volume: 0.75 });
         showToast(`التقط ${actor} شحنة المهمة الجانبية!`, '#86efac');
         updateSideMissionPill();
@@ -1006,7 +1010,7 @@ const coop = new CoopManager(scene, textures, {
     } else if (ev.type === 'side_fail') {
       if (state.activeSide) {
         state.activeSide = null;
-        for (const cr of [medDeliveryCrate, omdSupplyCrate, eastHospCrate, airportBlackboxCrate, riyadhReliefCrate, shambatFuelCrate, sitteenSupplyCrate]) {
+        for (const cr of [medDeliveryCrate, omdSupplyCrate, eastHospCrate, airportBlackboxCrate, riyadhReliefCrate, shambatFuelCrate, sitteenSupplyCrate, pharmacyVaccineCrate]) {
           if (cr) { cr.collected = true; cr.mesh.visible = false; }
         }
         updateSideMissionPill();
@@ -1126,6 +1130,15 @@ const coop = new CoopManager(scene, textures, {
 coop.attachVoice(voice);
 
 // ==================== AAA OPEN-WORLD ACTIVITIES ENGINE (RACES, AIRDROPS, BOUNTIES, TAXI, RANKS!) ====================
+const livingCity = new LivingCityManager(scene, physics, textures, monsters, audio, isTouch, {
+  addCash: (amt, reason) => addCash(amt, reason),
+  addXp: (amt) => activities.addXp(amt),
+  showToast: (txt, col) => showToast(txt, col),
+  showSub: (sp, tx, dur, radio) => showSub(sp, tx, dur, radio),
+  isAuthHost: () => (!coop.connected || coop.isHost),
+  onMonstersChanged: () => { if (coop.connected && coop.isHost) coop.sendMonstersSnapshot(monsters.serializeSnapshot()); }
+});
+
 const activities = new ActivitiesManager(scene, textures, physics, monsters, audio, {
   addCash: (amt, reason) => addCash(amt, reason),
   showToast: (txt, col) => showToast(txt, col),
@@ -1287,10 +1300,64 @@ function showMissionPassedBanner(title, rewardCp) {
   bannerTimer = setTimeout(() => el.classList.remove('show'), 4200);
 }
 
+// ==================== GTA V REAL ROAD GPS ENGINE + 3D WORLD PATH RIBBON ====================
+let activeGpsRoute = { points: [], distance: 0 };
+let lastGpsCalcTime = -10;
+const gpsLineGeo = new THREE.BufferGeometry();
+const gpsLineMat = new THREE.LineBasicMaterial({ color: 0xe879f9, transparent: true, opacity: 0.92 });
+const gpsLine3D = new THREE.Line(gpsLineGeo, gpsLineMat);
+gpsLine3D.visible = false;
+gpsLine3D.frustumCulled = false;
+scene.add(gpsLine3D);
+
+function refreshGpsRoute(force = false) {
+  const nowSec = clock ? clock.getElapsedTime() : 0;
+  if (!force && nowSec - lastGpsCalcTime < 0.35) return activeGpsRoute;
+  lastGpsCalcTime = nowSec;
+
+  const focus = vehicles.activeVehicle ? vehicles.activeVehicle.mesh.position : state.pos;
+  const target = state.customWaypoint || activities.getActiveWaypoint() || getActiveObjectivePosition();
+  if (!target) {
+    activeGpsRoute = { points: [], distance: 0 };
+    gpsLine3D.visible = false;
+    return activeGpsRoute;
+  }
+
+  activeGpsRoute = computeGpsRoute(focus, target, physics);
+  if (activeGpsRoute.points && activeGpsRoute.points.length >= 2) {
+    const arr = new Float32Array(activeGpsRoute.points.length * 3);
+    for (let i = 0; i < activeGpsRoute.points.length; i++) {
+      arr[i * 3] = activeGpsRoute.points[i].x;
+      arr[i * 3 + 1] = 0.28;
+      arr[i * 3 + 2] = activeGpsRoute.points[i].z;
+    }
+    gpsLineGeo.setAttribute('position', new THREE.BufferAttribute(arr, 3));
+    gpsLineGeo.computeBoundingSphere();
+    gpsLine3D.visible = (phase === 'play');
+  } else {
+    gpsLine3D.visible = false;
+  }
+  return activeGpsRoute;
+}
+
+// ==================== UNIFIED GTA V PAUSE MENU (PLAYSTATION START / TAB / ESC) ====================
+const GTA_TABS = ['map', 'missions', 'shop', 'settings'];
+let gtaPauseOpen = false;
+let gtaActiveTab = 'map';
+const gtaMapView = { zoom: 1.0, camX: 20, camZ: -8 };
+const gtaMapCursor = { x: 242, z: 10, active: false };
+
+function syncPauseModalFlags() {
+  mapModalOpen = gtaPauseOpen && gtaActiveTab === 'map';
+  missionModalOpen = gtaPauseOpen && gtaActiveTab === 'missions';
+  shopOpen = gtaPauseOpen && gtaActiveTab === 'shop';
+}
+
 function redrawOpenMap() {
   const mapCanvas = document.getElementById('full-map-canvas');
   if (!mapCanvas) return;
   const focus = vehicles.activeVehicle ? vehicles.activeVehicle.mesh.position : state.pos;
+  const route = refreshGpsRoute(true);
   drawFullCityMap(mapCanvas, {
     playerPos: focus,
     playerYaw: state.yaw,
@@ -1302,44 +1369,157 @@ function redrawOpenMap() {
     physics,
     monsters: monsters.monsters,
     activities,
-    interiors
+    interiors,
+    gpsRoute: route,
+    view: gtaMapView,
+    cursorWorld: gtaMapCursor.active ? gtaMapCursor : null
   });
-}
-
-function toggleMapModal(force) {
-  if (phase !== 'play' || noteOpen || state.sleeping) return;
-  mapModalOpen = (typeof force === 'boolean') ? force : !mapModalOpen;
-  if (mapModalOpen) {
-    shopOpen = false;
-    missionModalOpen = false;
-    document.getElementById('shop-modal').style.display = 'none';
-    document.getElementById('mission-modal').style.display = 'none';
-    document.getElementById('map-modal').style.display = 'flex';
-    mouseDown = false; mouseAds = false; touchAds = false; touchFiring = false; state.ads = false;
-    document.exitPointerLock?.();
-    redrawOpenMap();
-  } else {
-    document.getElementById('map-modal').style.display = 'none';
-    if (!isTouch && !gamepad.connected) canvas.requestPointerLock?.();
+  const infoEl = document.getElementById('gps-route-readout');
+  if (infoEl) {
+    if (state.customWaypoint && route.distance > 0) {
+      infoEl.textContent = `🟣 مسار GPS نشط إلى «${physics.getDistrictName(state.customWaypoint.x, state.customWaypoint.z)}» — المسافة على الشوارع: ${route.distance}م`;
+    } else if (route.distance > 0) {
+      infoEl.textContent = `🔵 مسار المهمة النشطة جاهز على الشوارع (${route.distance}م) — اضغط أي مكان لتحديد وجهة خاصة`;
+    } else {
+      infoEl.textContent = 'اضغط على أي مكان في الخريطة (أو حرّك العصا اليسرى واضغط ✕) لحساب مسار GPS على الشوارع';
+    }
   }
 }
 
-document.getElementById('open-map-btn').onclick = () => toggleMapModal();
-document.getElementById('close-map-modal').onclick = () => toggleMapModal(false);
-document.getElementById('map-modal').addEventListener('click', (e) => {
-  if (e.target && e.target.id === 'map-modal') toggleMapModal(false);
+function switchGtaPauseTab(tabName) {
+  if (!GTA_TABS.includes(tabName)) tabName = 'map';
+  gtaActiveTab = tabName;
+  syncPauseModalFlags();
+
+  document.querySelectorAll('.gta-tab').forEach((btn) => {
+    btn.classList.toggle('active', btn.getAttribute('data-gtab') === tabName);
+  });
+  document.querySelectorAll('.gta-tab-pane').forEach((pane) => {
+    pane.classList.toggle('active', pane.id === `gtab-${tabName}`);
+  });
+
+  if (tabName === 'map') {
+    const focus = vehicles.activeVehicle ? vehicles.activeVehicle.mesh.position : state.pos;
+    if (!gtaMapCursor.active) { gtaMapCursor.x = focus.x; gtaMapCursor.z = focus.z; }
+    redrawOpenMap();
+  } else if (tabName === 'missions') {
+    renderMissionModal();
+  } else if (tabName === 'shop') {
+    renderShop();
+  }
+  document.getElementById('mis-cash').textContent = state.cash;
+  document.getElementById('shop-cash').textContent = state.cash;
+}
+
+function openGtaPause(tabName = 'map') {
+  if (phase !== 'play' || noteOpen || state.sleeping) return;
+  gtaPauseOpen = true;
+  document.getElementById('gta-pause-modal').style.display = 'flex';
+  mouseDown = false; mouseAds = false; touchAds = false; touchFiring = false; state.ads = false;
+  document.exitPointerLock?.();
+  const focus = vehicles.activeVehicle ? vehicles.activeVehicle.mesh.position : state.pos;
+  gtaMapCursor.x = focus.x;
+  gtaMapCursor.z = focus.z;
+  gtaMapCursor.active = !!gamepad.connected;
+  switchGtaPauseTab(tabName);
+}
+
+function closeGtaPause() {
+  if (!gtaPauseOpen) return;
+  gtaPauseOpen = false;
+  syncPauseModalFlags();
+  document.getElementById('gta-pause-modal').style.display = 'none';
+  if (!isTouch && !gamepad.connected) canvas.requestPointerLock?.();
+}
+
+function toggleGtaPause(tabName = 'map', force) {
+  if (phase !== 'play' || noteOpen || state.sleeping) return;
+  const wantOpen = (typeof force === 'boolean') ? force : (!gtaPauseOpen || gtaActiveTab !== tabName);
+  if (wantOpen) openGtaPause(tabName);
+  else closeGtaPause();
+}
+
+function toggleMapModal(force) { toggleGtaPause('map', force); }
+
+document.getElementById('open-pause-btn').onclick = () => toggleGtaPause('map');
+document.getElementById('close-pause-btn').onclick = () => closeGtaPause();
+document.getElementById('open-map-btn').onclick = () => toggleGtaPause('map');
+document.getElementById('close-map-modal').onclick = () => closeGtaPause();
+document.getElementById('gta-pause-modal').addEventListener('click', (e) => {
+  if (e.target && e.target.id === 'gta-pause-modal') closeGtaPause();
 });
-document.getElementById('full-map-canvas').addEventListener('click', (e) => {
-  const pt = mapCanvasPointToWorld(e.currentTarget, e.clientX, e.clientY);
+document.querySelectorAll('.gta-tab').forEach((btn) => {
+  btn.onclick = () => { audio.playClick(); switchGtaPauseTab(btn.getAttribute('data-gtab')); };
+});
+
+const fullMapEl = document.getElementById('full-map-canvas');
+let mapDragging = false;
+let mapDragMoved = false;
+let mapDragStartX = 0;
+let mapDragStartY = 0;
+let mapStartCamX = 0;
+let mapStartCamZ = 0;
+
+fullMapEl.addEventListener('mousedown', (e) => {
+  mapDragging = true; mapDragMoved = false;
+  mapDragStartX = e.clientX; mapDragStartY = e.clientY;
+  mapStartCamX = gtaMapView.camX; mapStartCamZ = gtaMapView.camZ;
+});
+window.addEventListener('mousemove', (e) => {
+  if (!mapDragging || !gtaPauseOpen || gtaActiveTab !== 'map') return;
+  const dx = e.clientX - mapDragStartX;
+  const dy = e.clientY - mapDragStartY;
+  if (Math.hypot(dx, dy) > 5) mapDragMoved = true;
+  if (mapDragMoved && gtaMapView.zoom > 1.01) {
+    const rect = fullMapEl.getBoundingClientRect();
+    const spanX = 870 / gtaMapView.zoom;
+    const spanZ = 815 / gtaMapView.zoom;
+    gtaMapView.camX = mapStartCamX - (dx / Math.max(1, rect.width)) * spanX;
+    gtaMapView.camZ = mapStartCamZ - (dy / Math.max(1, rect.height)) * spanZ;
+    redrawOpenMap();
+  }
+});
+window.addEventListener('mouseup', () => { mapDragging = false; });
+
+fullMapEl.addEventListener('wheel', (e) => {
+  e.preventDefault();
+  const delta = e.deltaY < 0 ? 0.3 : -0.3;
+  gtaMapView.zoom = Math.max(1.0, Math.min(3.0, Number((gtaMapView.zoom + delta).toFixed(2))));
+  redrawOpenMap();
+}, { passive: false });
+
+fullMapEl.addEventListener('click', (e) => {
+  if (mapDragMoved) { mapDragMoved = false; return; }
+  const pt = mapCanvasPointToWorld(e.currentTarget, e.clientX, e.clientY, gtaMapView);
   state.customWaypoint = new THREE.Vector3(pt.x, 1.0, pt.z);
+  gtaMapCursor.x = pt.x; gtaMapCursor.z = pt.z; gtaMapCursor.active = true;
   audio.playClick();
-  showToast('تم تثبيت علامة GPS على الخريطة', '#fde047');
+  const rt = refreshGpsRoute(true);
+  showToast(`تم تحديد مسار GPS (${rt.distance}م) إلى ${physics.getDistrictName(pt.x, pt.z)}`, '#f0abfc');
   redrawOpenMap();
 });
+
+document.getElementById('btn-map-zoom-in').onclick = () => {
+  gtaMapView.zoom = Math.min(3.0, Number((gtaMapView.zoom + 0.4).toFixed(2)));
+  redrawOpenMap();
+};
+document.getElementById('btn-map-zoom-out').onclick = () => {
+  gtaMapView.zoom = Math.max(1.0, Number((gtaMapView.zoom - 0.4).toFixed(2)));
+  redrawOpenMap();
+};
+document.getElementById('btn-map-center').onclick = () => {
+  const focus = vehicles.activeVehicle ? vehicles.activeVehicle.mesh.position : state.pos;
+  gtaMapView.camX = focus.x; gtaMapView.camZ = focus.z;
+  gtaMapView.zoom = Math.max(1.6, gtaMapView.zoom);
+  gtaMapCursor.x = focus.x; gtaMapCursor.z = focus.z;
+  redrawOpenMap();
+};
 document.getElementById('btn-clear-pin').onclick = () => {
   state.customWaypoint = null;
   audio.playClick();
+  refreshGpsRoute(true);
   redrawOpenMap();
+  showToast('تم مسح مسار GPS المخصص', '#cbd5e1');
 };
 const FAST_TRAVEL_HUBS = {
   home:    { name: 'منزلك الآمن — حي النصر م26', pos: () => safeHouse.getSpawnPos(), yaw: Math.PI / 2, reqOmd: false },
@@ -1752,6 +1932,26 @@ function startSideMission(sideId, broadcast = true) {
       });
     }
     showSub('مهمة جانبية — برج الإذاعة بالمهندسين', 'اقضوا على 8 من الأصداء المهاجمة لبرج الإذاعة والتلفزيون بحي المهندسين!', 5600, true);
+  } else if (sideId === 'side_indoor_lab') {
+    state.activeSide = { id: sideId, timer: 0, kills: 0, goal: 6 };
+    if (isAuthHost) {
+      [[34,71],[28,68],[40,68],[30,62],[38,62],[34,56]].forEach(([mx,mz], i) => {
+        monsters.spawn(i % 2 === 0 ? 'mimic' : 'stalker', mx, mz);
+      });
+    }
+    showSub('مهمة داخلية — مختبر جامعة الخرطوم', 'ادخل مختبر الفيزياء المفتوح بجامعة الخرطوم ودافع عن المدخل ضد 6 من الأصداء!', 5800, true);
+  } else if (sideId === 'side_indoor_pharmacy') {
+    state.activeSide = { id: sideId, timer: 85.0, hasCrate: false };
+    if (pharmacyVaccineCrate) { pharmacyVaccineCrate.collected = false; pharmacyVaccineCrate.mesh.visible = true; }
+    showSub('مهمة داخلية — صيدلية الفيحاء', 'ادخل داخل صيدلية وعيادة الفيحاء لالتقاط صندوق اللقاحات وأوصله سريعاً لمستشفى شرق النيل!', 5800, true);
+  } else if (sideId === 'side_indoor_workshop') {
+    state.activeSide = { id: sideId, timer: 0, kills: 0, goal: 7 };
+    if (isAuthHost) {
+      [[190,206],[190,198],[190,214],[182,202],[182,212],[186,192],[186,220]].forEach(([mx,mz], i) => {
+        monsters.spawn(i === 0 ? 'impostor' : (i % 2 === 0 ? 'mimic' : 'stalker'), mx, mz);
+      });
+    }
+    showSub('مهمة داخلية — كمين ورشة شارع الستين', 'توجه إلى ورشة وتصفيح شارع الستين وتصدَّ لكمين 7 من الأصداء أمام بوابة الورشة!', 5800, true);
   }
   if (coop.connected && coop.isHost) coop.sendMonstersSnapshot(monsters.serializeSnapshot());
   if (broadcast) broadcastStoryEvent({ type: 'side_start', sideId, by: getPlayerName() });
@@ -1800,6 +2000,13 @@ function updateSideMissionPill() {
     pill.textContent = `تطهير الصافية وكافوري: ${state.activeSide.kills}/${state.activeSide.goal}`;
   } else if (state.activeSide.id === 'side_clear_mohandeseen') {
     pill.textContent = `تأمين برج الإذاعة بالمهندسين: ${state.activeSide.kills}/${state.activeSide.goal}`;
+  } else if (state.activeSide.id === 'side_indoor_lab') {
+    pill.textContent = `الدفاع عن مختبر الجامعة: ${state.activeSide.kills}/${state.activeSide.goal}`;
+  } else if (state.activeSide.id === 'side_indoor_pharmacy') {
+    const step = state.activeSide.hasCrate ? 'أوصل اللقاحات لمستشفى شرق النيل' : 'ادخل صيدلية الفيحاء والتقط اللقاحات';
+    pill.textContent = `مهمة داخلية: ${step} (${Math.ceil(state.activeSide.timer)}ث)`;
+  } else if (state.activeSide.id === 'side_indoor_workshop') {
+    pill.textContent = `كمين ورشة شارع الستين: ${state.activeSide.kills}/${state.activeSide.goal}`;
   }
 }
 
@@ -1911,20 +2118,7 @@ function renderMissionModal() {
   });
 }
 
-function toggleMissionModal(force) {
-  if (phase !== 'play' || noteOpen || state.sleeping) return;
-  missionModalOpen = (typeof force === 'boolean') ? force : !missionModalOpen;
-  document.getElementById('mission-modal').style.display = missionModalOpen ? 'flex' : 'none';
-  if (missionModalOpen) {
-    shopOpen = false;
-    document.getElementById('shop-modal').style.display = 'none';
-    mouseDown = false; mouseAds = false; touchAds = false; touchFiring = false; state.ads = false;
-    document.exitPointerLock?.();
-    renderMissionModal();
-  } else if (!isTouch && !gamepad.connected) {
-    canvas.requestPointerLock?.();
-  }
-}
+function toggleMissionModal(force) { toggleGtaPause('missions', force); }
 
 // ==================== ENDLESS MODE & TUTI SIEGE ====================
 function startEndlessWave(waveNum) {
@@ -2090,13 +2284,12 @@ function startDawnCutscene(broadcast = true) {
   document.getElementById('scope-overlay').style.display = 'none';
   document.getElementById('touch-controls').style.display = 'none';
   document.getElementById('interact-prompt').style.display = 'none';
-  document.getElementById('shop-modal').style.display = 'none';
-  document.getElementById('mission-modal').style.display = 'none';
-  document.getElementById('map-modal').style.display = 'none';
+  closeGtaPause();
   document.getElementById('garage-modal').style.display = 'none';
   document.getElementById('bed-hud').style.display = 'none';
   document.getElementById('race-pill').style.display = 'none';
   const apC = document.getElementById('activity-pill'); if (apC) apC.style.display = 'none';
+  const ppC = document.getElementById('pursuit-pill'); if (ppC) ppC.style.display = 'none';
   weaponRig.visible = false;
   playerAvatar.root.visible = false;
 
@@ -2343,9 +2536,11 @@ function updateWaypointAndLocation() {
     document.getElementById('safezone-tag').style.display = inHome ? 'inline-block' : 'none';
   }
 
-  if (state.customWaypoint && Math.hypot(state.customWaypoint.x - focusPos.x, state.customWaypoint.z - focusPos.z) < 7.0) {
+  if (state.customWaypoint && Math.hypot(state.customWaypoint.x - focusPos.x, state.customWaypoint.z - focusPos.z) < 9.5) {
     state.customWaypoint = null;
-    showToast('وصلت إلى علامة GPS المحددة', '#86efac');
+    refreshGpsRoute(true);
+    audio.play('cash', { volume: 0.55 });
+    showToast('وصلت إلى وجهتك المحددة على GPS!', '#f0abfc');
   }
   const actWp = activities.getActiveWaypoint();
   const wp = state.customWaypoint || actWp || getActiveObjectivePosition();
@@ -2356,8 +2551,9 @@ function updateWaypointAndLocation() {
       worldRefs.waypointBeam.position.set(wp.x, 21, wp.z);
       worldRefs.waypointBeam.material.color.setHex(actWp ? 0xf472b6 : (state.customWaypoint ? 0xf59e0b : (state.mission === 4 ? 0x4ade80 : 0x38bdf8)));
     }
-    const distM = Math.round(Math.hypot(wp.x - focusPos.x, wp.z - focusPos.z));
-    const distTxt = `الهدف: ${distM}م`;
+    const gpsR = refreshGpsRoute(false);
+    const distM = (gpsR && gpsR.distance > 0) ? gpsR.distance : Math.round(Math.hypot(wp.x - focusPos.x, wp.z - focusPos.z));
+    const distTxt = state.customWaypoint ? `GPS: ${distM}م` : `الهدف: ${distM}م`;
     if (distTxt !== _lastDistTxt) {
       _lastDistTxt = distTxt;
       document.getElementById('dist-badge').textContent = distTxt;
@@ -2377,7 +2573,8 @@ function updatePerkBadgesUI() {
 
 function updateHUD() {
   document.getElementById('cash-val').textContent = state.cash;
-  document.getElementById('c-notes').textContent = `${state.notes}/8`;
+  document.getElementById('mis-cash').textContent = state.cash;
+  document.getElementById('c-notes').textContent = `${state.notes}/12`;
   document.getElementById('c-kills').textContent = state.kills;
   document.getElementById('c-nades').textContent = state.nades;
   document.getElementById('c-meds').textContent = state.meds;
@@ -2575,7 +2772,9 @@ function handleMonsterDamageUI(monster, killed, isHead, enragedNow = false, wasR
     side_clear_bahri:       [440, 'تطهير المنطقة الصناعية — بحري'],
     side_clear_soba:        [400, 'حماية محطة كهرباء سوبا شرق'],
     side_clear_safia:       [460, 'تطهير حدائق كافوري والصافية'],
-    side_clear_mohandeseen: [480, 'تأمين برج الإذاعة — حي المهندسين']
+    side_clear_mohandeseen: [480, 'تأمين برج الإذاعة — حي المهندسين'],
+    side_indoor_lab:        [480, 'الدفاع عن مختبر جامعة الخرطوم'],
+    side_indoor_workshop:   [520, 'كمين ورشة شارع الستين']
   };
   if (state.activeSide && clearSideMeta[state.activeSide.id]) {
     state.activeSide.kills++;
@@ -2862,22 +3061,7 @@ function renderShop() {
   });
 }
 
-function toggleShop(force) {
-  if (phase !== 'play' || noteOpen || state.sleeping) return;
-  shopOpen = (typeof force === 'boolean') ? force : !shopOpen;
-  document.getElementById('shop-modal').style.display = shopOpen ? 'flex' : 'none';
-  if (shopOpen) {
-    missionModalOpen = false;
-    mapModalOpen = false;
-    document.getElementById('mission-modal').style.display = 'none';
-    document.getElementById('map-modal').style.display = 'none';
-    mouseDown = false; mouseAds = false; touchAds = false; touchFiring = false; state.ads = false;
-    document.exitPointerLock?.();
-    renderShop();
-  } else if (!isTouch && !gamepad.connected) {
-    canvas.requestPointerLock?.();
-  }
-}
+function toggleShop(force) { toggleGtaPause('shop', force); }
 
 function closeLoreNote() {
   noteOpen = false;
@@ -3272,6 +3456,15 @@ function collectPickup(p) {
       broadcastStoryEvent({ type: 'side_crate', sideId: 'side_sitteen_express', by: getPlayerName() });
       audio.play('cash', { volume: 0.78 });
       showToast('التقطت صندوق التموين — أسرع إلى مسجد المعمورة!', '#38bdf8');
+      updateSideMissionPill();
+    }
+  } else if (p.type === 'pharmacy_vaccine') {
+    p.collected = true; p.mesh.visible = false;
+    if (state.activeSide && state.activeSide.id === 'side_indoor_pharmacy') {
+      state.activeSide.hasCrate = true;
+      broadcastStoryEvent({ type: 'side_crate', sideId: 'side_indoor_pharmacy', by: getPlayerName() });
+      audio.play('cash', { volume: 0.8 });
+      showToast('التقطت صندوق اللقاحات من الصيدلية — أسرع لمستشفى شرق النيل!', '#4ade80');
       updateSideMissionPill();
     }
   } else if (p.type === 'airport_radar') {
@@ -3738,92 +3931,37 @@ const mapCtx = mapC.getContext('2d');
 let lastMap = 0;
 
 function drawMinimap(elapsed) {
-  if (elapsed - lastMap < (isTouch ? 0.22 : 0.1)) return;
+  if (elapsed - lastMap < (isTouch ? 0.16 : 0.08)) return;
   lastMap = elapsed;
-  mapCtx.clearRect(0, 0, 96, 96);
-  mapCtx.fillStyle = timeShift.active ? 'rgba(32, 22, 4, 0.92)' : 'rgba(8, 12, 16, 0.92)';
-  mapCtx.fillRect(0, 0, 96, 96);
-  mapCtx.strokeStyle = 'rgba(200, 154, 73, 0.3)';
-  mapCtx.lineWidth = 1;
-  mapCtx.beginPath();
-  mapCtx.arc(48, 48, 22, 0, Math.PI * 2);
-  mapCtx.arc(48, 48, 42, 0, Math.PI * 2);
-  mapCtx.stroke();
-
-  const sY = Math.sin(state.yaw);
-  const cY = Math.cos(state.yaw);
-  const sc = 0.72;
-  const toRadar = (wx, wz) => {
-    const dx = wx - state.pos.x;
-    const dz = wz - state.pos.z;
-    return { x: 48 + (dx * cY - dz * sY) * sc, y: 48 + (dx * sY + dz * cY) * sc };
-  };
-  const dot = (wx, wz, col, r, clampEdge = false) => {
-    const p = toRadar(wx, wz);
-    const d = Math.hypot(p.x - 48, p.y - 48);
-    if (d > 42) {
-      if (!clampEdge) return;
-      p.x = 48 + ((p.x - 48) / d) * 41;
-      p.y = 48 + ((p.y - 48) / d) * 41;
-    }
-    mapCtx.fillStyle = col;
-    mapCtx.beginPath();
-    mapCtx.arc(p.x, p.y, r, 0, Math.PI * 2);
-    mapCtx.fill();
-  };
-
-  // Safe House Marker (Green Home Square)
-  const shP = safeHouse.getCourtyardPos();
-  const hp = toRadar(shP.x, shP.z);
-  if (Math.hypot(hp.x - 48, hp.y - 48) <= 42) {
-    mapCtx.fillStyle = '#22c55e';
-    mapCtx.fillRect(hp.x - 3.5, hp.y - 3.5, 7, 7);
-  }
-
-  for (const v of vehicles.vehicles) {
-    if (v === vehicles.activeVehicle) continue;
-    const p = toRadar(v.mesh.position.x, v.mesh.position.z);
-    if (Math.hypot(p.x - 48, p.y - 48) <= 42) {
-      mapCtx.fillStyle = '#e5c37e';
-      mapCtx.fillRect(p.x - 2.5, p.y - 2.5, 5, 5);
-    }
-  }
-
-  const wp = activities.getActiveWaypoint() || getActiveObjectivePosition();
-  if (wp) dot(wp.x, wp.z, activities.getActiveWaypoint() ? '#f472b6' : '#38bdf8', 4.6, true);
-  if (activities.airdrop && activities.airdrop.active) {
-    dot(activities.airdrop.pos.x, activities.airdrop.pos.z, '#facc15', 4.2, true);
-  }
-
-  if (coop.connected) {
-    for (const fp of coop.getAllFriendPositions()) {
-      dot(fp.pos.x, fp.pos.z, '#4ade80', 3.8, true);
-    }
-  }
-
-  for (const m of monsters.monsters) {
-    if (!m.dead) dot(m.mesh.position.x, m.mesh.position.z, m.kind === 'boss' ? '#ff0044' : '#ef4444', m.kind === 'boss' ? 4.8 : 2.5, false);
-  }
-  mapCtx.fillStyle = '#fff';
-  mapCtx.beginPath();
-  mapCtx.moveTo(48, 43);
-  mapCtx.lineTo(44, 51);
-  mapCtx.lineTo(52, 51);
-  mapCtx.closePath();
-  mapCtx.fill();
+  const focus = vehicles.activeVehicle ? vehicles.activeVehicle.mesh.position : state.pos;
+  drawGtaMinimap(mapC, {
+    playerPos: focus,
+    playerYaw: state.yaw,
+    physics,
+    safeHousePos: safeHouse.getCourtyardPos(),
+    vehicles: vehicles.vehicles.filter((v) => v !== vehicles.activeVehicle),
+    monsters: monsters.monsters,
+    objectivePos: activities.getActiveWaypoint() || getActiveObjectivePosition(),
+    customWaypoint: state.customWaypoint,
+    airdropPos: (activities.airdrop && activities.airdrop.active) ? activities.airdrop.pos : null,
+    allFriends: coop.connected ? coop.getAllFriendPositions() : [],
+    interiors,
+    gpsRoute: activeGpsRoute,
+    timeShiftActive: timeShift.active
+  });
 }
 
 // ==================== QUALITY, START & END ====================
 function setQuality(mode) {
-  document.getElementById('q-fast').classList.toggle('sel', mode === 'fast');
-  document.getElementById('q-high').classList.toggle('sel', mode === 'high');
-  document.getElementById('q-ultra').classList.toggle('sel', mode === 'ultra');
+  ['q-fast', 'pq-fast'].forEach((id) => document.getElementById(id)?.classList.toggle('sel', mode === 'fast'));
+  ['q-high', 'pq-high'].forEach((id) => document.getElementById(id)?.classList.toggle('sel', mode === 'high'));
+  ['q-ultra', 'pq-ultra'].forEach((id) => document.getElementById(id)?.classList.toggle('sel', mode === 'ultra'));
   gfx.setQuality(mode, flashlight);
 }
 
-document.getElementById('q-fast').onclick = () => setQuality('fast');
-document.getElementById('q-high').onclick = () => setQuality('high');
-document.getElementById('q-ultra').onclick = () => setQuality('ultra');
+['q-fast', 'pq-fast'].forEach((id) => { const el = document.getElementById(id); if (el) el.onclick = () => setQuality('fast'); });
+['q-high', 'pq-high'].forEach((id) => { const el = document.getElementById(id); if (el) el.onclick = () => setQuality('high'); });
+['q-ultra', 'pq-ultra'].forEach((id) => { const el = document.getElementById(id); if (el) el.onclick = () => setQuality('ultra'); });
 
 function startGame(mode = 'story', enableSplit = false) {
   gameMode = mode;
@@ -3903,13 +4041,12 @@ function triggerEnd(win) {
   document.getElementById('crosshair-wrap').style.display = 'none';
   document.getElementById('scope-overlay').style.display = 'none';
   document.getElementById('interact-prompt').style.display = 'none';
-  document.getElementById('shop-modal').style.display = 'none';
-  document.getElementById('mission-modal').style.display = 'none';
-  document.getElementById('map-modal').style.display = 'none';
+  closeGtaPause();
   document.getElementById('garage-modal').style.display = 'none';
   document.getElementById('bed-hud').style.display = 'none';
   document.getElementById('race-pill').style.display = 'none';
   const apE = document.getElementById('activity-pill'); if (apE) apE.style.display = 'none';
+  const ppE = document.getElementById('pursuit-pill'); if (ppE) ppE.style.display = 'none';
   document.getElementById('note-modal').style.display = 'none';
   document.getElementById('end-screen').style.display = 'flex';
 
@@ -3956,10 +4093,8 @@ document.getElementById('btn-play').onclick = () => { clearStorySave(); startGam
 document.getElementById('btn-splitscreen').onclick = () => { clearStorySave(); startGame('story', true); };
 document.getElementById('btn-endless').onclick = () => startGame('endless', false);
 document.getElementById('btn-retry').onclick = () => location.reload();
-document.getElementById('open-shop-btn').onclick = () => toggleShop(true);
-document.getElementById('close-shop-btn').onclick = () => toggleShop(false);
-document.getElementById('open-missions-btn').onclick = () => toggleMissionModal(true);
-document.getElementById('close-mission-modal').onclick = () => toggleMissionModal(false);
+document.getElementById('close-shop-btn').onclick = () => closeGtaPause();
+document.getElementById('close-mission-modal').onclick = () => closeGtaPause();
 document.getElementById('ts-hud-btn').onclick = () => timeShift.toggle();
 document.getElementById('cam-hud-btn').onclick = toggleCameraPerspective;
 document.getElementById('mic-hud-btn').onclick = () => voice.toggleMic(coop.peer, coop.remotePeerId);
@@ -4001,12 +4136,16 @@ window.addEventListener('keydown', (e) => {
   keys[e.code] = true;
   if (phase !== 'play' || padModalOpen || state.sleeping) return;
   if (noteOpen) { if (e.code === 'KeyE' || e.code === 'Escape' || e.code === 'Space') closeLoreNote(); return; }
-  if (e.code === 'Tab') { e.preventDefault(); toggleMapModal(); return; }
-  if (mapModalOpen) { if (e.code === 'Escape') toggleMapModal(false); return; }
-  if (e.code === 'KeyM') { toggleMissionModal(); return; }
-  if (missionModalOpen) { if (e.code === 'Escape') toggleMissionModal(false); return; }
-  if (e.code === 'KeyB') { toggleShop(); return; }
-  if (shopOpen) { if (e.code === 'Escape') toggleShop(false); return; }
+  if (e.code === 'Tab') { e.preventDefault(); toggleGtaPause('map'); return; }
+  if (e.code === 'Escape') {
+    if (gtaPauseOpen) closeGtaPause();
+    else if (garageModalOpen) toggleGarageModal(false);
+    else openGtaPause('map');
+    return;
+  }
+  if (e.code === 'KeyM') { toggleGtaPause('missions'); return; }
+  if (e.code === 'KeyB') { toggleGtaPause('shop'); return; }
+  if (gtaPauseOpen) return;
   if (e.code === 'KeyT') { timeShift.toggle(); return; }
   if (e.code === 'KeyP') { toggleCameraPerspective(); return; }
   if (garageModalOpen) { if (e.code === 'Escape') toggleGarageModal(false); return; }
@@ -4038,7 +4177,7 @@ window.addEventListener('keyup', (e) => { keys[e.code] = false; });
 
 canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 canvas.addEventListener('mousedown', (e) => {
-  if (phase !== 'play' || shopOpen || noteOpen || missionModalOpen || mapModalOpen || garageModalOpen || padModalOpen || state.sleeping || isTouch) return;
+  if (phase !== 'play' || gtaPauseOpen || shopOpen || noteOpen || missionModalOpen || mapModalOpen || garageModalOpen || padModalOpen || state.sleeping || isTouch) return;
   if (document.pointerLockElement !== canvas) canvas.requestPointerLock?.();
   if (vehicles.activeVehicle) return;
   if (e.button === 0) { mouseDown = true; fireWeapon(); }
@@ -4049,7 +4188,7 @@ window.addEventListener('mouseup', (e) => {
   if (e.button === 2) { mouseAds = false; state.ads = touchAds; }
 });
 window.addEventListener('mousemove', (e) => {
-  if (document.pointerLockElement === canvas && phase === 'play' && !shopOpen && !noteOpen && !missionModalOpen && !mapModalOpen && !garageModalOpen && !padModalOpen && !state.sleeping) {
+  if (document.pointerLockElement === canvas && phase === 'play' && !gtaPauseOpen && !shopOpen && !noteOpen && !missionModalOpen && !mapModalOpen && !garageModalOpen && !padModalOpen && !state.sleeping) {
     if (vehicles.activeVehicle) {
       state.driveCamOffset = THREE.MathUtils.clamp(state.driveCamOffset - e.movementX * 0.0025, -1.2, 1.2);
       return;
@@ -4185,14 +4324,56 @@ function animate() {
       if (state.sleeping && pad.back) cancelSleep();
       else if (noteOpen && (pad.confirm || pad.back)) closeLoreNote();
       else if (garageModalOpen && pad.back) toggleGarageModal(false);
-      else if (mapModalOpen && pad.back) toggleMapModal(false);
-      else if (missionModalOpen && pad.back) toggleMissionModal(false);
-      else if (pad.shopToggle) toggleShop();
-      else if (shopOpen) {
-        if (pad.back) toggleShop(false);
-        else if (pad.dpadRight || pad.dash) { const n = Math.max(1, shopCatalogActions.length); shopFocusIdx = (shopFocusIdx + 1) % n; renderShop(); }
-        else if (pad.dpadLeft || pad.swapWeapon) { const n = Math.max(1, shopCatalogActions.length); shopFocusIdx = (shopFocusIdx + n - 1) % n; renderShop(); }
-        else if (pad.confirm && shopCatalogActions[shopFocusIdx]) shopCatalogActions[shopFocusIdx]();
+      else if (pad.startMenu) {
+        if (gtaPauseOpen) closeGtaPause();
+        else openGtaPause('map');
+      } else if (gtaPauseOpen) {
+        if (pad.back) {
+          closeGtaPause();
+        } else if (pad.r1Tab) {
+          const idx = (GTA_TABS.indexOf(gtaActiveTab) + 1) % GTA_TABS.length;
+          audio.playClick();
+          switchGtaPauseTab(GTA_TABS[idx]);
+        } else if (pad.l1Tab) {
+          const idx = (GTA_TABS.indexOf(gtaActiveTab) + GTA_TABS.length - 1) % GTA_TABS.length;
+          audio.playClick();
+          switchGtaPauseTab(GTA_TABS[idx]);
+        } else if (gtaActiveTab === 'map') {
+          let dirty = false;
+          if (Math.abs(pad.moveX) > 0.12 || Math.abs(pad.moveY) > 0.12) {
+            const curSpd = (360 / gtaMapView.zoom) * dt;
+            gtaMapCursor.active = true;
+            gtaMapCursor.x = Math.max(-410, Math.min(445, gtaMapCursor.x + pad.moveX * curSpd));
+            gtaMapCursor.z = Math.max(-410, Math.min(395, gtaMapCursor.z + pad.moveY * curSpd));
+            if (gtaMapView.zoom > 1.05) {
+              gtaMapView.camX = THREE.MathUtils.lerp(gtaMapView.camX, gtaMapCursor.x, dt * 6);
+              gtaMapView.camZ = THREE.MathUtils.lerp(gtaMapView.camZ, gtaMapCursor.z, dt * 6);
+            }
+            dirty = true;
+          }
+          if (pad.r2Held) { gtaMapView.zoom = Math.min(3.0, gtaMapView.zoom + 1.4 * dt); dirty = true; }
+          if (pad.l2Held) { gtaMapView.zoom = Math.max(1.0, gtaMapView.zoom - 1.4 * dt); dirty = true; }
+          if (pad.confirm) {
+            state.customWaypoint = new THREE.Vector3(gtaMapCursor.x, 1.0, gtaMapCursor.z);
+            audio.playClick();
+            const rt = refreshGpsRoute(true);
+            showToast(`تم تحديد مسار GPS (${rt.distance}م) إلى ${physics.getDistrictName(gtaMapCursor.x, gtaMapCursor.z)}`, '#f0abfc');
+            dirty = true;
+          } else if (pad.jump) {
+            state.customWaypoint = null;
+            audio.playClick();
+            refreshGpsRoute(true);
+            showToast('تم مسح مسار GPS المخصص', '#cbd5e1');
+            dirty = true;
+          } else if (pad.interact) {
+            fastTravelTo('home');
+          }
+          if (dirty) redrawOpenMap();
+        } else if (gtaActiveTab === 'shop') {
+          if (pad.dpadRight || pad.dpadDown) { const n = Math.max(1, shopCatalogActions.length); shopFocusIdx = (shopFocusIdx + 1) % n; renderShop(); }
+          else if (pad.dpadLeft || pad.dpadUp) { const n = Math.max(1, shopCatalogActions.length); shopFocusIdx = (shopFocusIdx + n - 1) % n; renderShop(); }
+          else if (pad.confirm && shopCatalogActions[shopFocusIdx]) shopCatalogActions[shopFocusIdx]();
+        }
       }
     }
   }
@@ -4239,7 +4420,7 @@ function animate() {
     const fFocus = vehicles.activeVehicle ? vehicles.activeVehicle.mesh.position : state.pos;
     coop.update(dt, fFocus);
     // Keep sending position heartbeat even while modals are open!
-    if (shopOpen || noteOpen || missionModalOpen || mapModalOpen || garageModalOpen || padModalOpen || state.sleeping) {
+    if (gtaPauseOpen || shopOpen || noteOpen || missionModalOpen || mapModalOpen || garageModalOpen || padModalOpen || state.sleeping) {
       const activeV = vehicles.activeVehicle || vehicles.gunnerVehicle;
       coop.sendTransform(elapsed, state.pos, state.yaw, state.flashOn, state.hp, state.maxHp, state.kills, state.cash, state.downed, !!activeV, state.crouch, getPlayerName(), activeV ? activeV.id : -1, !!vehicles.gunnerVehicle);
     }
@@ -4261,7 +4442,7 @@ function animate() {
     if (state.sleepAnimTimer <= 0) executeMorningWakeup(false);
   }
 
-  if (phase === 'play' && !shopOpen && !noteOpen && !missionModalOpen && !mapModalOpen && !garageModalOpen && !padModalOpen && !state.sleeping) {
+  if (phase === 'play' && !gtaPauseOpen && !shopOpen && !noteOpen && !missionModalOpen && !mapModalOpen && !garageModalOpen && !padModalOpen && !state.sleeping) {
     // 1. Always update remote vehicles FIRST (even if local player drives another car!)
     vehicles.updateRemoteVehicles(dt);
 
@@ -4285,7 +4466,7 @@ function animate() {
     }
 
     // Side Mission Timed Delivery Countdowns + Auto-Deliveries for Expansion Side Missions!
-    const timedSides = ['side_med_delivery', 'side_omd_supply', 'side_east_hosp', 'side_airport_blackbox', 'side_riyadh_saha', 'side_shambat_express', 'side_sitteen_express'];
+    const timedSides = ['side_med_delivery', 'side_omd_supply', 'side_east_hosp', 'side_airport_blackbox', 'side_riyadh_saha', 'side_shambat_express', 'side_sitteen_express', 'side_indoor_pharmacy'];
     if (state.activeSide && timedSides.includes(state.activeSide.id)) {
       state.activeSide.timer -= dt;
       const sSec = Math.ceil(state.activeSide.timer);
@@ -4306,11 +4487,14 @@ function animate() {
         } else if (state.activeSide.id === 'side_sitteen_express' && Math.hypot(focusPos.x - 272, focusPos.z - 272) < 12.0) {
           completeSideMission(380, 'توصيل شارع الستين إلى المعمورة');
           showSub('مسجد المعمورة', 'وصل التموين في وقته من شارع الستين — بارك الله فيك!', 4800, true);
+        } else if (state.activeSide.id === 'side_indoor_pharmacy' && Math.hypot(focusPos.x - 164.0, focusPos.z - (-12.5)) < 9.5) {
+          completeSideMission(420, 'إنقاذ لقاحات صيدلية الفيحاء');
+          showSub('د. نوال — مستشفى شرق النيل', 'وصلت اللقاحات الطارئة من صيدلية الفيحاء في الوقت المناسب!', 4800, true);
         }
       }
       if (state.activeSide && state.activeSide.timer <= 0 && (!coop.connected || coop.isHost)) {
         state.activeSide = null;
-        for (const cr of [medDeliveryCrate, omdSupplyCrate, eastHospCrate, airportBlackboxCrate, riyadhReliefCrate, shambatFuelCrate, sitteenSupplyCrate]) {
+        for (const cr of [medDeliveryCrate, omdSupplyCrate, eastHospCrate, airportBlackboxCrate, riyadhReliefCrate, shambatFuelCrate, sitteenSupplyCrate, pharmacyVaccineCrate]) {
           if (cr) { cr.collected = true; cr.mesh.visible = false; }
         }
         updateSideMissionPill();
@@ -4339,6 +4523,7 @@ function animate() {
     // Update Living Street Citizens + Mission 2 Rescue Escort (Salem)!
     // Open-World Activities Tick (Races, Taxi, Airdrops, Speed Traps & Drift Combo!)
     activities.update(dt, elapsed, focusPos, vehicles.activeVehicle, !!(keys['Space'] || (pad && pad.handbrakeHeld)));
+    livingCity.update(dt, elapsed, focusPos, isNightNow, vehicles.activeVehicle, safeHouse);
 
     // Mission 14 Grand Return Race Countdown (120s across bridges to Al-Mugran!)
     if (gameMode === 'story' && state.mission === 14 && state.raceTimer > 0) {

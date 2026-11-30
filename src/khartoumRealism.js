@@ -222,13 +222,18 @@ export class KhartoumRealismManager {
     terrace.position.y = 1.0;
     const plinth = new THREE.Mesh(new THREE.CylinderGeometry(20, 22, 2.2, 16), this.mats.whiteMarble);
     plinth.position.y = 3.5;
-    // Iconic White Geodesic / Ribbed Seashell Dome
-    const domeShell = new THREE.Mesh(
-      new THREE.SphereGeometry(17.5, 24, 14, 0, Math.PI * 2, 0, Math.PI * 0.52),
-      this.mats.whiteMarble
-    );
-    domeShell.position.y = 4.2;
-    nilin.add(terrace, plinth, domeShell);
+    // Authentic Al-Nilin Mosque Faceted Silver-White Geodesic Seashell Dome!
+    const geodesicMat = new THREE.MeshStandardMaterial({
+      color: 0xf1f5f9, roughness: 0.28, metalness: 0.42, flatShading: true
+    });
+    const domeShell = new THREE.Mesh(new THREE.IcosahedronGeometry(17.6, 2), geodesicMat);
+    domeShell.scale.set(1.0, 0.92, 1.0);
+    domeShell.position.y = 4.4;
+    const baseCollar = new THREE.Mesh(new THREE.CylinderGeometry(18.6, 20.5, 4.4, 24), this.mats.whiteMarble);
+    baseCollar.position.y = 2.6;
+    const portico = new THREE.Mesh(new THREE.BoxGeometry(8.5, 5.2, 6.2), this.mats.whiteMarble);
+    portico.position.set(17.5, 3.8, 0);
+    nilin.add(terrace, plinth, baseCollar, domeShell, portico);
 
     // 16 Sculpted Arched White Shell Ribs radiating across the Dome!
     for (let i = 0; i < 16; i++) {
@@ -269,7 +274,16 @@ export class KhartoumRealismManager {
       band.position.set(t * 2.2, 14.1 + i * 7.2, 0);
       ntc.add(band);
     }
-    const ntcCrown = new THREE.Mesh(new THREE.TorusGeometry(5.8, 0.35, 6, 20), this.mats.cyanAccent);
+    [-1, 1].forEach((side) => {
+      const spine = new THREE.Mesh(new THREE.BoxGeometry(1.1, 61, 1.8), this.mats.whiteMarble);
+      spine.position.set(1.1 + side * 6.8, 37.5, 0);
+      spine.rotation.z = side * 0.045;
+      ntc.add(spine);
+    });
+    const skyDeck = new THREE.Mesh(new THREE.CylinderGeometry(7.2, 6.4, 2.2, 16), this.mats.whiteMarble);
+    skyDeck.position.set(2.2, 66.8, 0);
+    ntc.add(skyDeck);
+    const ntcCrown = new THREE.Mesh(new THREE.TorusGeometry(6.8, 0.38, 6, 20), this.mats.cyanAccent);
     ntcCrown.rotation.x = Math.PI / 2; ntcCrown.position.set(2.2, 68.5, 0);
     const ntcMast = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.45, 16, 8), this.mats.silverSteel);
     ntcMast.position.set(2.2, 76, 0);
@@ -301,14 +315,32 @@ export class KhartoumRealismManager {
     fHall.add(colInst);
     this.scene.add(fHall);
 
-    // 4. REPUBLICAN PALACE & AL-WAHA SKYLINE SILHOUETTE (القصر الجمهوري وبرج الواحة — visible from Nile Street!)
+    // 4. AUTHENTIC REPUBLICAN PALACE (القصر الجمهوري — Two-Story Arched Colonnade + Portico + Sudanese Flag!)
     const palace = new THREE.Group();
     palace.position.set(-26, 0, -78);
-    const pBase = new THREE.Mesh(new THREE.BoxGeometry(16, 11, 38), this.mats.whiteMarble); pBase.position.y = 5.5;
-    const pRoof = new THREE.Mesh(new THREE.BoxGeometry(17.5, 1.4, 40), this.mats.creamStone); pRoof.position.y = 11.6;
-    const pDome = new THREE.Mesh(new THREE.SphereGeometry(4.5, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.55), this.mats.whiteMarble); pDome.position.y = 12.2;
-    const pFlagPole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.12, 9, 6), this.mats.silverSteel); pFlagPole.position.set(6, 16.5, 0);
-    palace.add(pBase, pRoof, pDome, pFlagPole);
+    const pTerrace = new THREE.Mesh(new THREE.BoxGeometry(20, 1.6, 44), this.mats.creamStone); pTerrace.position.y = 0.8;
+    const pBase = new THREE.Mesh(new THREE.BoxGeometry(15, 11.2, 38), this.mats.whiteMarble); pBase.position.y = 6.4;
+    const pRoof = new THREE.Mesh(new THREE.BoxGeometry(17.6, 1.2, 40.5), this.mats.creamStone); pRoof.position.y = 12.4;
+    const pPortico = new THREE.Mesh(new THREE.BoxGeometry(4.2, 11.5, 12), this.mats.whiteMarble); pPortico.position.set(8.6, 6.4, 0);
+    const pPed = new THREE.Mesh(new THREE.ConeGeometry(6.8, 3.6, 4), this.mats.whiteMarble);
+    pPed.rotation.y = Math.PI / 4; pPed.scale.set(0.45, 1, 1); pPed.position.set(8.6, 14.0, 0);
+    const pDome = new THREE.Mesh(new THREE.SphereGeometry(4.4, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.55), this.mats.whiteMarble); pDome.position.y = 13.0;
+    const pFlagPole = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.14, 10.5, 6), this.mats.silverSteel); pFlagPole.position.set(8.6, 18.8, 0);
+    const flagC = document.createElement('canvas'); flagC.width = 192; flagC.height = 96;
+    const fctx = flagC.getContext('2d');
+    fctx.fillStyle = '#d21034'; fctx.fillRect(0, 0, 192, 32);
+    fctx.fillStyle = '#ffffff'; fctx.fillRect(0, 32, 192, 32);
+    fctx.fillStyle = '#000000'; fctx.fillRect(0, 64, 192, 32);
+    fctx.fillStyle = '#007229'; fctx.beginPath(); fctx.moveTo(0, 0); fctx.lineTo(68, 48); fctx.lineTo(0, 96); fctx.closePath(); fctx.fill();
+    const flagTex = new THREE.CanvasTexture(flagC); flagTex.colorSpace = THREE.SRGBColorSpace;
+    const flagMesh = new THREE.Mesh(new THREE.PlaneGeometry(4.8, 2.4), new THREE.MeshBasicMaterial({ map: flagTex, side: THREE.DoubleSide }));
+    flagMesh.position.set(8.6, 22.4, 2.45); flagMesh.rotation.y = Math.PI / 2;
+    for (let pz = -17; pz <= 17; pz += 4.25) {
+      const col = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.32, 11.0, 6), this.mats.whiteMarble);
+      col.position.set(8.2, 6.4, pz);
+      palace.add(col);
+    }
+    palace.add(pTerrace, pBase, pRoof, pPortico, pPed, pDome, pFlagPole, flagMesh);
     this.scene.add(palace);
 
     // Al-Waha Twin Glass Towers (East of Souq Al-Arabi skyline at x=76, z=-88)
@@ -328,8 +360,8 @@ export class KhartoumRealismManager {
       // Al-Nasr Block 26 & Al-Fayhaa neighborhood homes (carefully clear of roads!)
       { x: 196, z: 32,  rotY: Math.PI / 2,  gate: 'green' },
       { x: 258, z: -30, rotY: 0,            gate: 'blue'  },
-      { x: 176, z: -18, rotY: 0,            gate: 'green' },
-      { x: 178, z: 36,  rotY: Math.PI,      gate: 'blue'  },
+      { x: 186, z: -18, rotY: 0,            gate: 'green' },
+      { x: 142, z: 39,  rotY: Math.PI,      gate: 'blue'  },
       // Um Dom / Al-Huda
       { x: 196, z: 76,  rotY: Math.PI / 2,  gate: 'green' },
       { x: 254, z: 92,  rotY: -Math.PI / 2, gate: 'blue'  },
@@ -371,10 +403,10 @@ export class KhartoumRealismManager {
     const apts = [
       // Al-Nasr & Souq 6 commercial blocks
       { x: 256, z: -48, w: 12, h: 15, d: 14, style: 'redbrick' },
-      { x: 258, z: 50,  w: 12, h: 13, d: 12, style: 'plaster'  },
-      // Africa Street flanking Khartoum commercial towers
+      { x: 204, z: 50,  w: 12, h: 13, d: 12, style: 'plaster'  },
+      // Africa Street flanking Khartoum commercial towers (set back cleanly off Burri Rd!)
       { x: -24, z: 108, w: 14, h: 18, d: 16, style: 'redbrick' },
-      { x: 26,  z: 118, w: 14, h: 16, d: 18, style: 'plaster'  },
+      { x: 26,  z: 112, w: 14, h: 16, d: 16, style: 'plaster'  },
       // Bahri Kober commercial blocks
       { x: 166, z: -240, w: 16, h: 17, d: 16, style: 'redbrick' },
       { x: 242, z: -252, w: 16, h: 15, d: 16, style: 'plaster'  }
@@ -409,21 +441,21 @@ export class KhartoumRealismManager {
       [-11.2, 72], [-11.2, 46], [-11.2, 18], [-11.2, -12], [-11.2, -40], [-11.2, -68], [-11.2, -96], [-11.2, -124], [-11.2, -172],
       [14.5, 42], [14.5, 78], [46, 42], [46, 78],
       // Al-Nasr Block 26 & Al-Fayhaa shaded avenues
-      [216, -24], [216, 4], [216, 22], [216, 44], [242, -24], [242, 30], [242, 44],
+      [216, -24], [216, -2], [216, 22], [216, 44], [242, -24], [242, 30], [242, 44],
       [148, -14], [148, 28], [182, -14], [182, 28],
       // Souq 6 & Um Dom
       [204, -44], [252, -44], [204, -96], [252, -96], [204, 68], [248, 68], [204, 108], [248, 108],
       // Africa Street & Airport Boulevard
-      [-11.5, 102], [11.5, 102], [-11.5, 134], [11.5, 134], [-11.5, 174], [-11.5, 212],
-      [26, 242], [68, 242], [114, 242], [150, 242],
-      // Al-Riyadh & Green Square Lush Parkland
+      [-11.5, 102], [11.5, 102], [-11.5, 134], [11.5, 152], [-11.5, 174], [-11.5, 212],
+      [26, 232], [68, 232], [114, 232], [150, 232],
+      // Al-Riyadh & Green Square Lush Parkland (cleanly set back off Obeid Khatim Blvd!)
       [-46, 136], [-46, 166], [-46, 206], [-92, 172], [-92, 206],
-      [-58, 248], [-32, 248], [32, 248], [58, 248], [-58, 298], [-36, 314], [36, 314], [58, 298], [-22, 326], [22, 326],
+      [-58, 264], [-32, 264], [32, 264], [58, 264], [-58, 298], [-36, 314], [36, 314], [58, 298], [-22, 326], [22, 326],
       // Khartoum North / Bahri & Shambat Groves
       [178, -128], [226, -128], [178, -178], [226, -178], [178, -238], [226, -238],
       [178, -286], [226, -286], [178, -322], [226, -322], [178, -366], [226, -366],
       // Soba East Oasis Trees
-      [318, 32], [318, 86], [358, 102], [398, 72], [398, 22],
+      [318, 32], [310, 86], [358, 102], [398, 72], [398, 22],
       // Tuti Island & Omdurman Shade Trees
       [-122, -124], [-146, -124], [-122, -176], [-146, -176],
       [-236, -122], [-274, -122], [-236, -178], [-274, -178],
@@ -553,9 +585,9 @@ export class KhartoumRealismManager {
       { x: 11.8, z: -20,  rotY: -Math.PI / 2, bg: '#7c2d12', awn: 0xd97706, t: 'مطعم فول وطعمية البركة', s: 'فطور سوداني • بوش • شية' },
       { x: 11.8, z: -42,  rotY: -Math.PI / 2, bg: '#0f2d52', awn: 0x2563eb, t: 'مغلق النيلين لمواد البناء', s: 'أسمنت • سيخ • طلاء' },
       { x: 251,  z: -48,  rotY: -Math.PI / 2, bg: '#14532d', awn: 0x16a34a, t: 'بقالة ومركز حي النصر', s: 'زين • سوداني • تموين' },
-      { x: 251,  z: 50,   rotY: -Math.PI / 2, bg: '#581c87', awn: 0x9333ea, t: 'بنشر وغسيل شارع 105', s: 'تغيير زيوت • لستك • تيربو' },
+      { x: 211,  z: 50,   rotY: Math.PI / 2,  bg: '#581c87', awn: 0x9333ea, t: 'بنشر وغسيل شارع 105', s: 'تغيير زيوت • لستك • تيربو' },
       { x: -16.5,z: 108,  rotY: Math.PI / 2,  bg: '#0c4a6e', awn: 0x0284c7, t: 'كافيه شارع أفريقيا', s: 'قهوة جبنة • عصائر طبيعية' },
-      { x: 18.5, z: 118,  rotY: -Math.PI / 2, bg: '#7f1d1d', awn: 0xdc2626, t: 'مخبز الخرطوم الآلي', s: 'رغيف ساخن طوال اليوم' },
+      { x: 18.5, z: 112,  rotY: -Math.PI / 2, bg: '#7f1d1d', awn: 0xdc2626, t: 'مخبز الخرطوم الآلي', s: 'رغيف ساخن طوال اليوم' },
       { x: 175,  z: -240, rotY: Math.PI / 2,  bg: '#1e3a8a', awn: 0x3b82f6, t: 'ورش المنطقة الصناعية — بحري', s: 'قطع غيار هايلوكس ولاندكروزر' }
     ];
 

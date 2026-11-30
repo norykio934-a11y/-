@@ -12,7 +12,7 @@ export const ACTION_DEFS = [
   { key: 'reload',     label: 'تعمير السلاح',          gtaHint: '○ (دائرة)',          wizard: true },
   { key: 'interact',   label: 'التقاط / تفاعل',        gtaHint: '△ (مثلث)',           wizard: true },
   { key: 'swapWeapon', label: 'تبديل السلاح',          gtaHint: 'L1 (أو L2 في PS3)',  wizard: true },
-  { key: 'shopToggle', label: 'فتح المتجر',            gtaHint: 'Options / Start',    wizard: true },
+  { key: 'shopToggle', label: 'قائمة GTA والخريطة',     gtaHint: 'Options / Start',    wizard: true },
   { key: 'dash',       label: 'مراوغة سريعة',          gtaHint: 'R1 (أو R2 في PS3)',  wizard: false },
   { key: 'crouch',     label: 'تسلل وانحناء',          gtaHint: 'L3 (ضغط العصا يسار)', wizard: false },
   { key: 'centerCam',  label: 'تصفير النظر للأمام',    gtaHint: 'R3 (ضغط العصا يمين)', wizard: false },
@@ -518,14 +518,20 @@ export class GamepadManager {
       grenade: jp('grenade'),
       flashlight: jp('flashlight'),
       heal: jp('heal'),
+      dpadUp: jp('heal'),
       dpadLeft: jp('grenade'),
       dpadRight: jp('flashlight'),
       dpadDown: jp('dpadDown'),
       timeshift: jp('timeshift'),
       camToggle: jp('camToggle'),
       shopToggle: jp('shopToggle'),
-      confirm: jp('sprint'),  // Cross (✕) confirms in menus
-      back: jp('reload')      // Circle (○) closes menus
+      startMenu: jp('shopToggle'),
+      l1Tab: rawBtn(bMap.l1) && !this.prevButtons[bMap.l1],
+      r1Tab: rawBtn(bMap.r1) && !this.prevButtons[bMap.r1],
+      l2Held: l2Raw,
+      r2Held: r2Raw,
+      confirm: jp('sprint'),
+      back: jp('reload')
     };
 
     this.prevActions = held;

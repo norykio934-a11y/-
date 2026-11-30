@@ -15,68 +15,106 @@ export class TrafficManager {
     this._spawnCityRoutes();
   }
 
+  _makeBodyGeo(pts2D, width, bevel = 0.09) {
+    const sh = new THREE.Shape();
+    sh.moveTo(pts2D[0][0], pts2D[0][1]);
+    for (let i = 1; i < pts2D.length; i++) sh.lineTo(pts2D[i][0], pts2D[i][1]);
+    sh.closePath();
+    const geo = new THREE.ExtrudeGeometry(sh, {
+      depth: Math.max(0.1, width - bevel * 2),
+      bevelEnabled: true, bevelThickness: bevel, bevelSize: bevel, bevelSegments: 2
+    });
+    geo.translate(0, 0, -(width - bevel * 2) * 0.5);
+    geo.rotateY(-Math.PI / 2);
+    geo.computeVertexNormals();
+    return geo;
+  }
+
   _buildTrafficMesh(kind, colorHex) {
+    if (!this._tGeos) {
+      this._tGeos = {
+        minibus: this._makeBodyGeo([[-2.48, 0.38], [2.46, 0.38], [2.52, 0.85], [2.25, 1.88], [-2.36, 1.88], [-2.50, 0.90]], 1.98, 0.10),
+        amjad:   this._makeBodyGeo([[-1.78, 0.32], [1.76, 0.32], [1.82, 0.72], [1.58, 1.66], [-1.68, 1.66], [-1.80, 0.76]], 1.52, 0.08),
+        sedan:   this._makeBodyGeo([[-2.18, 0.32], [2.18, 0.32], [2.22, 0.62], [2.04, 0.94], [1.05, 1.00], [0.55, 1.48], [-0.95, 1.48], [-1.52, 1.02], [-2.12, 0.96], [-2.20, 0.60]], 1.82, 0.09)
+      };
+    }
+
     const g = new THREE.Group();
-    const paint = new THREE.MeshStandardMaterial({ color: colorHex, roughness: 0.3, metalness: 0.55 });
-    const glass = new THREE.MeshStandardMaterial({ color: 0x0b1626, roughness: 0.08, metalness: 0.92 });
-    const dark = new THREE.MeshStandardMaterial({ color: 0x16181f, roughness: 0.85 });
+    const paint = new THREE.MeshStandardMaterial({ color: colorHex, roughness: 0.22, metalness: 0.62 });
+    const glass = new THREE.MeshStandardMaterial({ color: 0x081524, roughness: 0.06, metalness: 0.96 });
+    const dark = new THREE.MeshStandardMaterial({ color: 0x16181f, roughness: 0.82 });
     const tireMat = new THREE.MeshStandardMaterial({ color: 0x101114, roughness: 0.92 });
+    const rimMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, metalness: 0.9, roughness: 0.2 });
+    const hlMat = new THREE.MeshBasicMaterial({ color: 0xf8fafc });
+    const tlMat = new THREE.MeshBasicMaterial({ color: 0xef4444 });
 
     const wheels = [];
     const lights = [];
 
+    const addWheels = (coords, r, w) => {
+      coords.forEach(([wx, wz]) => {
+        const wg = new THREE.Group(); wg.position.set(wx, r, wz);
+        const t = new THREE.Mesh(new THREE.CylinderGeometry(r, r, w, 12), tireMat); t.rotation.z = Math.PI / 2;
+        const rm = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.58, r * 0.58, w + 0.02, 8), rimMat); rm.rotation.z = Math.PI / 2;
+        wg.add(t, rm); g.add(wg); wheels.push(wg);
+      });
+    };
+
     if (kind === 'minibus') {
-      // Classic Sudanese HiAce Minibus (حافلة المواصلات)
-      const body = new THREE.Mesh(new THREE.BoxGeometry(2.05, 1.45, 5.1), paint);
-      body.position.y = 1.15; body.castShadow = true; body.receiveShadow = true; g.add(body);
-      const stripe = new THREE.Mesh(new THREE.BoxGeometry(2.08, 0.2, 5.12), new THREE.MeshStandardMaterial({ color: 0x1d4ed8, roughness: 0.45 }));
+      const body = new THREE.Mesh(this._tGeos.minibus, paint);
+      body.castShadow = true; body.receiveShadow = true; g.add(body);
+      const stripe = new THREE.Mesh(new THREE.BoxGeometry(2.02, 0.22, 4.96), new THREE.MeshStandardMaterial({ color: 0x1d4ed8, roughness: 0.45 }));
       stripe.position.y = 0.88; g.add(stripe);
-      const windF = new THREE.Mesh(new THREE.PlaneGeometry(1.85, 0.72), glass);
-      windF.position.set(0, 1.45, 2.57); g.add(windF);
-      [-1.04, 1.04].forEach((sx) => {
-        const sw = new THREE.Mesh(new THREE.PlaneGeometry(3.8, 0.56), glass);
-        sw.position.set(sx, 1.45, -0.15); sw.rotation.y = sx > 0 ? Math.PI / 2 : -Math.PI / 2;
-        g.add(sw);
+      const windF = new THREE.Mesh(new THREE.PlaneGeometry(1.76, 0.72), glass);
+      windF.position.set(0, 1.42, 2.40); windF.rotation.x = -0.26; g.add(windF);
+      [-1.01, 1.01].forEach((sx) => {
+        const sw = new THREE.Mesh(new THREE.PlaneGeometry(3.8, 0.54), glass);
+        sw.position.set(sx, 1.44, -0.15); sw.rotation.y = sx > 0 ? Math.PI / 2 : -Math.PI / 2; g.add(sw);
       });
-      [[-0.98, 1.55], [0.98, 1.55], [-0.98, -1.55], [0.98, -1.55]].forEach(([wx, wz]) => {
-        const w = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.38, 0.28, 10), tireMat);
-        w.rotation.z = Math.PI / 2; w.position.set(wx, 0.38, wz); g.add(w); wheels.push(w);
-      });
+      addWheels([[-0.98, 1.52], [0.98, 1.52], [-0.98, -1.52], [0.98, -1.52]], 0.38, 0.28);
       [-0.72, 0.72].forEach((lx) => {
-        lights.push(addGlowSprite(g, this.tex.glowGold, 2.3, lx, 0.82, 2.62));
-        addGlowSprite(g, this.tex.glowRed, 1.35, lx, 0.82, -2.6);
+        const hl = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.16, 0.08), hlMat); hl.position.set(lx, 0.76, 2.52);
+        const tl = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.22, 0.08), tlMat); tl.position.set(lx, 0.80, -2.50);
+        g.add(hl, tl);
+        lights.push(addGlowSprite(g, this.tex.glowGold, 2.3, lx, 0.78, 2.60));
+        addGlowSprite(g, this.tex.glowRed, 1.35, lx, 0.80, -2.58);
       });
     } else if (kind === 'amjad') {
-      // Iconic Sudanese White Amjad Microvan (أمجد)
-      const body = new THREE.Mesh(new THREE.BoxGeometry(1.56, 1.34, 3.65), paint);
-      body.position.y = 1.02; body.castShadow = true; g.add(body);
-      const wind = new THREE.Mesh(new THREE.PlaneGeometry(1.38, 0.6), glass);
-      wind.position.set(0, 1.32, 1.84); g.add(wind);
-      [[-0.74, 1.15], [0.74, 1.15], [-0.74, -1.15], [0.74, -1.15]].forEach(([wx, wz]) => {
-        const w = new THREE.Mesh(new THREE.CylinderGeometry(0.31, 0.31, 0.22, 10), tireMat);
-        w.rotation.z = Math.PI / 2; w.position.set(wx, 0.31, wz); g.add(w); wheels.push(w);
+      const body = new THREE.Mesh(this._tGeos.amjad, paint);
+      body.castShadow = true; g.add(body);
+      const wind = new THREE.Mesh(new THREE.PlaneGeometry(1.36, 0.58), glass);
+      wind.position.set(0, 1.24, 1.72); wind.rotation.x = -0.24; g.add(wind);
+      [-0.77, 0.77].forEach((sx) => {
+        const sw = new THREE.Mesh(new THREE.PlaneGeometry(2.5, 0.46), glass);
+        sw.position.set(sx, 1.24, -0.1); sw.rotation.y = sx > 0 ? Math.PI / 2 : -Math.PI / 2; g.add(sw);
       });
+      addWheels([[-0.74, 1.14], [0.74, 1.14], [-0.74, -1.14], [0.74, -1.14]], 0.31, 0.22);
       [-0.52, 0.52].forEach((lx) => {
-        lights.push(addGlowSprite(g, this.tex.glowGold, 2.0, lx, 0.72, 1.88));
-        addGlowSprite(g, this.tex.glowRed, 1.2, lx, 0.72, -1.86);
+        const hl = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.14, 0.08), hlMat); hl.position.set(lx, 0.68, 1.82);
+        const tl = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.18, 0.08), tlMat); tl.position.set(lx, 0.68, -1.80);
+        g.add(hl, tl);
+        lights.push(addGlowSprite(g, this.tex.glowGold, 2.0, lx, 0.70, 1.88));
+        addGlowSprite(g, this.tex.glowRed, 1.2, lx, 0.70, -1.86);
       });
     } else {
-      // Commuter Sedan (Click / Accent)
-      const low = new THREE.Mesh(new THREE.BoxGeometry(1.82, 0.62, 4.35), paint);
-      low.position.y = 0.65; low.castShadow = true; g.add(low);
-      const cab = new THREE.Mesh(new THREE.BoxGeometry(1.64, 0.6, 2.15), paint);
-      cab.position.set(0, 1.24, -0.1); g.add(cab);
-      const wf = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 0.54), glass);
-      wf.position.set(0, 1.24, 1.0); wf.rotation.x = -0.32; g.add(wf);
-      const bumper = new THREE.Mesh(new THREE.BoxGeometry(1.85, 0.22, 0.18), dark);
-      bumper.position.set(0, 0.44, 2.2); g.add(bumper);
-      [[-0.88, 1.32], [0.88, 1.32], [-0.88, -1.32], [0.88, -1.32]].forEach(([wx, wz]) => {
-        const w = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.34, 0.24, 10), tireMat);
-        w.rotation.z = Math.PI / 2; w.position.set(wx, 0.34, wz); g.add(w); wheels.push(w);
+      const body = new THREE.Mesh(this._tGeos.sedan, paint);
+      body.castShadow = true; g.add(body);
+      const wf = new THREE.Mesh(new THREE.PlaneGeometry(1.52, 0.60), glass);
+      wf.position.set(0, 1.24, 0.82); wf.rotation.x = -0.76; g.add(wf);
+      const wr = new THREE.Mesh(new THREE.PlaneGeometry(1.48, 0.56), glass);
+      wr.position.set(0, 1.24, -1.24); wr.rotation.x = 0.72; wr.rotation.y = Math.PI; g.add(wr);
+      [-0.92, 0.92].forEach((sx) => {
+        const sw = new THREE.Mesh(new THREE.PlaneGeometry(1.68, 0.40), glass);
+        sw.position.set(sx, 1.24, -0.20); sw.rotation.y = sx > 0 ? Math.PI / 2 : -Math.PI / 2; g.add(sw);
       });
+      const grille = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.22, 0.1), dark); grille.position.set(0, 0.64, 2.22); g.add(grille);
+      addWheels([[-0.89, 1.32], [0.89, 1.32], [-0.89, -1.32], [0.89, -1.32]], 0.34, 0.25);
       [-0.64, 0.64].forEach((lx) => {
+        const hl = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.14, 0.08), hlMat); hl.position.set(lx, 0.72, 2.21);
+        const tl = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.16, 0.08), tlMat); tl.position.set(lx, 0.74, -2.19);
+        g.add(hl, tl);
         lights.push(addGlowSprite(g, this.tex.glowGold, 2.1, lx, 0.72, 2.26));
-        addGlowSprite(g, this.tex.glowRed, 1.25, lx, 0.72, -2.24);
+        addGlowSprite(g, this.tex.glowRed, 1.25, lx, 0.74, -2.24);
       });
     }
 

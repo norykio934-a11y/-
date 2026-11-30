@@ -71,7 +71,7 @@ export class InteriorsAndDistrictsManager {
 
     // Khartoum International Fairground Exhibition Pavilion (معرض الخرطوم الدولي — بري) at (124, 0, 118)
     const fairGrp = new THREE.Group();
-    fairGrp.position.set(124, 0, 118);
+    fairGrp.position.set(124, 0, 114);
     const fairHall = new THREE.Mesh(new THREE.BoxGeometry(30, 10, 16), this.mats.marble); fairHall.position.y = 5;
     const fairRoof = new THREE.Mesh(new THREE.CylinderGeometry(8.5, 8.5, 31, 14, 1, false, 0, Math.PI), this.mats.glass);
     fairRoof.rotation.z = Math.PI / 2; fairRoof.position.y = 10;
@@ -81,7 +81,7 @@ export class InteriorsAndDistrictsManager {
     fairGrp.add(fairHall, fairRoof, fairSign);
     addSpriteGlow(fairGrp, this.tex.glowGold, 14, 0, 15, 0);
     this.scene.add(fairGrp);
-    this.physics.addBox(124, 118, 30.5, 16.5);
+    this.physics.addBox(124, 114, 30.5, 16.5);
 
     // 2. DISTRICT: SHARE'A AL-SITTEEN & AL-MANSHIYA WEST (x: 152..216, z: 146..376)
     const sitteenGround = new THREE.Mesh(new THREE.BoxGeometry(66, 1.4, 232), this.mats.asphalt);
@@ -212,9 +212,9 @@ export class InteriorsAndDistrictsManager {
     const brickBuildings = [
       // Al-Mamoura & Arkaweet residential blocks
       [232, 260, 16, 12, 16], [232, 344, 18, 13, 16], [286, 346, 18, 12, 16], [332, 336, 16, 14, 16],
-      [332, 262, 16, 11, 16],
+      [346, 262, 16, 11, 16],
       // Safia residential blocks
-      [404, -294, 16, 13, 16], [404, -334, 16, 12, 16], [286, -342, 16, 11, 14],
+      [404, -278, 16, 13, 16], [404, -334, 16, 12, 16], [286, -342, 16, 11, 14],
       // Al-Mohandeseen villas & blocks
       [-236, -84, 14, 11, 14], [-236, -6, 14, 12, 14], [-294, -92, 16, 10, 14],
       [-294, 10, 16, 11, 14], [-368, -94, 18, 12, 16], [-368, 4, 18, 11, 16]
@@ -233,10 +233,10 @@ export class InteriorsAndDistrictsManager {
 
     // 8. INSTANCED NEEM TREES & CONTACT SHADOWS ACROSS ALL 7 NEW DISTRICTS (3 Draw Calls!)
     const newTrees = [
-      [38, 138], [64, 116], [104, 138], [142, 138],
-      [162, 184], [162, 224], [192, 274], [192, 318], [192, 358],
+      [38, 121], [64, 116], [104, 121], [146, 121],
+      [162, 184], [162, 224], [196, 274], [196, 318], [196, 358],
       [234, 282], [262, 282], [308, 282], [254, 318], [306, 318],
-      [314, 164], [336, 206],
+      [310, 164], [338, 206],
       [320, -284], [368, -284], [320, -332], [368, -332], [292, -274], [392, -274],
       [-242, -58], [-274, -58], [-242, -26], [-274, -26], [-308, -18], [-356, -48]
     ];
@@ -439,7 +439,7 @@ export class InteriorsAndDistrictsManager {
     this._buildWalkInRoom({
       id: 'int_workshop',
       name: 'ورشة وبنشر شارع الستين',
-      cx: 198, cz: 206, w: 14, d: 14, doorSide: 'W',
+      cx: 202, cz: 206, w: 14, d: 14, doorSide: 'W',
       wallMat: this.mats.brick, floorMat: this.mats.asphalt,
       signTitle: 'ورشة وتصفيح شارع الستين', signSub: 'دخول مفتوح • تعديل التيربو والدرع',
       signBg: '#7c2d12', accentHex: 0xf59e0b,
@@ -490,7 +490,7 @@ export class InteriorsAndDistrictsManager {
     this._buildWalkInRoom({
       id: 'int_cafe',
       name: 'كافيه ومقهى النيل — حي بري',
-      cx: 82, cz: 134, w: 12, d: 12, doorSide: 'N',
+      cx: 82, cz: 152, w: 12, d: 12, doorSide: 'N',
       wallMat: this.mats.plaster, floorMat: this.mats.tileFloor,
       signTitle: 'كافيه ومقهى النيل — حي بري', signSub: 'دخول مفتوح • قهوة جبنة وشاي مقنّن',
       signBg: '#78350f', accentHex: 0xfbbf24,
