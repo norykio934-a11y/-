@@ -152,69 +152,78 @@ function buildVehicleInterior({ kind, dashZ, dashY, seatY, seatZ, driverX, eyeY,
   const grp = new THREE.Group();
   const wheelR = isSport ? 0.165 : 0.185;
   const accentCol = isSport ? 0xef4444 : (kind === 'cruiser' ? 0xf5b942 : 0x38bdf8);
+  const trimChoice = kind === 'cruiser' ? woodMat : trimMat;
+  const consoleMatChoice = kind === 'cruiser' ? woodMat : leatherMat;
 
-  // 1. Stitched Leather Dashboard, Sculpted Upper Cowl, AC Vents & Ambient Cabin LED Strip!
-  const dashBody = new THREE.Mesh(vBox(cabinW, 0.34, 0.46), dashMat);
+  // 1. Sculpted Multi-Tier Dashboard, Upper Hood, Stitching & Ambient Cabin Lighting
+  const dashBody = new THREE.Mesh(vBox(cabinW, 0.32, 0.44), dashMat);
   dashBody.position.set(0, dashY, dashZ);
-  const dashTrimBar = new THREE.Mesh(vBox(cabinW * 0.96, 0.045, 0.04), kind === 'cruiser' ? woodMat : chromeMat);
-  dashTrimBar.position.set(0, dashY + 0.04, dashZ - 0.23);
-  const ambientLed = new THREE.Mesh(vBox(cabinW * 0.92, 0.012, 0.018), new THREE.MeshBasicMaterial({ color: accentCol }));
-  ambientLed.position.set(0, dashY + 0.012, dashZ - 0.242);
+  const dashUpperCowl = new THREE.Mesh(vBox(cabinW * 0.98, 0.07, 0.34), leatherMat);
+  dashUpperCowl.position.set(0, dashY + 0.145, dashZ - 0.03);
+  const dashTrimBar = new THREE.Mesh(vBox(cabinW * 0.95, 0.038, 0.042), trimChoice);
+  dashTrimBar.position.set(0, dashY + 0.055, dashZ - 0.22);
+  const ambientLed = new THREE.Mesh(vBox(cabinW * 0.91, 0.010, 0.016), new THREE.MeshBasicMaterial({ color: accentCol }));
+  ambientLed.position.set(0, dashY + 0.032, dashZ - 0.235);
 
-  // Curved Gauge Hood + Dual-Dial Hybrid Speedo/RPM Instrument Screen
-  const binnacle = new THREE.Mesh(vBox(0.58, 0.20, 0.30), darkMat);
-  binnacle.position.set(driverX, dashY + 0.19, dashZ - 0.06);
-  const gaugeScreen = new THREE.Mesh(vPlane(0.50, 0.175), screenMat);
-  gaugeScreen.position.set(driverX, dashY + 0.185, dashZ - 0.214);
+  // Driver Instrument Binnacle + Speedo/RPM Screen angled cleanly toward driver eye
+  const binnacle = new THREE.Mesh(vBox(0.56, 0.18, 0.28), darkMat);
+  binnacle.position.set(driverX, dashY + 0.18, dashZ - 0.07);
+  const gaugeScreen = new THREE.Mesh(vPlane(0.48, 0.16), screenMat);
+  gaugeScreen.position.set(driverX, dashY + 0.175, dashZ - 0.212);
   gaugeScreen.rotation.y = Math.PI;
-  grp.add(dashBody, dashTrimBar, ambientLed, binnacle, gaugeScreen);
+  grp.add(dashBody, dashUpperCowl, dashTrimBar, ambientLed, binnacle, gaugeScreen);
 
-  // Dual Chrome-Trimmed AC Air Vents flanking the dashboard
+  // Four Sculpted AC Air Vents with Chrome Louver Slats
   [-cabinW * 0.38, -0.22, 0.22, cabinW * 0.38].forEach((vx) => {
-    const vent = new THREE.Mesh(vBox(0.11, 0.06, 0.03), darkMat);
-    vent.position.set(vx, dashY + 0.09, dashZ - 0.235);
-    const vRim = new THREE.Mesh(vBox(0.125, 0.012, 0.035), chromeMat);
-    vRim.position.set(vx, dashY + 0.09, dashZ - 0.238);
-    grp.add(vent, vRim);
+    const vent = new THREE.Mesh(vBox(0.115, 0.065, 0.032), darkMat);
+    vent.position.set(vx, dashY + 0.095, dashZ - 0.228);
+    const vRim = new THREE.Mesh(vBox(0.128, 0.012, 0.038), chromeMat);
+    vRim.position.set(vx, dashY + 0.095, dashZ - 0.232);
+    const vMid = new THREE.Mesh(vBox(0.105, 0.008, 0.036), trimChoice);
+    vMid.position.set(vx, dashY + 0.095, dashZ - 0.234);
+    grp.add(vent, vRim, vMid);
   });
 
-  // Center Infotainment GPS/Radio Screen, Center Console & Animated Gear Shifter!
-  const infoBezel = new THREE.Mesh(vBox(0.38, 0.23, 0.04), darkMat);
-  infoBezel.position.set(0, dashY + 0.14, dashZ - 0.215);
-  const infoScreen = new THREE.Mesh(vPlane(0.34, 0.195), infoMat);
-  infoScreen.position.set(0, dashY + 0.14, dashZ - 0.238);
+  // Center Infotainment Screen, Molded Center Console, Cupholders & Gear Shifter
+  const infoBezel = new THREE.Mesh(vBox(0.38, 0.22, 0.042), darkMat);
+  infoBezel.position.set(0, dashY + 0.135, dashZ - 0.212);
+  const infoScreen = new THREE.Mesh(vPlane(0.34, 0.19), infoMat);
+  infoScreen.position.set(0, dashY + 0.135, dashZ - 0.234);
   infoScreen.rotation.y = Math.PI;
-  const consoleBox = new THREE.Mesh(vBox(0.32, 0.28, 1.15), kind === 'cruiser' ? woodMat : dashMat);
-  consoleBox.position.set(0, seatY + 0.14, dashZ - 0.68);
+  const consoleBox = new THREE.Mesh(vBox(0.30, 0.26, 1.12), consoleMatChoice);
+  consoleBox.position.set(0, seatY + 0.13, dashZ - 0.68);
+  const consoleCap = new THREE.Mesh(vBox(0.28, 0.03, 1.08), trimChoice);
+  consoleCap.position.set(0, seatY + 0.265, dashZ - 0.68);
 
   const shifterPivot = new THREE.Group();
   shifterPivot.position.set(0, seatY + 0.28, dashZ - 0.42);
-  const shifterStick = new THREE.Mesh(vCyl(0.016, 0.022, 0.22, 6), chromeMat);
-  shifterStick.position.y = 0.11;
-  const shifterKnob = new THREE.Mesh(vSphere(0.040, 8, 6), kind === 'cruiser' ? woodMat : trimMat);
-  shifterKnob.position.y = 0.23;
-  shifterPivot.add(shifterStick, shifterKnob);
-  grp.add(infoBezel, infoScreen, consoleBox, shifterPivot);
+  const shifterBoot = new THREE.Mesh(vCyl(0.042, 0.068, 0.07, 8), darkMat);
+  shifterBoot.position.y = 0.035;
+  const shifterStick = new THREE.Mesh(vCyl(0.015, 0.020, 0.20, 6), chromeMat);
+  shifterStick.position.y = 0.12;
+  const shifterKnob = new THREE.Mesh(vSphere(0.038, 8, 6), trimChoice);
+  shifterKnob.position.y = 0.22;
+  shifterPivot.add(shifterBoot, shifterStick, shifterKnob);
+  grp.add(infoBezel, infoScreen, consoleBox, consoleCap, shifterPivot);
 
-  // 2. Detailed Steering Wheel (Wood Inlay for Cruiser / Carbon Paddles for GT / Rugged Trim for Hilux!)
-  const wheelCenter = new THREE.Vector3(driverX, dashY + 0.11, dashZ - 0.34);
+  // 2. Pro Steering Wheel (Hub, 3 Spokes, Rim, Top Marker & Column)
+  const wheelCenter = new THREE.Vector3(driverX, dashY + 0.105, dashZ - 0.34);
   const wheelPivot = new THREE.Group();
   wheelPivot.position.copy(wheelCenter);
   wheelPivot.rotation.x = 0.26;
   const wheelRim = new THREE.Mesh(vTorus(wheelR, 0.023, 8, 22), kind === 'cruiser' ? woodMat : darkMat);
-  const wheelBoss = new THREE.Mesh(vCyl(0.062, 0.062, 0.044, 12), trimMat);
+  const wheelBoss = new THREE.Mesh(vCyl(0.062, 0.062, 0.044, 12), trimChoice);
   wheelBoss.rotation.x = Math.PI / 2;
   const hornLogo = new THREE.Mesh(vCyl(0.026, 0.026, 0.050, 10), chromeMat);
   hornLogo.rotation.x = Math.PI / 2;
-  const spokeH = new THREE.Mesh(vBox(isSport ? 0.31 : 0.35, 0.034, 0.022), chromeMat);
-  const spokeV = new THREE.Mesh(vBox(0.038, isSport ? 0.15 : 0.17, 0.022), chromeMat);
+  const spokeH = new THREE.Mesh(vBox(isSport ? 0.31 : 0.35, 0.032, 0.020), chromeMat);
+  const spokeV = new THREE.Mesh(vBox(0.036, isSport ? 0.15 : 0.17, 0.020), chromeMat);
   spokeV.position.y = -0.075;
-  const topMark = new THREE.Mesh(vBox(0.032, 0.036, 0.048), new THREE.MeshBasicMaterial({ color: accentCol }));
+  const topMark = new THREE.Mesh(vBox(0.030, 0.034, 0.046), new THREE.MeshBasicMaterial({ color: accentCol }));
   topMark.position.y = wheelR;
   wheelPivot.add(wheelRim, wheelBoss, hornLogo, spokeH, spokeV, topMark);
 
   if (isSport) {
-    // Racing Paddle Shifters behind GT wheel
     [-0.10, 0.10].forEach((px) => {
       const pad = new THREE.Mesh(vBox(0.035, 0.085, 0.012), chromeMat);
       pad.position.set(px, 0.02, 0.035);
@@ -222,15 +231,15 @@ function buildVehicleInterior({ kind, dashZ, dashY, seatY, seatZ, driverX, eyeY,
     });
   }
 
-  const colShaft = new THREE.Mesh(vCyl(0.040, 0.048, 0.26, 8), darkMat);
+  const colShaft = new THREE.Mesh(vCyl(0.038, 0.046, 0.25, 8), darkMat);
   colShaft.rotation.x = Math.PI / 2 + 0.26;
   colShaft.position.set(driverX, dashY + 0.08, dashZ - 0.22);
   grp.add(wheelPivot, colShaft);
 
-  // 3. Subtle Windshield Dew/Rain Overlay Plane (shown only during night/storm in Cockpit View!)
-  const rainGlass = new THREE.Mesh(vPlane(cabinW * 0.94, isSport ? 0.72 : 0.78), rainMat);
-  rainGlass.position.set(0, dashY + (isSport ? 0.30 : 0.42), dashZ + (isSport ? -0.05 : 0.01));
-  rainGlass.rotation.x = isSport ? -0.82 : -0.34;
+  // 3. Windshield Rain/Dew Plane (strictly behind cockpitEye so it never clips camera near plane!)
+  const rainGlass = new THREE.Mesh(vPlane(cabinW * 0.94, isSport ? 0.68 : 0.74), rainMat);
+  rainGlass.position.set(0, dashY + (isSport ? 0.28 : 0.39), dashZ - 0.04);
+  rainGlass.rotation.x = isSport ? -0.78 : -0.32;
   rainGlass.visible = false;
   rainGlass.renderOrder = 3;
   grp.add(rainGlass);
@@ -239,32 +248,50 @@ function buildVehicleInterior({ kind, dashZ, dashY, seatY, seatZ, driverX, eyeY,
   const handsRig = buildDriverHandsRig({ skinMat, sleeveMat, watchMat, isRaksha: false });
   grp.add(handsRig.root);
 
-  // 5. Front & Rear Bucket Seats
+  // 5. Bolstered Bucket Seats with Headrests + Rear Bench for SUV/Pickup
   const buildSeat = (sx, sz) => {
     const sg = new THREE.Group();
     sg.position.set(sx, seatY, sz);
-    const cush = new THREE.Mesh(vBox(0.52, 0.12, 0.54), leatherMat); cush.position.set(0, 0.06, 0.05);
-    const back = new THREE.Mesh(vBox(0.50, 0.62, 0.12), leatherMat); back.position.set(0, 0.39, -0.22); back.rotation.x = -0.18;
-    const head = new THREE.Mesh(vBox(0.26, 0.18, 0.10), trimMat); head.position.set(0, 0.76, -0.29);
-    sg.add(cush, back, head);
+    const cush = new THREE.Mesh(vBox(0.50, 0.11, 0.52), leatherMat); cush.position.set(0, 0.055, 0.05);
+    const bolsterL = new THREE.Mesh(vBox(0.07, 0.13, 0.48), trimChoice); bolsterL.position.set(-0.23, 0.085, 0.05);
+    const bolsterR = bolsterL.clone(); bolsterR.position.x = 0.23;
+    const back = new THREE.Mesh(vBox(0.48, 0.60, 0.11), leatherMat); back.position.set(0, 0.38, -0.21); back.rotation.x = -0.18;
+    const head = new THREE.Mesh(vBox(0.24, 0.17, 0.095), trimChoice); head.position.set(0, 0.74, -0.28);
+    sg.add(cush, bolsterL, bolsterR, back, head);
     return sg;
   };
   grp.add(buildSeat(driverX, seatZ), buildSeat(-driverX, seatZ));
 
   if (kind === 'cruiser' || kind === 'hilux') {
-    const rCush = new THREE.Mesh(vBox(cabinW * 0.9, 0.14, 0.48), leatherMat);
-    rCush.position.set(0, seatY + 0.08, seatZ - 0.85);
-    const rBack = new THREE.Mesh(vBox(cabinW * 0.9, 0.58, 0.12), leatherMat);
-    rBack.position.set(0, seatY + 0.40, seatZ - 1.08);
+    const rCush = new THREE.Mesh(vBox(cabinW * 0.88, 0.13, 0.46), leatherMat);
+    rCush.position.set(0, seatY + 0.075, seatZ - 0.85);
+    const rBack = new THREE.Mesh(vBox(cabinW * 0.88, 0.56, 0.11), leatherMat);
+    rBack.position.set(0, seatY + 0.39, seatZ - 1.08);
     grp.add(rCush, rBack);
   }
 
-  // 6. Interior Rearview Mirror
-  const rvmStem = new THREE.Mesh(vCyl(0.012, 0.012, 0.14, 6), darkMat);
-  rvmStem.position.set(0, dashY + (isSport ? 0.46 : 0.66), dashZ - 0.08);
-  const rvmBox = new THREE.Mesh(vBox(0.24, 0.065, 0.035), darkMat);
-  rvmBox.position.set(0, dashY + (isSport ? 0.39 : 0.59), dashZ - 0.09);
-  grp.add(rvmStem, rvmBox);
+  // 6. Interior Rearview Mirror & Sun Visors
+  const rvmStem = new THREE.Mesh(vCyl(0.011, 0.011, 0.13, 6), darkMat);
+  rvmStem.position.set(0, dashY + (isSport ? 0.44 : 0.62), dashZ - 0.08);
+  const rvmBox = new THREE.Mesh(vBox(0.23, 0.062, 0.032), darkMat);
+  rvmBox.position.set(0, dashY + (isSport ? 0.38 : 0.56), dashZ - 0.09);
+  const visorL = new THREE.Mesh(vBox(0.36, 0.022, 0.14), darkMat);
+  visorL.position.set(driverX, dashY + (isSport ? 0.43 : 0.61), dashZ - 0.11);
+  const visorR = visorL.clone(); visorR.position.x = -driverX;
+  grp.add(rvmStem, rvmBox, visorL, visorR);
+
+  // Enforce clean depthWrite & depthTest on all interior meshes so no part clips/flickers
+  grp.traverse((ch) => {
+    if (ch.isMesh && ch.material) {
+      const mats = Array.isArray(ch.material) ? ch.material : [ch.material];
+      for (const m of mats) {
+        if (!m.transparent) {
+          m.depthWrite = true;
+          m.depthTest = true;
+        }
+      }
+    }
+  });
 
   const targets = {
     wheelCenter,
@@ -272,8 +299,8 @@ function buildVehicleInterior({ kind, dashZ, dashY, seatY, seatZ, driverX, eyeY,
     wheelTilt: 0.26,
     shoulderL: new THREE.Vector3(driverX + 0.25, eyeY - 0.30, eyeZ - 0.08),
     shoulderR: new THREE.Vector3(driverX - 0.25, eyeY - 0.30, eyeZ - 0.08),
-    hornPos:   new THREE.Vector3(driverX, dashY + 0.11, dashZ - 0.35),
-    radioPos:  new THREE.Vector3(0.05, dashY + 0.13, dashZ - 0.27),
+    hornPos:   new THREE.Vector3(driverX, dashY + 0.105, dashZ - 0.35),
+    radioPos:  new THREE.Vector3(0.05, dashY + 0.135, dashZ - 0.27),
     doorClosedPos: new THREE.Vector3(driverX + 0.43, dashY - 0.05, dashZ - 0.46),
     doorOpenPos:   new THREE.Vector3(driverX + 0.58, dashY - 0.04, dashZ - 0.52)
   };
@@ -1041,6 +1068,19 @@ export class VehicleManager {
       if (v.kind !== kind) continue;
       const targetH = kind === 'raksha' ? 1.92 : (kind === 'taxi' ? 1.54 : (kind === 'bus' ? 2.38 : 2.02));
       const fitted = modelLib.fitModelToSize(glbScene.clone(true), targetH, true, options.rotY || 0);
+      fitted.traverse((obj) => {
+        if (!obj.isMesh || !obj.material) return;
+        const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+        for (const m of mats) {
+          if (m.transparent && !/glass|window|windshield|light/i.test(m.name || '')) {
+            m.transparent = false;
+            m.alphaTest = 0.45;
+          }
+          m.depthWrite = true;
+          m.depthTest = true;
+          m.needsUpdate = true;
+        }
+      });
       v.bodyGroup.children.forEach((ch) => { if (!ch.isSprite) ch.visible = false; });
       if (options.hasBuiltInWheels && Array.isArray(v.wheels)) {
         v.wheels.forEach((w) => {
@@ -1661,14 +1701,23 @@ export class VehicleManager {
       this._tmpCamPos.copy(v.cockpitEye).applyMatrix4(v.bodyGroup.matrixWorld);
       camera.position.copy(this._tmpCamPos);
 
-      const lookYaw = THREE.MathUtils.clamp(camYawOffset, -1.25, 1.25);
+      // Keep camera near plane tight inside cabin so roof/pillars never clip view
+      if (camera.near > 0.08) {
+        camera.near = 0.08;
+        camera.updateProjectionMatrix();
+      }
+
+      const lookYaw = THREE.MathUtils.clamp(camYawOffset, -1.35, 1.35);
       this._tmpLocalTgt.set(
-        v.cockpitEye.x + Math.sin(lookYaw) * 14,
-        v.cockpitEye.y - 1.35,
-        v.cockpitEye.z + Math.cos(lookYaw) * 14
+        v.cockpitEye.x + Math.sin(lookYaw) * 16,
+        v.cockpitEye.y - 1.15,
+        v.cockpitEye.z + Math.cos(lookYaw) * 16
       );
       this._tmpLookAt.copy(this._tmpLocalTgt).applyMatrix4(v.bodyGroup.matrixWorld);
       camera.lookAt(this._tmpLookAt);
+    } else if (camera.near < 0.15) {
+      camera.near = 0.25;
+      camera.updateProjectionMatrix();
     } else {
       const camAngle = v.mesh.rotation.y + camYawOffset;
       const backX = -Math.sin(camAngle);
