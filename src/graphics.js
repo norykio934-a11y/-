@@ -158,10 +158,10 @@ export class VolumetricSkyDome {
           float sunDisc = smoothstep(0.9975, 0.9992, sunAmt) * (1.0 - uNight) * (1.0 - uHaboob * 0.9);
           sky += uSunColor * (sunHalo * 0.55 + sunDisc * 1.85);
 
-          // Rich 2-octave volumetric clouds on mobile, 4-octave on PC
-          if (dir.y > 0.025) {
+          // Zero per-pixel cloud noise on mobile phones (huge fillrate boost!), 4-octave clouds on PC
+          if (uFastMode < 0.5 && dir.y > 0.025) {
             vec2 cloudUv = dir.xz / (dir.y + 0.22) * 1.35 + vec2(uTime * 0.012, uTime * 0.005);
-            float c = uFastMode > 0.5 ? fbm2(cloudUv) : fbm4(cloudUv);
+            float c = fbm4(cloudUv);
             float cMask = smoothstep(0.46, 0.78, c) * smoothstep(0.025, 0.24, dir.y);
             vec3 litCloud = mix(uCloudColor, uSunColor, pow(sunAmt, 4.0) * 0.45);
             sky = mix(sky, litCloud, cMask * (0.68 - uNight * 0.35) * (1.0 - uHaboob * 0.75));
@@ -176,7 +176,7 @@ export class VolumetricSkyDome {
     });
 
     this.mesh = new THREE.Mesh(
-      new THREE.SphereGeometry(isMobile ? 350 : 410, isMobile ? 22 : 28, isMobile ? 14 : 18),
+      new THREE.SphereGeometry(isMobile ? 132 : 410, isMobile ? 14 : 28, isMobile ? 10 : 18),
       mat
     );
     scene.add(this.mesh);
@@ -271,19 +271,9 @@ export function createNileWaterMaterial(isMobile = false) {
 
         vec3 waterCol;
         if (uFastMode > 0.5) {
-          // Crisp 2-wave Nile shimmer + Burj Al-Fateh golden water reflection for mobile!
-          float w1 = sin(p.x * 2.0 + uTime * 0.75) * cos(p.y * 1.45 + uTime * 0.95);
-          float w2 = sin(p.x * 4.5 - uTime * 0.9 + p.y * 2.7) * 0.42;
-          vec3 N = normalize(vec3((w1 + w2) * 0.09, 1.0, (w1 - w2) * 0.09));
-          float fresnel = pow(1.0 - max(dot(V, N), 0.0), 3.5);
-          vec3 H = normalize(normalize(uSunDir) + V);
-          float specSharp = pow(max(dot(N, H), 0.0), 64.0);
-          float specBroad = pow(max(dot(N, H), 0.0), 16.0) * 0.28;
-          vec3 burjDir = normalize(vec3(-72.0, 42.0, -248.0) - vWorldPos);
-          vec3 Hb = normalize(burjDir + V);
-          float burjSpec = pow(max(dot(N, Hb), 0.0), 36.0) * 0.5;
-          waterCol = mix(uDeepColor, uSkyColor, clamp(fresnel * 0.92 + 0.08, 0.0, 1.0));
-          waterCol += uSunColor * (specSharp * 1.4 + specBroad) + vec3(1.0, 0.72, 0.28) * burjSpec;
+          float w = sin(p.x * 1.8 + uTime * 0.7) * 0.5 + 0.5;
+          float fres = clamp(1.0 - max(V.y, 0.0), 0.0, 1.0);
+          waterCol = mix(uDeepColor, uSkyColor, fres * fres * 0.72 + 0.14) + uSunColor * (w * 0.08);
         } else {
           float w1 = sin(p.x * 1.9 + uTime * 0.7) * cos(p.y * 1.4 + uTime * 0.95);
           float w2 = sin(p.x * 4.2 - uTime * 0.85 + p.y * 2.6) * 0.5;
@@ -388,13 +378,13 @@ export class CinematicPipeline {
     this.mode = mode;
     const dpr = window.devicePixelRatio || 1;
     if (mode === 'fast') {
-      this.dynamicDpr = this.isMobile ? Math.min(dpr, 0.82) : Math.min(dpr, 0.92);
+      this.dynamicDpr = this.isMobile ? Math.min(dpr, 0.66) : Math.min(dpr, 0.92);
       this.renderer.setPixelRatio(this.dynamicDpr);
       this.renderer.toneMappingExposure = 1.20;
       this.renderer.shadowMap.enabled = false;
       this.sunLight.castShadow = false;
       if (flashlight) flashlight.castShadow = false;
-      this.camera.far = this.isMobile ? 165 : 235;
+      this.camera.far = this.isMobile ? 148 : 235;
       this.camera.updateProjectionMatrix();
     } else if (mode === 'high') {
       if (!this.isLightGpu) this._ensureComposer(true);
@@ -440,8 +430,8 @@ export class CinematicPipeline {
   // Universal Smart Resolution Scaler: locks 50-60 FPS on BOTH Mobile Phones AND Integrated Laptop GPUs!
   adaptMobileResolution(currentFps) {
     if (!this.isLightGpu || this.mode === 'ultra') return;
-    const minFloor  = this.isMobile ? (this.mode === 'high' ? 0.78 : 0.66) : (this.mode === 'high' ? 0.76 : 0.68);
-    const maxTarget = this.isMobile ? (this.mode === 'high' ? 1.00 : 0.86) : (this.mode === 'high' ? 1.05 : 0.94);
+    const minFloor  = this.isMobile ? (this.mode === 'high' ? 0.60 : 0.46) : (this.mode === 'high' ? 0.76 : 0.68);
+    const maxTarget = this.isMobile ? (this.mode === 'high' ? 0.86 : 0.72) : (this.mode === 'high' ? 1.05 : 0.94);
     const lowThresh = this.isMobile ? 38 : 42;
     if (currentFps < lowThresh) {
       this.lowFpsStreak++;

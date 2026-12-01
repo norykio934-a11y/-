@@ -333,6 +333,7 @@ const _hasCoarsePtr = !!(window.matchMedia && window.matchMedia('(pointer: coars
 const _isMobileUA = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent || '')
   || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 const isTouch = _isMobileUA || (_hasCoarsePtr && (('ontouchstart' in window) || (navigator.maxTouchPoints > 0)));
+if (isTouch) document.body.classList.add('is-mobile');
 
 let renderer = null;
 try {
@@ -340,7 +341,7 @@ try {
     canvas,
     antialias: false,
     powerPreference: 'high-performance',
-    precision: isTouch ? 'mediump' : 'highp',
+    precision: 'highp',
     stencil: false
   });
 } catch (_) {
@@ -355,7 +356,7 @@ try {
 const hwInfo = detectHardwareTier(renderer, isTouch);
 const isLightGpu = hwInfo.isLightGpu;
 renderer.setSize(window.innerWidth, window.innerHeight);
-renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, hwInfo.isMobile ? 0.85 : (isLightGpu ? 1.0 : 1.3)));
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, hwInfo.isMobile ? 0.66 : (isLightGpu ? 1.0 : 1.3)));
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.20;
 renderer.shadowMap.enabled = false;
@@ -378,7 +379,7 @@ const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x6c96c2);
 scene.fog = new THREE.FogExp2(0x95b2cc, 0.0055);
 
-const camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, 0.08, hwInfo.isMobile ? 165 : (isLightGpu ? 275 : 460));
+const camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, 0.28, hwInfo.isMobile ? 148 : (isLightGpu ? 275 : 460));
 camera.rotation.order = 'YXZ';
 scene.add(camera);
 
@@ -406,7 +407,7 @@ const fxLight = new THREE.PointLight(0xffb84d, 0, 24, 1.4);
 scene.add(fxLight);
 
 // ==================== CORE REALISM SYSTEMS ====================
-const audio = new AudioManager();
+const audio = new AudioManager(isTouch);
 const textures = loadAllTextures(isLightGpu);
 const physics = new PhysicsWorld(scene, textures.glowRed);
 const worldRefs = buildKhartoumWorld(scene, physics, textures, isLightGpu);
@@ -463,8 +464,8 @@ const voice = new VoiceManager(audio, (st) => {
   }
 });
 
-const vehicles = new VehicleManager(scene, physics, textures, audio);
-const traffic = new TrafficManager(scene, textures, audio);
+const vehicles = new VehicleManager(scene, physics, textures, audio, isTouch);
+const traffic = new TrafficManager(scene, textures, audio, isTouch);
 const carRadio = new CarRadio(audio);
 
 const TUNING_KEY = 'echoes_khartoum_tuning_v38';
@@ -2566,6 +2567,8 @@ function syncVehicleHudButtons() {
   const v = vehicles.activeVehicle;
   const inCockpit = !!(v && vehicles.cockpitMode);
   document.body.classList.toggle('cockpit-mode', inCockpit);
+  const wantNear = inCockpit ? 0.14 : 0.28;
+  if (Math.abs(camera.near - wantNear) > 0.01) { camera.near = wantNear; camera.updateProjectionMatrix(); }
 
   const cBtn = document.getElementById('btn-car-cockpit');
   if (cBtn) {
@@ -2840,6 +2843,7 @@ function exitActiveVehicle() {
   state.pitch = 0;
   weaponRig.visible = !state.thirdPerson;
   document.body.classList.remove('cockpit-mode');
+  if (camera.near !== 0.28) { camera.near = 0.28; camera.updateProjectionMatrix(); }
   document.getElementById('veh-hud').style.display = 'none';
   document.getElementById('crosshair-wrap').style.display = 'block';
   carRadio.stop();

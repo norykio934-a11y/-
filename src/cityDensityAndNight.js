@@ -462,7 +462,8 @@ export class CityDensityAndNightManager {
     const capGeo  = new THREE.CylinderGeometry(0.17, 0.17, 0.14, 7);
     const shadGeo = new THREE.PlaneGeometry(0.9, 0.9);
 
-    routes.forEach(([x1, z1, x2, z2, outfit, nightOut], idx) => {
+    const activePeds = this.isMobile ? routes.filter((_, i) => i % 4 === 0).slice(0, 14) : routes;
+    activePeds.forEach(([x1, z1, x2, z2, outfit, nightOut], idx) => {
       const root = new THREE.Group();
       const bMat = outfit === 'jalabiya'
         ? jalabiyaMat
@@ -681,7 +682,7 @@ export class CityDensityAndNightManager {
     }
 
     // B) Animate 54 Sidewalk Pedestrians (Distance-Culled LOD!)
-    const pedMaxSq = (this.isMobile ? 82 : 145) ** 2;
+    const pedMaxSq = (this.isMobile ? 48 : 145) ** 2;
     for (let i = 0; i < this.pedestrians.length; i++) {
       const p = this.pedestrians[i];
       if (isNight && !p.nightOut) { p.root.visible = false; continue; }

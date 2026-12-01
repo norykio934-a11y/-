@@ -2465,3 +2465,17 @@ body.cockpit-mode #drive-touch .drive-right {
   body.cockpit-mode #cockpit-mini-bar { gap: 4px; padding: 3px 6px; }
   body.cockpit-mode .cm-btn { padding: 3px 7px; font-size: 0.6rem; }
 }
+
+/* ==================== V40 MOBILE GPU RESCUE: ZERO BACKDROP-FILTER OVER WEBGL ON PHONES! ==================== */
+body.is-mobile *,
+body.is-mobile *::before,
+body.is-mobile *::after {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+@media (pointer: coarse) {
+  #hud *, #touch-controls *, #drive-touch *, #cockpit-mini-bar, #veh-hud, .gta-menu-btn, .gta-obj-strip, #gta-pause-modal, #decision-modal {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+}

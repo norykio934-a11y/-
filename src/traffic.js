@@ -6,10 +6,11 @@ import { createContactShadowTexture } from './khartoumRealism.js';
 // Builds Sudanese HiAce Minibuses (حافلات), Amjad Vans (أمجد), Sedans & Rakshas that yield politely for the player!
 
 export class TrafficManager {
-  constructor(scene, tex, audio) {
+  constructor(scene, tex, audio, isMobile = false) {
     this.scene = scene;
     this.tex = tex;
     this.audio = audio;
+    this.isMobile = !!isMobile;
     this.cars = [];
 
     this._spawnCityRoutes();
@@ -31,6 +32,42 @@ export class TrafficManager {
   }
 
   _buildTrafficMesh(kind, colorHex) {
+    if (this.isMobile) {
+      if (!this._mobGeos) {
+        this._mobGeos = {
+          minibus: new THREE.BoxGeometry(1.94, 1.38, 4.7),
+          amjad:   new THREE.BoxGeometry(1.50, 1.24, 3.4),
+          sedan:   new THREE.BoxGeometry(1.78, 0.72, 4.2),
+          pickup:  new THREE.BoxGeometry(1.88, 0.80, 4.5),
+          cab:     new THREE.BoxGeometry(1.62, 0.56, 2.0),
+          axle:    new THREE.CylinderGeometry(0.35, 0.35, 1.98, 8)
+        };
+        this._mobGeos.axle.rotateZ(Math.PI / 2);
+      }
+      if (!this._mobMats) {
+        this._mobMats = {
+          glass: new THREE.MeshLambertMaterial({ color: 0x0f1d2e }),
+          tire:  new THREE.MeshLambertMaterial({ color: 0x111318 }),
+          paints: {}
+        };
+      }
+      if (!this._mobMats.paints[colorHex]) {
+        this._mobMats.paints[colorHex] = new THREE.MeshLambertMaterial({ color: colorHex });
+      }
+      const g = new THREE.Group();
+      const body = new THREE.Mesh(this._mobGeos[kind] || this._mobGeos.sedan, this._mobMats.paints[colorHex]);
+      body.position.y = (kind === 'minibus' || kind === 'amjad') ? 1.02 : 0.72;
+      g.add(body);
+      if (kind === 'sedan' || kind === 'pickup') {
+        const cab = new THREE.Mesh(this._mobGeos.cab, this._mobMats.glass);
+        cab.position.set(0, 1.32, kind === 'pickup' ? 0.35 : -0.1);
+        g.add(cab);
+      }
+      const axF = new THREE.Mesh(this._mobGeos.axle, this._mobMats.tire); axF.position.set(0, 0.35, 1.38);
+      const axR = new THREE.Mesh(this._mobGeos.axle, this._mobMats.tire); axR.position.set(0, 0.35, -1.38);
+      g.add(axF, axR);
+      return { mesh: g, wheels: [], lights: [] };
+    }
     if (!this._tGeos) {
       this._tGeos = {
         minibus: this._makeBodyGeo([[-2.48, 0.38], [2.46, 0.38], [2.52, 0.85], [2.25, 1.88], [-2.36, 1.88], [-2.50, 0.90]], 1.98, 0.10),
@@ -230,7 +267,7 @@ export class TrafficManager {
 
   update(dt, playerPos, playerVehicles, isNight, tierOrMobile = false) {
     const tier = typeof tierOrMobile === 'string' ? tierOrMobile : (tierOrMobile ? 'mobile' : 'laptop_igpu');
-    const cullR = tier === 'mobile' ? 108 : (tier === 'laptop_igpu' ? 175 : 275);
+    const cullR = tier === 'mobile' ? 68 : (tier === 'laptop_igpu' ? 175 : 275);
     const cullSq = cullR * cullR;
     for (let i = 0; i < this.cars.length; i++) {
       const c = this.cars[i];

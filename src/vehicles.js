@@ -282,7 +282,8 @@ function buildVehicleInterior({ kind, dashZ, dashY, seatY, seatZ, driverX, eyeY,
 }
 
 export class VehicleManager {
-  constructor(scene, physics, tex, audio) {
+  constructor(scene, physics, tex, audio, isMobile = false) {
+    this.isMobile = !!isMobile;
     this.scene = scene;
     this.physics = physics;
     this.tex = tex;
@@ -510,15 +511,15 @@ export class VehicleManager {
   }
 
   _spawnInitialFleet() {
-    this.spawnVehicle('hilux',   'بوكس هايلوكس — حي النصر (4x4)',     235.5, -2.5,   -Math.PI / 2, 0xe2e6ec);
-    this.spawnVehicle('raksha',  'ركشة سوق ستة الحاج يوسف',            224.0, -56.0,  0,            0xdc2626);
+    this.spawnVehicle('hilux',   'بوكس هايلوكس — حي النصر (4x4)',     239.2, -2.5,   0,            0xe2e6ec);
+    this.spawnVehicle('raksha',  'ركشة سوق ستة الحاج يوسف',            218.5, -56.0,  0,            0xdc2626);
     this.spawnVehicle('hilux',   'بوكس طوارئ مستشفى شرق النيل',        162.0, 22.0,   -Math.PI / 2, 0xdce4ec);
-    this.spawnVehicle('hilux',   'بوكس شارع النيل',                    3.6,   -16.0,  Math.PI,      0xcbd5e1);
-    this.spawnVehicle('raksha',  'ركشة السوق العربي',                  -3.6,  -46.0,  Math.PI - 0.15, 0xdc2626);
-    this.spawnVehicle('hilux',   'بوكس طوارئ كبري توتي',               3.4,   -144.0, Math.PI + 0.1, 0x475569);
+    this.spawnVehicle('hilux',   'بوكس شارع النيل',                    7.2,   -16.0,  Math.PI,      0xcbd5e1);
+    this.spawnVehicle('raksha',  'ركشة السوق العربي',                  -7.2,  -46.0,  Math.PI,      0xdc2626);
+    this.spawnVehicle('hilux',   'بوكس طوارئ كبري توتي',               7.2,   -144.0, Math.PI,      0x475569);
     this.spawnVehicle('hilux',   'بوكس جامعة الخرطوم',                 20.0,  56.0,   -Math.PI / 2, 0x1e3a5f);
     this.spawnVehicle('hilux',   'بوكس دورية أم درمان',                -240.0,-142.0, Math.PI / 2,  0xb89f78);
-    this.spawnVehicle('gt',      'سيارة سباق GT — حي النصر',           222.0, 20.0,   -Math.PI / 2, 0xe11d48);
+    this.spawnVehicle('gt',      'سيارة سباق GT — حي النصر',           217.5, 20.0,   0,            0xe11d48);
     this.spawnVehicle('gt',      'سيارة سباق GT — مطار الخرطوم',       26.0,  218.0,  Math.PI / 2,  0xf59e0b);
     this.spawnVehicle('gt',      'سيارة سباق GT — حي الرياض',          -60.0, 174.0,  0,            0x2563eb);
     this.spawnVehicle('cruiser', 'لاندكروزر V8 مدرّع — الساحة الخضراء', 18.0, 266.0,  Math.PI,      0x18181b);
@@ -528,6 +529,7 @@ export class VehicleManager {
     this.spawnVehicle('gt',      'سيارة سباق GT — شارع الستين',         184.0, 224.0,  0,            0x0ea5e9);
     this.spawnVehicle('cruiser', 'لاندكروزر V8 — حي المعمورة',          258.0, 304.0,  Math.PI / 2,  0xf8fafc);
     this.spawnVehicle('gt',      'سيارة سباق GT — الصافية وكافوري',     328.0,-268.0,  Math.PI,      0x10b981);
+    if (this.isMobile) return; // Mobile keeps 18 hub vehicles covering every major district cleanly!
     this.spawnVehicle('hilux',   'بوكس هايلوكس — حي المهندسين',         -266.0,-72.0,  0,            0xe2e6ec);
     this.spawnVehicle('gt',      'سيارة سباق GT — العمارات ش15',        -120.0, 290.0,  0,            0xf43f5e);
     this.spawnVehicle('hilux',   'بوكس هايلوكس — الكلاكلة اللفة',        16.0,  406.0,  Math.PI,      0xf8fafc);
@@ -1182,7 +1184,7 @@ export class VehicleManager {
 
   updateVisibility(focusPos, tierOrMobile = false) {
     const tier = typeof tierOrMobile === 'string' ? tierOrMobile : (tierOrMobile ? 'mobile' : 'laptop_igpu');
-    const maxD = tier === 'mobile' ? 96 : (tier === 'laptop_igpu' ? 162 : 285);
+    const maxD = tier === 'mobile' ? 68 : (tier === 'laptop_igpu' ? 162 : 285);
     const maxSq = maxD * maxD;
     const intSq = (tier === 'mobile' ? 18 : 34) ** 2;
     for (let i = 0; i < this.vehicles.length; i++) {

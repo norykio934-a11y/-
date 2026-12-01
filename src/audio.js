@@ -43,7 +43,9 @@ function makeDistortionCurve(amount = 28) {
 }
 
 export class AudioManager {
-  constructor() {
+  constructor(isMobile = false) {
+    this.isMobile = !!isMobile;
+    this._loadingKeys = new Set();
     this.ctx = null;
     this.buffers = new Map();
     this.master = null;
@@ -99,6 +101,10 @@ export class AudioManager {
     if (!this.loadingPromise) {
       this.loadingPromise = this._preloadAll();
     }
+    if (this.isMobile) {
+      this._startLoops();
+      return;
+    }
     await this.loadingPromise;
     this._startLoops();
   }
@@ -112,19 +118,29 @@ export class AudioManager {
     this.noiseBuffer = buf;
   }
 
+  async _loadOne(key) {
+    const url = SOUND_FILES[key];
+    if (!url || !this.ctx || this.buffers.has(key) || this._loadingKeys.has(key)) return;
+    this._loadingKeys.add(key);
+    try {
+      const resp = await fetch(url);
+      if (!resp.ok) return;
+      const arr = await resp.arrayBuffer();
+      const buf = await this.ctx.decodeAudioData(arr);
+      this.buffers.set(key, buf);
+    } catch (_) {}
+  }
+
   async _preloadAll() {
-    const entries = Object.entries(SOUND_FILES);
-    await Promise.all(
-      entries.map(async ([key, url]) => {
-        try {
-          const resp = await fetch(url);
-          if (!resp.ok) return;
-          const arr = await resp.arrayBuffer();
-          const buf = await this.ctx.decodeAudioData(arr);
-          this.buffers.set(key, buf);
-        } catch (_) {}
-      })
-    );
+    if (this.isMobile) {
+      const coreKeys = ['akm', 'hit', 'step', 'horn', 'radio_beep', 'hurt', 'cash'];
+      for (const k of coreKeys) {
+        await this._loadOne(k);
+        await new Promise((r) => setTimeout(r, 90));
+      }
+      return;
+    }
+    await Promise.all(Object.keys(SOUND_FILES).map((k) => this._loadOne(k)));
   }
 
   _startLoops() {
@@ -538,7 +554,10 @@ export class AudioManager {
   play(key, { volume = 0.8, pitchVar = 0.04, rate = 1.0 } = {}) {
     if (!this.ctx || !this.master) return;
     const buf = this.buffers.get(key);
-    if (!buf) return;
+    if (!buf) {
+      if (this.isMobile && SOUND_FILES[key]) this._loadOne(key);
+      return;
+    }
     try {
       const src = this.ctx.createBufferSource();
       src.buffer = buf;

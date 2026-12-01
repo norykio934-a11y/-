@@ -112,7 +112,8 @@ export class MobilePerformanceEngine {
     if (!oldMat || !oldMat.isMeshStandardMaterial) return oldMat;
     if (this._matCache.has(oldMat)) return this._matCache.get(oldMat);
 
-    const isGlossy = (oldMat.metalness >= 0.45) || (oldMat.roughness < 0.38) || !!oldMat.transparent || !!oldMat.userData?.keepGlossy;
+    // Phones use ultra-fast pure MeshLambertMaterial (zero envMap/specular GPU stalls); Laptop iGPU keeps crisp Phong!
+    const isGlossy = !this.isMobile && ((oldMat.metalness >= 0.45) || (oldMat.roughness < 0.38) || !!oldMat.transparent || !!oldMat.userData?.keepGlossy);
     let nextMat;
     if (isGlossy) {
       nextMat = new THREE.MeshPhongMaterial({
@@ -170,6 +171,7 @@ export class MobilePerformanceEngine {
   _collectCullables(node, depth, tmpBox, tmpSize, tmpCenter, detailDist, skylineDist) {
     if (!node || !node.visible) return;
     if (this._isInsideDynamicRoot(node)) return;
+    if (node.userData?.neverCull) return;
     if (node.isInstancedMesh || node.isPoints || node.isLine) return;
 
     // If a container has dynamic children (like SafeHouse or Airport Tower with radar dish), recurse into children instead of culling whole parent
@@ -188,6 +190,13 @@ export class MobilePerformanceEngine {
     tmpBox.getCenter(tmpCenter);
 
     const horizSpan = Math.max(tmpSize.x, tmpSize.z);
+    // NEVER distance-cull flat ground slabs, asphalt roads, sidewalks, or bridge decks (prevents ground disappearing into water!)
+    if (node.isMesh && tmpSize.y <= 3.2 && horizSpan >= 24 && tmpCenter.y < 1.2) {
+      node.updateMatrix();
+      node.matrixAutoUpdate = false;
+      this.frozenCount++;
+      return;
+    }
     // If a group spans > 165m (e.g. compGroup spanning multiple districts), split it into its children for tight culling!
     if (horizSpan > 165) {
       if (depth < 2 && node.isGroup && node.children && node.children.length > 1) {
@@ -295,8 +304,8 @@ export class MobilePerformanceEngine {
     }
 
     // 2. Build Recursive Spatial Distance Cull List & Freeze Static Matrices on ALL TIERS (Mobile + Laptop + Desktop!)
-    const detailDist  = this.tier === 'mobile' ? 118 : (this.tier === 'laptop_igpu' ? 195 : 300);
-    const skylineDist = this.tier === 'mobile' ? 255 : (this.tier === 'laptop_igpu' ? 360 : 520);
+    const detailDist  = this.tier === 'mobile' ? 76 : (this.tier === 'laptop_igpu' ? 195 : 300);
+    const skylineDist = this.tier === 'mobile' ? 140 : (this.tier === 'laptop_igpu' ? 360 : 520);
 
     const tmpBox = new THREE.Box3();
     const tmpSize = new THREE.Vector3();
@@ -348,7 +357,7 @@ export class MobilePerformanceEngine {
 
     // 5. Distance-cull streetlamp glow sprites across ALL tiers!
     if (worldRefs && worldRefs.allLamps) {
-      const lampR = this.tier === 'mobile' ? 108 : (this.tier === 'laptop_igpu' ? 165 : 240);
+      const lampR = this.tier === 'mobile' ? 62 : (this.tier === 'laptop_igpu' ? 165 : 240);
       const lampMaxSq = lampR * lampR;
       for (let i = 0; i < worldRefs.allLamps.length; i++) {
         const bulb = worldRefs.allLamps[i].bulb;

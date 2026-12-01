@@ -221,9 +221,11 @@ export function buildKhartoumWorld(scene, physics, tex, isMobile = false) {
   // ==================== 3. MASSIVE GLSL ANIMATED NILE RIVER (Surrounding All Bridges & Islands) ====================
   const nileWater = createNileWaterMaterial(isMobile);
   animRefs.nileUniforms = nileWater.uniforms;
-  const nile = new THREE.Mesh(new THREE.PlaneGeometry(2200, 1850), nileWater.material);
+  // Subdivided 24x24 & dropped to y=-2.85 so water NEVER z-fights or bleeds through ground slabs on mobile GPUs!
+  const nile = new THREE.Mesh(new THREE.PlaneGeometry(2200, 1850, 24, 24), nileWater.material);
   nile.rotation.x = -Math.PI / 2;
-  nile.position.set(-20, -1.25, -40);
+  nile.position.set(-20, -2.85, -40);
+  nile.userData = { neverCull: true };
   scene.add(nile);
 
   // ==================== 4. DISTRICT 2: UNIVERSITY OF KHARTOUM — SCIENCE CAMPUS (x: 10..56, z: 30..92) ====================
@@ -967,10 +969,10 @@ export function buildKhartoumWorld(scene, physics, tex, isMobile = false) {
 
   // C) Al-Fayhaa Street & East Nile Hospital (x: 132..196, z: -26..44)
   const fayhaaFloor = new THREE.Mesh(
-    new THREE.BoxGeometry(68, 1.4, 74),
+    new THREE.BoxGeometry(72, 2.8, 78),
     new THREE.MeshStandardMaterial({ map: tex.asphaltAlbedo, normalMap: tex.asphaltNormal, roughness: 0.78, metalness: 0.12 })
   );
-  fayhaaFloor.position.set(164, -0.7, 9);
+  fayhaaFloor.position.set(164, -1.41, 9);
   fayhaaFloor.receiveShadow = true;
   scene.add(fayhaaFloor);
 
@@ -1003,17 +1005,17 @@ export function buildKhartoumWorld(scene, physics, tex, isMobile = false) {
 
   // D) AL-NASR DISTRICT — BLOCK 26 (YOUR COORDINATES: 15°34'44.4"N 32°38'24.7"E) (x: 186..274, z: -34..56)
   const alnasrFloor = new THREE.Mesh(
-    new THREE.BoxGeometry(92, 1.4, 94),
+    new THREE.BoxGeometry(96, 2.8, 98),
     new THREE.MeshStandardMaterial({ map: tex.sandGround, roughness: 0.86, metalness: 0.05 })
   );
-  alnasrFloor.position.set(230, -0.71, 11);
+  alnasrFloor.position.set(230, -1.42, 11);
   alnasrFloor.receiveShadow = true;
   scene.add(alnasrFloor);
 
   // Share'a 105 (Al-Nasr Main Paved Avenue running North-South x = 228, z: -110..124)
   const road105 = new THREE.Mesh(new THREE.PlaneGeometry(16, 236), bridgeMat);
   road105.rotation.x = -Math.PI / 2;
-  road105.position.set(228, 0.02, 7);
+  road105.position.set(228, 0.05, 7);
   road105.receiveShadow = true;
   scene.add(road105);
   animRefs.worldHitMeshes.push(road105);
@@ -1021,7 +1023,7 @@ export function buildKhartoumWorld(scene, physics, tex, isMobile = false) {
   // Share'a Al-Fayhaa / Al-Nasr East-West Connector (x: 134..246, z: 10)
   const roadEW = new THREE.Mesh(new THREE.PlaneGeometry(114, 14), bridgeMat);
   roadEW.rotation.x = -Math.PI / 2;
-  roadEW.position.set(190, 0.03, 10);
+  roadEW.position.set(190, 0.08, 10);
   roadEW.receiveShadow = true;
   scene.add(roadEW);
 
@@ -1060,10 +1062,10 @@ export function buildKhartoumWorld(scene, physics, tex, isMobile = false) {
 
   // E) SOUQ 6 HAJ YOUSIF & AL-BARAKA (North of Al-Nasr: x: 192..268, z: -112..-30)
   const souq6Floor = new THREE.Mesh(
-    new THREE.BoxGeometry(80, 1.4, 86),
+    new THREE.BoxGeometry(84, 2.8, 90),
     new THREE.MeshStandardMaterial({ map: tex.asphaltAlbedo, normalMap: tex.asphaltNormal, roughness: 0.82, metalness: 0.1 })
   );
-  souq6Floor.position.set(230, -0.71, -70);
+  souq6Floor.position.set(230, -1.42, -70);
   souq6Floor.receiveShadow = true;
   scene.add(souq6Floor);
 
