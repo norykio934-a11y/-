@@ -1,15 +1,16 @@
 {
-  "kush_relic": "/models/kush_relic.glb",
+  "description": "Khartoum V52 — Real 3D .GLB Vehicles (Toyota Hilux 1983 PBR, Corolla Taxi, Sudanese Raksha, Hiace Bus)",
   "slots": {
     "sky_hdr": "",
-    "hilux": "",
-    "raksha": "",
+    "hilux": "/models/vehicles/toyota_hilux_1983.glb",
+    "taxi": "/models/vehicles/corolla_taxi.glb",
+    "raksha": "/models/vehicles/sudan_raksha.glb",
+    "bus": "/models/vehicles/hiace_bus.glb",
     "akm": "",
     "shotgun": "",
     "sniper": "",
     "survivor": "",
     "monster": "",
     "boss": ""
-  },
-  "instructions": "لتفعيل أي مجسم واقعي: ضع الملف داخل مجلد public/models/ ثم اكتب مساره في الحقل المناسب أعلاه (مثلاً \"/models/hilux.glb\") وارفع على Vercel — راجع ملف MODELS_GUIDE.md."
+  }
 }
