@@ -1,4 +1,4 @@
-const CACHE_NAME = 'echoes-khartoum-v35-0';
+const CACHE_NAME = 'echoes-khartoum-v39-0';
 const CORE_ASSETS = [
   '/',
   '/index.html',
@@ -9,7 +9,7 @@ const CORE_ASSETS = [
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(CORE_ASSETS)).then(() => self.skipWaiting())
+    caches.open(CACHE_NAME).then((cache) => cache.addAll(CORE_ASSETS).catch(() => {})).then(() => self.skipWaiting())
   );
 });
 
