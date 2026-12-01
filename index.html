@@ -8,7 +8,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="الأصداء 3D" />
-  <title>الأصداء: الخرطوم 00:00 — إصدار السلاسة V40</title>
+  <title>الأصداء: الخرطوم 00:00 — وضع التبريد والأداء الصامت V48</title>
   <link rel="manifest" href="/manifest.json" />
   <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png" />
   <link rel="apple-touch-icon" href="/icons/icon-192.png" />
@@ -58,6 +58,9 @@
     <div id="ch-dot"></div>
   </div>
   <div id="hitmarker"></div>
+  <div id="dmg-dir-arc"></div>
+  <div id="dmg-numbers-layer"></div>
+  <div id="weather-lens-fx"></div>
   <div id="combat-toast"></div>
   <div id="mission-banner"><div class="mb-sub">اكتملت المهمة</div><div class="mb-title" id="mb-title"></div><div class="mb-reward" id="mb-reward"></div></div>
   <div id="interact-prompt">[E] تفاعل</div>
@@ -71,13 +74,23 @@
       <div id="pursuit-pill" style="display:none;"></div>
       <div id="event-pill" style="display:none;"></div>
       <div id="horror-pill" style="display:none;"></div>
+      <div id="base-siege-pill" style="display:none;"></div>
       <div id="charge-wrap">
         <div class="charge-lbl">شحن محطة إرسال جزيرة توتي — <b id="charge-pct">0%</b></div>
         <div class="boss-track"><div id="charge-fill"></div></div>
       </div>
       <div id="boss-wrap">
-        <div id="boss-name">ملِك الصدع الكوشي</div>
-        <div class="boss-track"><div id="boss-fill"></div></div>
+        <div class="boss-hdr-row">
+          <div id="boss-name">ملِك الصدع الكوشي</div>
+          <div id="boss-phase-badge" class="boss-phase-badge">المرحلة 1/3</div>
+        </div>
+        <div class="boss-track">
+          <div id="boss-trail"></div>
+          <div id="boss-fill"></div>
+          <span class="boss-notch" style="left:33.3%;"></span>
+          <span class="boss-notch" style="left:66.6%;"></span>
+        </div>
+        <div id="boss-alert-pill" class="boss-alert-pill" style="display:none;"></div>
       </div>
     </div>
 
@@ -211,6 +224,13 @@
 
         <div class="mis-section-title">تطوير المنزل الآمن (الحوش والغرفة)</div>
         <div id="house-upgrades-grid" class="shop-grid" style="grid-template-columns:repeat(2,1fr);"></div>
+
+        <div class="mis-section-title" style="margin-top:12px;">🛡 الدفاعات العسكرية للمنزل الآمن (رشاشات آلية، سياج كهربائي، حراس، وطاقة شمسية — V46)</div>
+        <div class="base-siege-cta-row">
+          <button class="hud-btn" id="btn-start-base-siege" type="button" style="background:linear-gradient(90deg,#dc2626,#ea580c);color:#fff;flex:1;">🔥 ابدأ معركة حصار المنزل (3 موجات دفاعية • +750 CP)</button>
+          <button class="hud-btn alt" id="btn-tp-safehouse" type="button">🏠 انتقال فوري للمنزل</button>
+        </div>
+        <div id="base-defense-grid" class="shop-grid" style="grid-template-columns:repeat(2,1fr);margin-top:8px;"></div>
       </div>
 
       <div class="gta-tab-pane" id="gtab-shop">
@@ -224,10 +244,17 @@
             <div class="mis-section-title" style="margin-top:0;">جودة الرسوميات والأداء</div>
             <div id="hw-tier-badge" class="hw-tier-badge">محرك الأداء التلقائي: جاري الفحص...</div>
             <div class="row" style="gap:6px;margin-top:8px;">
-              <button class="q-btn" id="pq-fast" type="button">أداء 60fps</button>
-              <button class="q-btn sel" id="pq-high" type="button">HD سينمائي</button>
+              <button class="q-btn" id="pq-fast" type="button">❄️ أداء بارد</button>
+              <button class="q-btn sel" id="pq-high" type="button">HD متوازن</button>
               <button class="q-btn" id="pq-ultra" type="button">Ultra ظلال</button>
             </div>
+            <div class="mis-section-title" style="margin-top:10px;">❄️ سقف الفريمات وتبريد المروحة (V48)</div>
+            <div class="row" style="gap:6px;margin-top:6px;">
+              <button class="q-btn" id="fps-cap-30" type="button">❄️ 30 FPS (هادئ جداً)</button>
+              <button class="q-btn sel" id="fps-cap-45" type="button">⚡ 45 FPS (متوازن)</button>
+              <button class="q-btn" id="fps-cap-60" type="button">🔥 60 FPS (أقصى سرعة)</button>
+            </div>
+            <button class="hud-btn alt" id="btn-eco-cool" type="button" style="width:100%;margin-top:6px;border:1px solid rgba(56,189,248,0.6);color:#bae6fd;">❄️ تفعيل وضع التبريد الصامت الفوري للابتوب</button>
             <div class="mis-section-title" style="margin-top:12px;">تغيير وقت اليوم والإضاءة الليلية</div>
             <div class="row" style="gap:6px;margin-top:6px;">
               <button class="q-btn" id="time-day-btn" type="button">☀️ نهار (14:00)</button>
@@ -235,6 +262,22 @@
               <button class="q-btn" id="time-night-btn" type="button">🌃 ليل مضيء (21:00)</button>
             </div>
             <button class="hud-btn alt" id="btn-trigger-blackout" type="button" style="width:100%;margin-top:8px;border:1px solid rgba(239,68,68,0.5);color:#fca5a5;">⚡ تجربة انقطاع الكهرباء والرعب (00:00)</button>
+            <div class="mis-section-title" style="margin-top:12px;">🌦 التحكم بالطقس والأجواء التفاعلية (V47)</div>
+            <div class="row" style="gap:6px;margin-top:6px;flex-wrap:wrap;">
+              <button class="q-btn sel" id="w-clear-btn" type="button">☀️ صافي</button>
+              <button class="q-btn" id="w-haboob-btn" type="button">🌪 هبوب رملي</button>
+              <button class="q-btn" id="w-storm-btn" type="button">🌧 مطر وبرق</button>
+              <button class="q-btn" id="w-apoc-btn" type="button">⛈ عاصفة الصدع</button>
+            </div>
+            <div class="row" style="gap:6px;margin-top:6px;">
+              <button class="q-btn" id="w-bolt-btn" type="button" style="border-color:rgba(125,211,252,0.7);color:#bae6fd;">⚡ صاعقة الآن</button>
+              <button class="q-btn" id="w-auto-btn" type="button">🔄 طقس تلقائي: متوقف</button>
+            </div>
+            <div class="mis-section-title" style="margin-top:12px;">⚔️ حلبة تحدي الزعماء المباشر (V45)</div>
+            <div class="row" style="gap:6px;margin-top:6px;">
+              <button class="q-btn" id="btn-summon-warden" type="button" style="border-color:rgba(56,189,248,0.65);color:#7dd3fc;">🛡 استدعاء حارس عملاق</button>
+              <button class="q-btn" id="btn-summon-boss" type="button" style="border-color:rgba(239,68,68,0.75);color:#fca5a5;">👑 استدعاء ملِك الصدع</button>
+            </div>
             <div class="mis-section-title" style="margin-top:14px;">خيارات اللعب والصوت</div>
             <div class="gta-set-btns">
               <button class="hud-btn alt" id="cam-hud-btn" type="button">تبديل المنظور (1st / 3rd)</button>
@@ -375,6 +418,10 @@
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M17 3l4 4-4 4M3 7h18M7 21l-4-4 4-4M21 17H3"/></svg>
         <span>سلاح</span>
       </button>
+      <button class="u-btn u-melee" id="t-melee" type="button">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M19 5L5 19M14 5h5v5M5 14v5h5"/></svg>
+        <span>سكين</span>
+      </button>
       <button class="u-btn u-heal" id="t-heal" type="button">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M12 5v14M5 12h14"/></svg>
         <span>إسعاف</span>
@@ -404,6 +451,16 @@
   </div>
 
   <!-- Vehicle Driving HUD (Speedometer + Car Radio + Truck Bed Gunner Switch) -->
+  <!-- V43 GTA Wanted Stars, Action Killstreak/Stunt Banner & Drift Combo Pill -->
+  <div id="wanted-stars" style="display:none;" aria-label="مستوى المطاردة">
+    <span class="w-star">★</span><span class="w-star">★</span><span class="w-star">★</span><span class="w-star">★</span><span class="w-star">★</span>
+  </div>
+  <div id="action-banner" dir="rtl">
+    <div id="action-banner-title"></div>
+    <div id="action-banner-sub"></div>
+  </div>
+  <div id="drift-combo-pill" dir="rtl" style="display:none;">🔥 تفحيط متواصل • +0 CP</div>
+
   <div id="veh-hud" style="display:none;">
     <div class="panel veh-card">
       <div class="veh-top-row">
@@ -411,6 +468,7 @@
         <span class="veh-radio-lbl" id="veh-radio-lbl">102.1 FM • لو-فاي النيل</span>
       </div>
       <div class="veh-speed"><b id="veh-kmh">0</b> <small>KM/H</small></div>
+      <div class="veh-nitro-wrap"><span>NITRO</span><div class="veh-nitro-track"><div id="veh-nitro-fill"></div></div></div>
       <div class="veh-actions-row">
         <button class="hud-btn" id="btn-car-cockpit" type="button">منظور داخلي [P]</button>
         <button class="hud-btn alt" id="btn-car-doors" type="button">الأبواب [O]</button>
@@ -419,7 +477,7 @@
         <button class="hud-btn alt" id="btn-start-taxi" type="button">🚕 تاكسي</button>
         <button class="hud-btn" id="btn-car-workshop" type="button" style="display:none;background:#f59e0b;color:#09090b;">🔧 ورشة التعديل</button>
       </div>
-      <div class="veh-hint">[P/Select] منظور داخلي • [O] فتح الأبواب • [Space/□] دريفت • [H/L3] بوري • [E/△] نزول</div>
+      <div class="veh-hint">[Shift/R1] نيترو 🔥 • [Space/□] تفحيط • [P] داخلي • [O] الأبواب • [H] بوري • [E] نزول</div>
     </div>
   </div>
 
@@ -473,6 +531,8 @@
     <div class="drive-right">
       <button class="dt-btn dt-exit" id="dt-exit" type="button">نزول</button>
       <button class="dt-btn dt-horn" id="dt-horn" type="button">بوري</button>
+      <button class="dt-btn dt-drift" id="dt-drift" type="button">دريفت</button>
+      <button class="dt-btn dt-nitro" id="dt-nitro" type="button">نيترو 🔥</button>
       <button class="dt-btn dt-brake" id="dt-brake" type="button">فرملة</button>
       <button class="dt-btn dt-gas" id="dt-gas" type="button">بنزين</button>
     </div>
@@ -527,7 +587,7 @@
         <div class="horror-footer">
           <span>ECHOES: KHARTOUM 00:00</span>
           <span>•</span>
-          <span>V40</span>
+          <span>V48</span>
         </div>
       </div>
     </div>
