@@ -69,7 +69,8 @@ export function loadAllTextures(isLightGpu = false) {
     glowCyan:      loadTex(loader, '/textures/glow_cyan.png', { srgb: true }),
     glowGreen:     loadTex(loader, '/textures/glow_green.png', { srgb: true }),
     smokePuff:     loadTex(loader, '/textures/smoke_puff.png', { srgb: true }),
-    bulletHole:    loadTex(loader, '/textures/bullet_hole.png', { srgb: true })
+    bulletHole:    loadTex(loader, '/textures/bullet_hole.png', { srgb: true }),
+    contactShadow: loadTex(loader, '/textures/contact_shadow.png', { srgb: true })
   };
 }
 
@@ -400,62 +401,9 @@ export function buildKhartoumWorld(scene, physics, tex, isMobile = false) {
   scene.add(mGate);
   animRefs.mugranGate = mGate;
 
-  // ICONIC BURJ AL-FATEH (Corinthia Hotel) standing right on the Grand Plaza (-32, 0, -256)!
-  const burj = new THREE.Group();
-  burj.position.set(-32, 0, -256);
-  const burjBody = new THREE.Mesh(
-    new THREE.SphereGeometry(17.5, 28, 22),
-    new THREE.MeshStandardMaterial({
-      map: tex.burjAlbedo,
-      emissiveMap: tex.burjEmissive,
-      emissive: new THREE.Color(0xffbe4d),
-      emissiveIntensity: 1.15,
-      roughness: 0.14,
-      metalness: 0.9,
-      envMapIntensity: 1.6
-    })
-  );
-  burjBody.scale.set(1.06, 3.3, 0.56);
-  burjBody.position.y = 35;
-  burj.add(burjBody);
-
-  // Grand Stepped Marble Podium, Curved Glass Lobby Atrium & Vertical Structural Fins (Authentic Corinthia!)
-  const podium1 = new THREE.Mesh(new THREE.CylinderGeometry(21, 22.5, 2.2, 24), new THREE.MeshStandardMaterial({ color: 0xe6dfd3, roughness: 0.55 }));
-  podium1.position.y = 1.1;
-  const podium2 = new THREE.Mesh(new THREE.CylinderGeometry(16, 17.5, 3.8, 24), new THREE.MeshStandardMaterial({ color: 0x163856, roughness: 0.14, metalness: 0.9 }));
-  podium2.position.y = 4.0;
-  const lobbyCanopy = new THREE.Mesh(new THREE.BoxGeometry(16, 0.65, 8.5), steelMat);
-  lobbyCanopy.position.set(0, 5.2, 13.5);
-  const lobbyRim = new THREE.Mesh(new THREE.BoxGeometry(16.4, 0.22, 8.8), new THREE.MeshBasicMaterial({ color: 0xffc452 }));
-  lobbyRim.position.set(0, 5.6, 13.5);
-  burj.add(podium1, podium2, lobbyCanopy, lobbyRim);
-
-  // Authentic Corinthia Hotel (برج الفاتح) Horizontal Floor Bands + Criss-Crossing Steel Diagrid Fins & Golden Crown!
-  const ribMat = new THREE.MeshBasicMaterial({ color: 0xffc452 });
-  const diagMat = new THREE.MeshStandardMaterial({ color: 0xd9a84e, metalness: 0.92, roughness: 0.18 });
-  for (let y = 12; y <= 82; y += 6.5) {
-    const rf = Math.sin(((y + 8) / 104) * Math.PI);
-    if (rf < 0.18) continue;
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(17.9 * rf, 0.26, 8, 28), ribMat);
-    ring.rotation.x = Math.PI / 2;
-    ring.scale.set(1.06, 0.56, 1);
-    ring.position.y = y;
-    burj.add(ring);
-  }
-  for (let i = 0; i < 10; i++) {
-    const ang = (i / 10) * Math.PI * 2;
-    const fin = new THREE.Mesh(new THREE.TorusGeometry(18.0, 0.28, 6, 26), diagMat);
-    fin.scale.set(1.06, 3.3, 0.56);
-    fin.position.y = 35;
-    fin.rotation.y = ang;
-    burj.add(fin);
-  }
-  const burjSpire = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.55, 14, 8), diagMat);
-  burjSpire.position.y = 95;
-  burj.add(burjSpire);
-  addGlowSprite(burj, tex.glowGold, 26, 0, 92, 0);
-  scene.add(burj);
-  physics.addBox(-32, -256, 22, 16);
+  // Burj Al-Fateh Architectural Sail Tower & Al-Mugran Roundabout built by MugranSectorBuilder (Phase 2 Stage 1)
+  physics.addBox(-34, -256, 26, 18);
+  physics.addBox(-12, -206, 16, 16);
 
   // Mission 9/10 Al-Mugran Final Pulse Terminal in front of Burj Al-Fateh (-20, 0, -222)
   const mtGroup = new THREE.Group();
@@ -757,15 +705,7 @@ export function buildKhartoumWorld(scene, physics, tex, isMobile = false) {
     physics.addBox(x, z, w + 0.5, d);
   });
 
-  [[28, -72], [38, -100]].forEach(([kx, kz]) => {
-    const k = new THREE.Mesh(new THREE.BoxGeometry(5.5, 3.6, 7.2), bMat2);
-    k.position.set(kx, 1.8, kz);
-    k.castShadow = true;
-    k.receiveShadow = true;
-    scene.add(k);
-    animRefs.worldHitMeshes.push(k);
-    physics.addBox(kx, kz, 5.5, 7.2);
-  });
+  // Souq Al-Arabi Bus Terminal & Shopfront Arcades built by DowntownSouqSectorBuilder (Phase 2 Stage 2)
 
   // ==================== 11. INSTANCED STREETLAMPS & PALM GROVES ACROSS ALL 7 DISTRICTS ====================
   const lampCoords = [];

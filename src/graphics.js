@@ -424,10 +424,10 @@ export class CinematicPipeline {
     const dpr = window.devicePixelRatio || 1;
 
     if (mode === 'fast') {
-      // CRISP 60 FPS PERFORMANCE MODE (Sharp 1.25x HD with MSAA — NEVER pixelated!)
-      this.dynamicDpr = this.isMobile ? Math.min(dpr, 1.15) : (this.isLightGpu ? Math.min(dpr, 0.88) : Math.min(dpr, 1.0));
+      // V49 ULTRA-CRISP WEAK-PHONE / SILENT LAPTOP MODE (Sharp 1.08x + Baked-AO HD Textures + Grounded Contact Shadows!)
+      this.dynamicDpr = this.isMobile ? Math.min(dpr, 1.08) : (this.isLightGpu ? Math.min(dpr, 0.92) : Math.min(dpr, 1.0));
       this.renderer.setPixelRatio(this.dynamicDpr);
-      this.renderer.toneMappingExposure = 1.18;
+      this.renderer.toneMappingExposure = 1.22;
       this.renderer.shadowMap.enabled = false;
       this.sunLight.castShadow = false;
       if (flashlight) flashlight.castShadow = false;

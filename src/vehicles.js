@@ -539,7 +539,9 @@ export class VehicleManager {
     this.spawnVehicle('hilux',   'بوكس هايلوكس — كرري والثورات',        -254.0,-430.0,  0,            0xb89f78);
     this.spawnVehicle('gt',      'سيارة سباق GT — ساحة القصر والواحة',   36.0,  -26.0,  0,            0xf59e0b);
     this.spawnVehicle('cruiser', 'لاندكروزر V8 — السوق العربي',          18.0,  -88.0,  Math.PI,      0x0f172a);
-    this.spawnVehicle('raksha',  'ركشة حي النصر مربع 26',                240.0, 18.0,   -Math.PI / 2, 0xeab308);
+    this.spawnVehicle('raksha',  'ركشة حي النصر مربع 26 (شراشيب 3D)',    240.0, 18.0,   -Math.PI / 2, 0xeab308);
+    this.spawnVehicle('taxi',    'تاكسي كورولا الخرطوم — المقرن (GLB)',  -6.0, -192.0,  0,            0xf59e0b);
+    this.spawnVehicle('taxi',    'تاكسي كورولا الخرطوم — حي النصر (GLB)',223.5, 4.0,    Math.PI,      0xf59e0b);
     this.spawnVehicle('gt',      'سيارة سباق GT — شارع الفيحاء',         152.0, 2.0,    Math.PI / 2,  0x8b5cf6);
     this.spawnVehicle('hilux',   'بوكس هايلوكس — حي بري والمعرض',        74.0,  126.0,  Math.PI / 2,  0xdce4ec);
     this.spawnVehicle('cruiser', 'لاندكروزر V8 — حي أم دوم والهدى',      218.0, 86.0,   0,            0x3f4e3c);
@@ -587,8 +589,9 @@ export class VehicleManager {
     const isHilux = kind === 'hilux';
     const isCruiser = kind === 'cruiser';
     const isGT = kind === 'gt';
+    const isTaxi = kind === 'taxi';
 
-    if (isGT) {
+    if (isGT || isTaxi) {
       // ==================== PHOTOREALISTIC SCULPTED GT SUPERCAR ====================
       cockpitEye.set(0.42, 1.03, -0.26);
       beamMeta = { x: 0.74, y: 0.56, z: 2.38 };
@@ -919,15 +922,15 @@ export class VehicleManager {
       baseColorHex: colorHex,
       tuning: { colorHex, turbo: false, armorRam: false },
       armorRamMesh,
-      baseMaxSpeed: isGT ? 32.0 : (isCruiser ? 26.8 : (isHilux ? 23.5 : 17.5)),
-      baseAccel: isGT ? 22.5 : (isCruiser ? 17.2 : (isHilux ? 14.8 : 13.2)),
-      maxSpeed: isGT ? 32.0 : (isCruiser ? 26.8 : (isHilux ? 23.5 : 17.5)),
-      maxReverse: isGT ? -10.5 : (isCruiser ? -9.5 : (isHilux ? -8.5 : -6.5)),
-      accel: isGT ? 22.5 : (isCruiser ? 17.2 : (isHilux ? 14.8 : 13.2)),
-      turnRate: isGT ? 2.25 : (isCruiser ? 1.95 : (isHilux ? 1.88 : 2.55)),
-      radius: isGT ? 1.55 : (isCruiser ? 1.72 : (isHilux ? 1.65 : 1.15)),
-      camDist: isGT ? 6.8 : (isCruiser ? 8.0 : (isHilux ? 7.6 : 5.6)),
-      camHeight: isGT ? 2.55 : (isCruiser ? 3.4 : (isHilux ? 3.2 : 2.5)),
+      baseMaxSpeed: isGT ? 32.0 : (isCruiser ? 26.8 : (isTaxi ? 25.0 : (isHilux ? 23.5 : 17.5))),
+      baseAccel: isGT ? 22.5 : (isCruiser ? 17.2 : (isTaxi ? 16.5 : (isHilux ? 14.8 : 13.2))),
+      maxSpeed: isGT ? 32.0 : (isCruiser ? 26.8 : (isTaxi ? 25.0 : (isHilux ? 23.5 : 17.5))),
+      maxReverse: isGT ? -10.5 : (isCruiser ? -9.5 : (isTaxi ? -9.0 : (isHilux ? -8.5 : -6.5))),
+      accel: isGT ? 22.5 : (isCruiser ? 17.2 : (isTaxi ? 16.5 : (isHilux ? 14.8 : 13.2))),
+      turnRate: isGT ? 2.25 : (isCruiser ? 1.95 : (isTaxi ? 2.15 : (isHilux ? 1.88 : 2.55))),
+      radius: isGT ? 1.55 : (isCruiser ? 1.72 : (isTaxi ? 1.58 : (isHilux ? 1.65 : 1.15))),
+      camDist: isGT ? 6.8 : (isCruiser ? 8.0 : (isTaxi ? 7.1 : (isHilux ? 7.6 : 5.6))),
+      camHeight: isGT ? 2.55 : (isCruiser ? 3.4 : (isTaxi ? 2.85 : (isHilux ? 3.2 : 2.5))),
       ramCooldown: 0,
       nitro: 100,
       nitroActive: false,
@@ -1033,12 +1036,18 @@ export class VehicleManager {
     if (v.doorPivotR) v.doorPivotR.rotation.y = v.doorAngleR;
   }
 
-  applyCustomModel(kind, glbScene, modelLib) {
+  applyCustomModel(kind, glbScene, modelLib, options = {}) {
     for (const v of this.vehicles) {
       if (v.kind !== kind) continue;
-      const targetH = kind === 'hilux' ? 2.0 : 1.95;
-      const fitted = modelLib.fitModelToSize(glbScene.clone(true), targetH, true, 0);
+      const targetH = kind === 'raksha' ? 1.92 : (kind === 'taxi' ? 1.54 : (kind === 'bus' ? 2.38 : 2.02));
+      const fitted = modelLib.fitModelToSize(glbScene.clone(true), targetH, true, options.rotY || 0);
       v.bodyGroup.children.forEach((ch) => { if (!ch.isSprite) ch.visible = false; });
+      if (options.hasBuiltInWheels && Array.isArray(v.wheels)) {
+        v.wheels.forEach((w) => {
+          if (w && w.parent && w.parent !== v.mesh) w.parent.visible = false;
+          else if (w) w.visible = false;
+        });
+      }
       v.bodyGroup.add(fitted);
     }
   }
@@ -1078,9 +1087,11 @@ export class VehicleManager {
       const { dashMat, leatherMat, trimMat, woodMat, chromeMat, darkMat, skinMat, sleeveMat, watchMat, dashScrMat, infoScrMat, rainMat } = this._getSharedMaterials();
       const cfg = v.kind === 'gt'
         ? { kind: 'gt', dashZ: 0.66, dashY: 0.68, seatY: 0.36, seatZ: -0.22, driverX: 0.42, eyeY: 1.03, eyeZ: -0.26, cabinW: 1.72, isSport: true }
-        : (v.kind === 'cruiser'
-          ? { kind: 'cruiser', dashZ: 0.92, dashY: 1.12, seatY: 0.68, seatZ: 0.02, driverX: 0.46, eyeY: 1.52, eyeZ: -0.02, cabinW: 1.78, isSport: false }
-          : { kind: 'hilux', dashZ: 0.92, dashY: 1.08, seatY: 0.64, seatZ: 0.08, driverX: 0.44, eyeY: 1.47, eyeZ: 0.00, cabinW: 1.74, isSport: false });
+        : (v.kind === 'taxi'
+          ? { kind: 'taxi', dashZ: 0.66, dashY: 0.96, seatY: 0.52, seatZ: -0.05, driverX: 0.42, eyeY: 1.24, eyeZ: -0.10, cabinW: 1.64, isSport: false }
+          : (v.kind === 'cruiser'
+            ? { kind: 'cruiser', dashZ: 0.92, dashY: 1.12, seatY: 0.68, seatZ: 0.02, driverX: 0.46, eyeY: 1.52, eyeZ: -0.02, cabinW: 1.78, isSport: false }
+            : { kind: 'hilux', dashZ: 0.92, dashY: 1.08, seatY: 0.64, seatZ: 0.08, driverX: 0.44, eyeY: 1.47, eyeZ: 0.00, cabinW: 1.74, isSport: false }));
       entry = buildVehicleInterior({ ...cfg, dashMat, leatherMat, trimMat, woodMat, chromeMat, darkMat, skinMat, sleeveMat, watchMat, screenMat: dashScrMat, infoMat: infoScrMat, rainMat });
       if (this.onCockpitBuilt) this.onCockpitBuilt(entry.group);
       this._cockpitPool[v.kind] = entry;

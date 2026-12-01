@@ -68,6 +68,11 @@ export class MonsterManager {
     this.boneMat = new THREE.MeshStandardMaterial({ color: 0xcbc0ac, roughness: 0.6 });
     this.clawMat = new THREE.MeshStandardMaterial({ color: 0x16161c, metalness: 0.85, roughness: 0.25 });
     this.hitboxMat = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false });
+    this.contactShadowGeo = new THREE.PlaneGeometry(1.85, 1.85);
+    this.contactShadowGeo.rotateX(-Math.PI / 2);
+    this.contactShadowMat = tex.contactShadow
+      ? new THREE.MeshBasicMaterial({ map: tex.contactShadow, transparent: true, opacity: 0.74, depthWrite: false })
+      : null;
   }
 
   registerCustomModel(slot, url, modelLib) {
@@ -273,6 +278,18 @@ export class MonsterManager {
 
     const root = new THREE.Group();
     root.position.set(x, 0, z);
+    // V49 CRITICAL FIX: Guarantee monster meshes are NEVER merged or frozen by static chunk baker!
+    root.userData.noMerge = true;
+    root.userData.neverCull = true;
+    root.userData.isDynamicEntity = true;
+
+    // Zero-Cost Grounded Contact Shadow Blob (gives crisp 3D depth on weak phones even with shadowMap off!)
+    if (this.contactShadowMat) {
+      const cShad = new THREE.Mesh(this.contactShadowGeo, this.contactShadowMat);
+      cShad.position.set(0, 0.045, 0);
+      cShad.scale.setScalar(s * (isBoss ? 1.35 : 1.0));
+      root.add(cShad);
+    }
 
     const bodyPivot = new THREE.Group();
     bodyPivot.position.y = 0.94 * s;

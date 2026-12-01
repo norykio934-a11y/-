@@ -36,10 +36,14 @@ export function detectHardwareTier(renderer, isTouch) {
     tier = 'desktop_dgpu';
   }
 
+  const isWeakMobileGpu = /powervr|mali-g52|mali-g57|mali-t|mali-4|adreno.*(50[0-9]|51[0-9]|61[0-9])|ge8320|img8322/.test(low);
+  const isWeakMobile = (tier === 'mobile') && (isWeakMobileGpu || memGb <= 4 || cores <= 4);
+
   return {
     tier,
     gpuName: gpuName || (isTouch ? 'Mobile GPU' : 'Integrated GPU'),
     isMobile: tier === 'mobile',
+    isWeakMobile,
     isLightGpu: tier !== 'desktop_dgpu',
     isSoftware
   };
@@ -122,6 +126,7 @@ export class MobilePerformanceEngine {
     let cur = obj;
     while (cur) {
       if (this._dynamicRoots.has(cur)) return true;
+      if (cur.userData?.noMerge || cur.userData?.isDynamicEntity) return true;
       if (cur.isCamera || cur.isLight) return true;
       cur = cur.parent;
     }
@@ -138,7 +143,7 @@ export class MobilePerformanceEngine {
   }
 
   _hasDynamicDescendant(obj) {
-    if (this._dynamicRoots.has(obj) || obj.isCamera || obj.isLight) return true;
+    if (this._dynamicRoots.has(obj) || obj.userData?.noMerge || obj.userData?.isDynamicEntity || obj.isCamera || obj.isLight) return true;
     const ch = obj.children;
     if (!ch || ch.length === 0) return false;
     for (let i = 0; i < ch.length; i++) {
@@ -364,7 +369,20 @@ export class MobilePerformanceEngine {
     });
   }
 
-  bakeScene({ traffic, citizens, livingCity, cityDensity, downtown, interiors, completeExp, horrorAtmo, storyDrama, pickups, worldRefs, gtaAction, combatOverhaul, bossOverhaul, safeHouseDefense }) {
+  bakeScene({ traffic, citizens, livingCity, cityDensity, downtown, interiors, completeExp, horrorAtmo, storyDrama, pickups, worldRefs, gtaAction, combatOverhaul, bossOverhaul, safeHouseDefense, activities, microDetails, mugranSector, souqSector }) {
+    // CRITICAL V49 FIX: Register ALL already-spawned monsters & dynamic activity props BEFORE merging!
+    if (this.monsters?.monsters) {
+      for (const m of this.monsters.monsters) {
+        if (m?.mesh) this._dynamicRoots.add(m.mesh);
+      }
+    }
+    if (activities?.airdrop?.mesh) this._dynamicRoots.add(activities.airdrop.mesh);
+    if (activities?.ringMesh?.group) this._dynamicRoots.add(activities.ringMesh.group);
+    if (microDetails?.root) this._dynamicRoots.add(microDetails.root);
+    if (mugranSector?.root) this._dynamicRoots.add(mugranSector.root);
+    if (mugranSector?.roadBuilder?.root) this._dynamicRoots.add(mugranSector.roadBuilder.root);
+    if (souqSector?.root) this._dynamicRoots.add(souqSector.root);
+    if (souqSector?.roadBuilder?.root) this._dynamicRoots.add(souqSector.roadBuilder.root);
     if (gtaAction?.root) this._dynamicRoots.add(gtaAction.root);
     if (combatOverhaul?.root) this._dynamicRoots.add(combatOverhaul.root);
     if (bossOverhaul?.root) this._dynamicRoots.add(bossOverhaul.root);

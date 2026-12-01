@@ -43,6 +43,9 @@ import { KhartoumActionOverhaul } from './gtaActionOverhaul.js';
 import { CombatOverhaulManager } from './combatOverhaul.js';
 import { BossOverhaulManager } from './bossOverhaul.js';
 import { SafeHouseDefenseManager, BASE_DEFENSE_CATALOG } from './safehouseDefense.js';
+import { KhartoumMicroDetails } from './cityMicroDetails.js';
+import { MugranSectorBuilder } from './districts/mugranSector.js';
+import { DowntownSouqSectorBuilder } from './districts/downtownSouqSector.js';
 import { HorrorAtmosphereManager } from './horrorAtmosphere.js';
 import { StoryDramaManager } from './storyDrama.js';
 import { PlayStationCheatManager } from './psCheats.js';
@@ -369,7 +372,7 @@ renderer.shadowMap.type = hwInfo.isLightGpu ? THREE.PCFShadowMap : THREE.PCFSoft
 const hwBadgeEl = document.getElementById('hw-tier-badge');
 if (hwBadgeEl) {
   const tierName = hwInfo.tier === 'mobile'
-    ? 'هاتف محمول • محرك جودة الـ PC (HD + ظلال + MSAA)'
+    ? (hwInfo.isWeakMobile ? 'هاتف اقتصادي • محرك ثورة التفاصيل V49 (خامات AO + ظلال أرضية + 45 FPS)' : 'هاتف محمول • محرك جودة الـ PC V49 (HD + ظلال + تفاصيل الشوارع)')
     : (hwInfo.tier === 'laptop_igpu' ? 'لابتوب بكرت مدمج • وضع التبريد الذكي V48 (45 FPS + تبريد القوائم)' : 'كمبيوتر ببطاقة رسومية مخصصة • وضع HD الكامل');
   hwBadgeEl.textContent = `⚡ ${tierName}`;
 }
@@ -432,6 +435,9 @@ const gtaAction = new KhartoumActionOverhaul(scene, physics, textures, audio, is
 const combatOverhaul = new CombatOverhaulManager(scene, camera, physics, vfx, audio, textures, isTouch);
 const bossOverhaul = new BossOverhaulManager(scene, physics, textures, audio, vfx, isTouch);
 const safeHouseDefense = new SafeHouseDefenseManager(scene, safeHouse, physics, textures, audio, isTouch);
+const microDetails = new KhartoumMicroDetails(scene, textures, isTouch);
+const mugranSector = new MugranSectorBuilder(scene, physics, textures, isTouch);
+const souqSector = new DowntownSouqSectorBuilder(scene, physics, textures, isTouch);
 
 // Restore saved Safe House level
 safeHouse.setHouseLevel(loadCareer().houseLevel || 1);
@@ -1474,7 +1480,7 @@ modelLib.loadAllConfiguredAssets({
 });
 
 // Initialize default quality preset (Crisp HD 'high' on both PC & Mobile — Ultra shadows stay intact!)
-setQuality('high');
+setQuality(hwInfo.isWeakMobile ? 'fast' : 'high');
 
 // ==================== SAFE HOUSE SLEEP (SOLO & CO-OP!) ====================
 function beginSleepAttempt() {
@@ -5267,7 +5273,7 @@ document.getElementById('dt-horn').onclick = () => vehicles.honk();
 // ==================== MAIN 60 FPS ANIMATION LOOP ====================
 initWorldEntities();
 const mobPerf = new MobilePerformanceEngine(scene, hwInfo, { safeHouse, vehicles, skyDome, weaponRig, playerAvatar, monsters, coop, weather });
-mobPerf.bakeScene({ traffic, citizens, livingCity, cityDensity, downtown, interiors, completeExp, horrorAtmo, storyDrama, pickups, worldRefs, gtaAction, combatOverhaul, bossOverhaul, safeHouseDefense });
+mobPerf.bakeScene({ traffic, citizens, livingCity, cityDensity, downtown, interiors, completeExp, horrorAtmo, storyDrama, pickups, worldRefs, gtaAction, combatOverhaul, bossOverhaul, safeHouseDefense, activities, microDetails, mugranSector, souqSector });
 const clock = new THREE.Clock();
 const MENU_FOCUS_POS = new THREE.Vector3(-12, 0, -210);
 let fpsF = 0;
@@ -5307,6 +5313,50 @@ function setFpsCap(cap, announce = true) {
   if (b) b.onclick = () => setFpsCap(v, true);
 });
 setFpsCap(targetFpsCap, false);
+
+
+let cineGradeOn = true;
+canvas.classList.add('cine-vivid');
+const btnCineGrade = document.getElementById('btn-cine-grade');
+if (btnCineGrade) {
+  btnCineGrade.onclick = () => {
+    cineGradeOn = !cineGradeOn;
+    canvas.classList.toggle('cine-vivid', cineGradeOn);
+    btnCineGrade.classList.toggle('on-pill', cineGradeOn);
+    btnCineGrade.textContent = cineGradeOn
+      ? '✨ تحسين الألوان والحدة السينمائية (صفر لاق): نشط ✓'
+      : '✨ تحسين الألوان والحدة السينمائية (صفر لاق): متوقف';
+    audio.playClick();
+  };
+}
+
+
+
+const btnTpSouq = document.getElementById('btn-tp-souq');
+if (btnTpSouq) {
+  btnTpSouq.onclick = () => {
+    if (phase !== 'play') return;
+    closeGtaPause();
+    if (vehicles.activeVehicle) exitActiveVehicle();
+    state.pos.set(22, 1.72, -82);
+    state.yaw = Math.PI / 2;
+    audio.play('dash', { volume: 0.7 });
+    showToast('🏬 تم الانتقال إلى السوق العربي وموقف الحافلات (المرحلة 2)!', '#fde047');
+  };
+}
+
+const btnTpMugran = document.getElementById('btn-tp-mugran');
+if (btnTpMugran) {
+  btnTpMugran.onclick = () => {
+    if (phase !== 'play') return;
+    closeGtaPause();
+    if (vehicles.activeVehicle) exitActiveVehicle();
+    state.pos.set(-12, 1.72, -182);
+    state.yaw = 0;
+    audio.play('dash', { volume: 0.7 });
+    showToast('🏛 تم الانتقال إلى المقرن وبرج الفاتح وكبري توتي (المرحلة 1)!', '#fde047');
+  };
+}
 
 const btnEcoCool = document.getElementById('btn-eco-cool');
 if (btnEcoCool) {
@@ -5535,6 +5585,9 @@ function animate(nowMs = performance.now()) {
   }
   gfx.updateShadowsAndGrade(dt, elapsed, phase === 'menu' ? MENU_FOCUS_POS : focusNow, weather, timeShift.blend);
   safeHouse.update(dt);
+  microDetails.update(isNightNow, horrorAtmo.blackout.active);
+  mugranSector.update(elapsed);
+  souqSector.update(isNightNow);
   if (phase === 'play' && coop.connected) {
     const fFocus = vehicles.activeVehicle ? vehicles.activeVehicle.mesh.position : state.pos;
     coop.update(dt, fFocus);

@@ -2774,3 +2774,8 @@ body.is-mobile *::after {
   opacity: 0;
   transition: opacity 0.28s ease;
 }
+
+/* ==================== V49 ZERO-COST HARDWARE-ACCELERATED CINEMATIC COLOR GRADING ==================== */
+#game-canvas.cine-vivid {
+  filter: contrast(1.07) saturate(1.15) brightness(1.02);
+}

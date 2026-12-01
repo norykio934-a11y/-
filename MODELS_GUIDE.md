@@ -29,3 +29,6 @@
 }
 ```
 4. ارفع التحديث على **Vercel** — سيتعرف المحرك تلقائياً على حجم كل مجسم ويضبط ارتفاعه وظلاله وتحريكاته ويستبدل الشكل البرمجي بالمجسم الواقعي فوراً!
+
+## 3D Model Credits
+- **Toyota Hilux 1983** by `elkarimeldino` (Sketchfab) — Licensed under CC-BY-4.0.

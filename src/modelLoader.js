@@ -129,7 +129,7 @@ export class ModelLibrary {
     if (cfg.slots.hilux && vehicles?.applyCustomModel) {
       try {
         const gltf = await this.loadGLTF(cfg.slots.hilux);
-        vehicles.applyCustomModel('hilux', gltf.scene, this);
+        vehicles.applyCustomModel('hilux', gltf.scene, this, { hasBuiltInWheels: true });
         this.loadedCustomSlots.push('Hilux GLB');
       } catch (_) {}
     }
@@ -138,6 +138,20 @@ export class ModelLibrary {
         const gltf = await this.loadGLTF(cfg.slots.raksha);
         vehicles.applyCustomModel('raksha', gltf.scene, this);
         this.loadedCustomSlots.push('Raksha GLB');
+      } catch (_) {}
+    }
+    if (cfg.slots.taxi && vehicles?.applyCustomModel) {
+      try {
+        const gltf = await this.loadGLTF(cfg.slots.taxi);
+        vehicles.applyCustomModel('taxi', gltf.scene, this);
+        this.loadedCustomSlots.push('Corolla Taxi GLB');
+      } catch (_) {}
+    }
+    if (cfg.slots.bus && vehicles?.applyCustomModel) {
+      try {
+        const gltf = await this.loadGLTF(cfg.slots.bus);
+        vehicles.applyCustomModel('bus', gltf.scene, this);
+        this.loadedCustomSlots.push('Hiace Bus GLB');
       } catch (_) {}
     }
 
