@@ -8,7 +8,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="الأصداء 3D" />
-  <title>الأصداء: الخرطوم 00:00 — إصدار الشاشة المقسومة والأونلاين المتزامن V14.0</title>
+  <title>الأصداء: الخرطوم 00:00 — السيارات الواقعية V39</title>
   <link rel="manifest" href="/manifest.json" />
   <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png" />
   <link rel="apple-touch-icon" href="/icons/icon-192.png" />
@@ -16,6 +16,14 @@
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@500;600;700;800;900&display=swap" rel="stylesheet" />
 </head>
 <body>
+  <!-- V36 Instant-Paint Boot Loader (Fades out smoothly on frame 1 — zero frozen blank screen!) -->
+  <div id="boot-loader">
+    <div class="boot-inner">
+      <div class="boot-title">الأصداء: الخرطوم 00:00</div>
+      <div class="boot-bar-track"><div class="boot-bar-fill"></div></div>
+      <div class="boot-sub" id="boot-status">جاري تجهيز الخرطوم وتحسين الأداء لجهازك...</div>
+    </div>
+  </div>
   <canvas id="game-canvas"></canvas>
   <div id="fx-overlay"></div>
   <div id="timeshift-overlay"></div>
@@ -150,6 +158,7 @@
         <button class="gta-tab" data-gtab="missions" id="open-missions-btn" type="button">المهمات والنشاطات</button>
         <button class="gta-tab" data-gtab="shop" id="open-shop-btn" type="button">المتجر والتسليح</button>
         <button class="gta-tab" data-gtab="settings" id="gtab-btn-settings" type="button">الإعدادات والتحكم</button>
+        <button class="gta-tab" data-gtab="cheats" id="gtab-btn-cheats" type="button">شفرات اليد 🎮</button>
         <span class="gta-bumper-hint">R1</span>
       </div>
 
@@ -213,6 +222,7 @@
         <div class="gta-settings-grid">
           <div class="gta-set-card">
             <div class="mis-section-title" style="margin-top:0;">جودة الرسوميات والأداء</div>
+            <div id="hw-tier-badge" class="hw-tier-badge">محرك الأداء التلقائي: جاري الفحص...</div>
             <div class="row" style="gap:6px;margin-top:8px;">
               <button class="q-btn" id="pq-fast" type="button">أداء 60fps</button>
               <button class="q-btn sel" id="pq-high" type="button">HD سينمائي</button>
@@ -251,6 +261,11 @@
             </div>
           </div>
         </div>
+      </div>
+
+      <div class="gta-tab-pane" id="gtab-cheats">
+        <div class="ps-cheats-banner" id="ps-cheats-status">أدخل أي تتابع بأزرار يد البليستيشن (PS3/PS4/PS5) مباشرة أثناء اللعب — أو فعّل أي شفرة هنا بالأسهم + ✕!</div>
+        <div class="ps-cheats-grid" id="ps-cheats-grid"></div>
       </div>
     </div>
   </div>
@@ -402,9 +417,19 @@
         <button class="hud-btn alt" id="btn-car-radio" type="button">راديو [J]</button>
         <button class="hud-btn" id="btn-to-bed" type="button">الصندوق [U]</button>
         <button class="hud-btn alt" id="btn-start-taxi" type="button">🚕 تاكسي</button>
+        <button class="hud-btn" id="btn-car-workshop" type="button" style="display:none;background:#f59e0b;color:#09090b;">🔧 ورشة التعديل</button>
       </div>
       <div class="veh-hint">[P/Select] منظور داخلي • [O] فتح الأبواب • [Space/□] دريفت • [H/L3] بوري • [E/△] نزول</div>
     </div>
+  </div>
+
+  <!-- V38 Pro Clutter-Free First-Person Cockpit Minimal Top Strip -->
+  <div id="cockpit-mini-bar" dir="rtl">
+    <button class="cm-btn cm-primary" id="cb-exit-cockpit" type="button">خارجي [P]</button>
+    <button class="cm-btn" id="cb-doors" type="button">الأبواب [O]</button>
+    <button class="cm-btn" id="cb-radio" type="button">راديو [J]</button>
+    <button class="cm-btn" id="cb-horn" type="button">بوري [H]</button>
+    <button class="cm-btn cm-warn" id="cb-workshop" type="button" style="display:none;">🔧 ورشة</button>
   </div>
 
   <!-- Pickup Truck Bed Gunner Banner -->
@@ -502,7 +527,7 @@
         <div class="horror-footer">
           <span>ECHOES: KHARTOUM 00:00</span>
           <span>•</span>
-          <span>V35</span>
+          <span>V39</span>
         </div>
       </div>
     </div>
@@ -596,13 +621,13 @@
     </div>
   </div>
 
-  <!-- Al-Nasr Safe House Garage Vehicle Tuning Workshop Modal -->
+  <!-- V38 Universal Per-Vehicle Tuning Workshop Modal (Tunes ONLY Your Selected Car!) -->
   <div id="garage-modal">
-    <div class="shop-card" style="max-width:660px;">
+    <div class="shop-card" style="max-width:680px;">
       <div class="shop-head">
         <div>
-          <div class="shop-title">ورشة تعديل وتصفيح البوكس — مرآب حي النصر</div>
-          <div class="shop-sub">عدّل لون البوكس، ركّب تيربو المحرك، وأضف صداماً فولاذياً مصفّحاً للدهس</div>
+          <div class="shop-title" id="gar-title">ورشة تعديل المركبات — الخرطوم</div>
+          <div class="shop-sub" id="gar-sub">التعديل يُطبّق على سيارتك الحالية فقط دون التأثير على باقي سيارات المدينة</div>
         </div>
         <div class="shop-head-r">
           <span class="cash-pill cash-lg"><b id="gar-cash">150</b> CP</span>
@@ -610,15 +635,19 @@
         </div>
       </div>
 
-      <div class="mis-section-title">طلاء البوكس (بوكس حي النصر)</div>
-      <div class="paint-row" id="garage-paints">
-        <button class="q-btn sel" data-hex="0xe2e6ec" id="paint-white" type="button">أبيض هايلوكس</button>
-        <button class="q-btn" data-hex="0x1c1e24" id="paint-black" type="button">أسود تكتيكي</button>
-        <button class="q-btn" data-hex="0xb89c72" id="paint-sand"  type="button">رملي صحراوي</button>
-        <button class="q-btn" data-hex="0x3b4d36" id="paint-olive" type="button">أخضر عسكري</button>
+      <div class="mis-section-title" id="gar-paint-title">طلاء المركبة الحالية</div>
+      <div class="paint-row paint-grid-8" id="garage-paints">
+        <button class="q-btn" data-hex="0xe2e6ec" id="paint-white"   type="button">أبيض ناصع</button>
+        <button class="q-btn" data-hex="0x181b22" id="paint-black"   type="button">أسود تكتيكي</button>
+        <button class="q-btn" data-hex="0xdc2626" id="paint-red"     type="button">أحمر رياضي</button>
+        <button class="q-btn" data-hex="0x2563eb" id="paint-blue"    type="button">أزرق ملكي</button>
+        <button class="q-btn" data-hex="0xb89c72" id="paint-sand"    type="button">رملي صحراوي</button>
+        <button class="q-btn" data-hex="0x3b4d36" id="paint-olive"   type="button">أخضر عسكري</button>
+        <button class="q-btn" data-hex="0xf59e0b" id="paint-gold"    type="button">ذهبي غروب</button>
+        <button class="q-btn" data-hex="0x10b981" id="paint-emerald" type="button">زمردي لامع</button>
       </div>
 
-      <div class="mis-section-title">ترقيات الأداء والتصفيح</div>
+      <div class="mis-section-title">ترقيات الأداء والتصفيح (لهذه المركبة فقط)</div>
       <div class="shop-grid" style="grid-template-columns:repeat(2,1fr);" id="garage-upgrades-grid"></div>
     </div>
   </div>

@@ -681,7 +681,7 @@ export class CityDensityAndNightManager {
     }
 
     // B) Animate 54 Sidewalk Pedestrians (Distance-Culled LOD!)
-    const pedMaxSq = (this.isMobile ? 105 : 225) ** 2;
+    const pedMaxSq = (this.isMobile ? 82 : 145) ** 2;
     for (let i = 0; i < this.pedestrians.length; i++) {
       const p = this.pedestrians[i];
       if (isNight && !p.nightOut) { p.root.visible = false; continue; }

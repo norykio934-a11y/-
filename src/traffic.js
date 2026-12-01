@@ -58,11 +58,20 @@ export class TrafficManager {
     const wheels = [];
     const lights = [];
 
+    if (!this._wGeoCache) this._wGeoCache = new Map();
+    const getCyl = (rad, wid, seg) => {
+      const k = `${rad.toFixed(2)}_${wid.toFixed(2)}_${seg}`;
+      let cg = this._wGeoCache.get(k);
+      if (!cg) { cg = new THREE.CylinderGeometry(rad, rad, wid, seg); this._wGeoCache.set(k, cg); }
+      return cg;
+    };
     const addWheels = (coords, r, w) => {
+      const tGeo = getCyl(r, w, 10);
+      const rmGeo = getCyl(r * 0.58, w + 0.02, 8);
       coords.forEach(([wx, wz]) => {
         const wg = new THREE.Group(); wg.position.set(wx, r, wz);
-        const t = new THREE.Mesh(new THREE.CylinderGeometry(r, r, w, 12), tireMat); t.rotation.z = Math.PI / 2;
-        const rm = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.58, r * 0.58, w + 0.02, 8), rimMat); rm.rotation.z = Math.PI / 2;
+        const t = new THREE.Mesh(tGeo, tireMat); t.rotation.z = Math.PI / 2;
+        const rm = new THREE.Mesh(rmGeo, rimMat); rm.rotation.z = Math.PI / 2;
         wg.add(t, rm); g.add(wg); wheels.push(wg);
       });
     };
@@ -219,20 +228,34 @@ export class TrafficManager {
     });
   }
 
-  update(dt, playerPos, playerVehicles, isNight, isMobile = false) {
+  update(dt, playerPos, playerVehicles, isNight, tierOrMobile = false) {
+    const tier = typeof tierOrMobile === 'string' ? tierOrMobile : (tierOrMobile ? 'mobile' : 'laptop_igpu');
+    const cullR = tier === 'mobile' ? 108 : (tier === 'laptop_igpu' ? 175 : 275);
+    const cullSq = cullR * cullR;
     for (let i = 0; i < this.cars.length; i++) {
       const c = this.cars[i];
       if (c.honkCd > 0) c.honkCd -= dt;
 
       const activeNow = !isNight || c.nightActive;
       const distSq = (playerPos.x - c.mesh.position.x) ** 2 + (playerPos.z - c.mesh.position.z) ** 2;
-      const cullR = isMobile ? 145 : 290;
-      const near = distSq < cullR * cullR;
+      const near = distSq < cullSq;
       c.mesh.visible = activeNow && near;
       if (!activeNow) continue;
-      if (near) {
-        for (const l of c.lights) l.visible = isNight;
+      if (!near) {
+        // Ultra-cheap background cruise update (zero wheel/collision overhead when offscreen!)
+        const move = c.speed * dt * c.dir;
+        if (c.axis === 'z') {
+          c.mesh.position.z += move;
+          if (c.mesh.position.z > c.max) c.mesh.position.z = c.min;
+          if (c.mesh.position.z < c.min) c.mesh.position.z = c.max;
+        } else {
+          c.mesh.position.x += move;
+          if (c.mesh.position.x > c.max) c.mesh.position.x = c.min;
+          if (c.mesh.position.x < c.min) c.mesh.position.x = c.max;
+        }
+        continue;
       }
+      for (const l of c.lights) l.visible = isNight;
 
       // Forward unit vector
       const fx = c.axis === 'x' ? c.dir : 0;

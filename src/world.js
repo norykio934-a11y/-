@@ -11,17 +11,17 @@ function loadTex(loader, path, { repeatX = 1, repeatY = 1, srgb = true } = {}) {
     tex.repeat.set(repeatX, repeatY);
   }
   if (srgb) tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = _mobileTexMode ? 2 : 4;
+  tex.anisotropy = _mobileTexMode ? 1 : 4;
   return tex;
 }
 
-export function loadAllTextures(isMobile = false) {
-  _mobileTexMode = !!isMobile;
+export function loadAllTextures(isLightGpu = false) {
+  _mobileTexMode = !!isLightGpu;
   const loader = new THREE.TextureLoader();
   return {
     asphaltAlbedo: loadTex(loader, '/textures/asphalt_albedo.jpg', { repeatX: 1, repeatY: 34, srgb: true }),
-    asphaltNormal: loadTex(loader, '/textures/asphalt_normal.png', { repeatX: 1, repeatY: 34, srgb: false }),
-    asphaltRough:  loadTex(loader, '/textures/asphalt_roughness.jpg', { repeatX: 1, repeatY: 34, srgb: false }),
+    asphaltNormal: isLightGpu ? null : loadTex(loader, '/textures/asphalt_normal.png', { repeatX: 1, repeatY: 34, srgb: false }),
+    asphaltRough:  isLightGpu ? null : loadTex(loader, '/textures/asphalt_roughness.jpg', { repeatX: 1, repeatY: 34, srgb: false }),
     bridgeAlbedo:  loadTex(loader, '/textures/asphalt_albedo.jpg', { repeatX: 1, repeatY: 12, srgb: true }),
     sandGround:    loadTex(loader, '/textures/sand_ground.jpg', { repeatX: 7, repeatY: 7, srgb: true }),
     kushStone:     loadTex(loader, '/textures/kush_stone.jpg', { repeatX: 1, repeatY: 3, srgb: true }),
@@ -32,7 +32,7 @@ export function loadAllTextures(isMobile = false) {
     bldg1Emissive: loadTex(loader, '/textures/building_emissive_1.jpg', { srgb: true }),
     bldg2Albedo:   loadTex(loader, '/textures/building_albedo_2.jpg', { srgb: true }),
     bldg2Emissive: loadTex(loader, '/textures/building_emissive_2.jpg', { srgb: true }),
-    bldgNormal:    loadTex(loader, '/textures/building_normal.png', { srgb: false }),
+    bldgNormal:    isLightGpu ? null : loadTex(loader, '/textures/building_normal.png', { srgb: false }),
     signBaqala:    loadTex(loader, '/textures/sign_baqala.jpg', { srgb: true }),
     signSouq:      loadTex(loader, '/textures/sign_souq.jpg', { srgb: true }),
     signMugran:    loadTex(loader, '/textures/sign_mugran.jpg', { srgb: true }),
@@ -50,9 +50,9 @@ export function loadAllTextures(isMobile = false) {
     signUmdom:     loadTex(loader, '/textures/sign_umdom.jpg', { srgb: true }),
     burjAlbedo:    loadTex(loader, '/textures/burj_albedo.jpg', { repeatX: 3, repeatY: 4, srgb: true }),
     burjEmissive:  loadTex(loader, '/textures/burj_emissive.jpg', { repeatX: 3, repeatY: 4, srgb: true }),
-    nileNormal:    loadTex(loader, '/textures/nile_normal.png', { repeatX: 28, repeatY: 36, srgb: false }),
+    nileNormal:    isLightGpu ? null : loadTex(loader, '/textures/nile_normal.png', { repeatX: 28, repeatY: 36, srgb: false }),
     monsterAlbedo: loadTex(loader, '/textures/monster_flesh_albedo.jpg', { srgb: true }),
-    monsterNormal: loadTex(loader, '/textures/monster_flesh_normal.png', { srgb: false }),
+    monsterNormal: isLightGpu ? null : loadTex(loader, '/textures/monster_flesh_normal.png', { srgb: false }),
     bossAlbedo:    loadTex(loader, '/textures/boss_albedo.jpg', { srgb: true }),
     bossEmissive:  loadTex(loader, '/textures/boss_emissive.jpg', { srgb: true }),
     gunMetal:      loadTex(loader, '/textures/gun_metal.jpg', { srgb: true }),
@@ -190,6 +190,8 @@ export function buildKhartoumWorld(scene, physics, tex, isMobile = false) {
   road.receiveShadow = true;
   scene.add(road);
   animRefs.worldHitMeshes.push(road);
+  roadMat.userData = { keepGlossy: true };
+  animRefs.roadMat = roadMat;
 
   const walkMat = new THREE.MeshStandardMaterial({ color: 0x262933, roughness: 0.86 });
   const curbMat = new THREE.MeshStandardMaterial({ map: tex.curbAlbedo, roughness: 0.72 });
@@ -1481,6 +1483,10 @@ export function updateWorldAmbience(animRefs, elapsed, isNight = true, weather =
   if (animRefs._lastNight !== isNight) {
     animRefs._lastNight = isNight;
     if (animRefs.poolInst) animRefs.poolInst.visible = isNight;
+    if (animRefs.roadMat) {
+      if ('roughness' in animRefs.roadMat) animRefs.roadMat.roughness = isNight ? 0.34 : 0.92;
+      if ('shininess' in animRefs.roadMat) animRefs.roadMat.shininess = isNight ? 68 : 14;
+    }
     for (let i = 0; i < animRefs.allLamps.length; i++) {
       animRefs.allLamps[i].bulb.visible = isNight;
     }

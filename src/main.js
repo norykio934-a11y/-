@@ -38,13 +38,14 @@ import { LivingCityManager } from './livingCity.js';
 import { KhartoumCompleteExpansion } from './khartoumCompleteExpansion.js';
 import { DowntownKhartoumManager } from './downtownKhartoum.js';
 import { CityDensityAndNightManager } from './cityDensityAndNight.js';
-import { MobilePerformanceEngine } from './mobileOptimizer.js';
+import { MobilePerformanceEngine, detectHardwareTier } from './mobileOptimizer.js';
 import { HorrorAtmosphereManager } from './horrorAtmosphere.js';
 import { StoryDramaManager } from './storyDrama.js';
+import { PlayStationCheatManager } from './psCheats.js';
 
 // ==================== PWA SERVICE WORKER & INSTALL ====================
 let deferredInstallPrompt = null;
-if ('serviceWorker' in navigator) {
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
   window.addEventListener('load', () => {
     navigator.serviceWorker.register('/sw.js').catch(() => {});
   });
@@ -328,21 +329,45 @@ syncPadSettingsUI();
 
 // ==================== RENDERER, SCENE & LIGHTING ====================
 const canvas = document.getElementById('game-canvas');
-const isTouch = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0);
+const _hasCoarsePtr = !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
+const _isMobileUA = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent || '')
+  || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const isTouch = _isMobileUA || (_hasCoarsePtr && (('ontouchstart' in window) || (navigator.maxTouchPoints > 0)));
 
-const renderer = new THREE.WebGLRenderer({
-  canvas,
-  antialias: !isTouch,
-  powerPreference: 'high-performance',
-  precision: isTouch ? 'mediump' : 'highp',
-  stencil: false
-});
+let renderer = null;
+try {
+  renderer = new THREE.WebGLRenderer({
+    canvas,
+    antialias: false,
+    powerPreference: 'high-performance',
+    precision: isTouch ? 'mediump' : 'highp',
+    stencil: false
+  });
+} catch (_) {
+  try {
+    renderer = new THREE.WebGLRenderer({ canvas, antialias: false });
+  } catch (err) {
+    const bs = document.getElementById('boot-status');
+    if (bs) bs.textContent = 'متصفحك لا يدعم WebGL حالياً — يرجى تفعيل تسريع الرسوميات أو التحديث لأحدث نسخة من Chrome.';
+    throw err;
+  }
+}
+const hwInfo = detectHardwareTier(renderer, isTouch);
+const isLightGpu = hwInfo.isLightGpu;
 renderer.setSize(window.innerWidth, window.innerHeight);
-renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isTouch ? 1.0 : 1.45));
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, hwInfo.isMobile ? 0.85 : (isLightGpu ? 1.0 : 1.3)));
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.18;
+renderer.toneMappingExposure = 1.20;
 renderer.shadowMap.enabled = false;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+const hwBadgeEl = document.getElementById('hw-tier-badge');
+if (hwBadgeEl) {
+  const tierName = hwInfo.tier === 'mobile'
+    ? 'هاتف محمول • وضع Turbo 60fps التلقائي'
+    : (hwInfo.tier === 'laptop_igpu' ? 'لابتوب / كرت مدمج • وضع Direct Turbo 60fps' : 'كمبيوتر ببطاقة رسومية مخصصة • وضع HD الكامل');
+  hwBadgeEl.textContent = `⚡ ${tierName}`;
+}
 
 const NIGHT_BG = new THREE.Color(0x040712);
 const NIGHT_FOG = new THREE.Color(0x060a16);
@@ -353,11 +378,11 @@ const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x6c96c2);
 scene.fog = new THREE.FogExp2(0x95b2cc, 0.0055);
 
-const camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, 0.08, isTouch ? 235 : 480);
+const camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, 0.08, hwInfo.isMobile ? 165 : (isLightGpu ? 275 : 460));
 camera.rotation.order = 'YXZ';
 scene.add(camera);
 
-if (!isTouch) applyKhartoumEnvironment(renderer, scene);
+if (!isLightGpu) applyKhartoumEnvironment(renderer, scene);
 
 const hemiLight = new THREE.HemisphereLight(0x8cb4e0, 0x3b2e20, 2.0);
 scene.add(hemiLight);
@@ -382,21 +407,21 @@ scene.add(fxLight);
 
 // ==================== CORE REALISM SYSTEMS ====================
 const audio = new AudioManager();
-const textures = loadAllTextures(isTouch);
+const textures = loadAllTextures(isLightGpu);
 const physics = new PhysicsWorld(scene, textures.glowRed);
-const worldRefs = buildKhartoumWorld(scene, physics, textures, isTouch);
-const realism = new KhartoumRealismManager(scene, physics, textures, isTouch);
-const interiors = new InteriorsAndDistrictsManager(scene, physics, textures, isTouch);
-const completeExp = new KhartoumCompleteExpansion(scene, physics, textures, isTouch);
-const downtown = new DowntownKhartoumManager(scene, physics, textures, isTouch);
+const worldRefs = buildKhartoumWorld(scene, physics, textures, isLightGpu);
+const realism = new KhartoumRealismManager(scene, physics, textures, isLightGpu);
+const interiors = new InteriorsAndDistrictsManager(scene, physics, textures, isLightGpu);
+const completeExp = new KhartoumCompleteExpansion(scene, physics, textures, isLightGpu);
+const downtown = new DowntownKhartoumManager(scene, physics, textures, isLightGpu);
 interiors.interiors.push(...completeExp.interiors, ...downtown.interiors);
 const safeHouse = new SafeHouseManager(scene, physics, textures, audio);
 const citizens = new CitizenManager(scene, physics, audio);
 const perks = new SudanesePerksManager(scene, physics, textures);
 const playerAvatar = new PlayerAvatar(scene, textures);
 const modelLib = new ModelLibrary();
-const skyDome = new VolumetricSkyDome(scene, isTouch);
-const gfx = new CinematicPipeline(renderer, scene, camera, riftDir, isTouch);
+const skyDome = new VolumetricSkyDome(scene, isLightGpu);
+const gfx = new CinematicPipeline(renderer, scene, camera, riftDir, hwInfo);
 const vfx = new CombatVFX(scene, textures);
 
 // Restore saved Safe House level
@@ -442,15 +467,15 @@ const vehicles = new VehicleManager(scene, physics, textures, audio);
 const traffic = new TrafficManager(scene, textures, audio);
 const carRadio = new CarRadio(audio);
 
-const TUNING_KEY = 'echoes_khartoum_tuning_v13';
+const TUNING_KEY = 'echoes_khartoum_tuning_v38';
 function loadTuning() {
-  try { return JSON.parse(localStorage.getItem(TUNING_KEY)) || { colorHex: 0xe2e6ec, turbo: false, armorRam: false }; }
-  catch (_) { return { colorHex: 0xe2e6ec, turbo: false, armorRam: false }; }
+  try { return JSON.parse(localStorage.getItem(TUNING_KEY)) || {}; }
+  catch (_) { return {}; }
 }
 function saveTuning() {
-  try { localStorage.setItem(TUNING_KEY, JSON.stringify(vehicles.tuning)); } catch (_) {}
+  try { localStorage.setItem(TUNING_KEY, JSON.stringify(vehicles.exportAllTunings())); } catch (_) {}
 }
-vehicles.applyTuning(loadTuning());
+vehicles.importAllTunings(loadTuning());
 const monsters = new MonsterManager(scene, physics, textures, audio);
 const weapons = createWeaponsCatalog();
 const wpnOrder = ['akm', 'mp5', 'shotgun', 'pkm', 'sniper'];
@@ -1267,6 +1292,82 @@ const activities = new ActivitiesManager(scene, textures, physics, monsters, aud
 });
 
 // ==================== LOCAL PC 2-PLAYER SPLIT-SCREEN MANAGER ====================
+const psCheats = new PlayStationCheatManager(gamepad, audio, {
+  showToast: (txt, col) => showToast(txt, col),
+  onExecute: (id, activeState, extra = {}) => {
+    const focus = vehicles.activeVehicle ? vehicles.activeVehicle.mesh.position : state.pos;
+    if (id === 'full_vital') {
+      state.hp = state.maxHp;
+      state.armor = state.maxArmor;
+      state.meds = Math.max(state.meds, 5);
+      addCash(2500, 'شفرة اليد: صحة ودرع + 2500 CP');
+      flashScreen('rgba(34, 197, 94, 0.42)');
+      updateHUD();
+    } else if (id === 'full_arsenal') {
+      if (activeState) {
+        for (const k of wpnOrder) {
+          weapons[k].owned = true;
+          weapons[k].mag = weapons[k].magSize;
+          weapons[k].reserve = Math.max(weapons[k].reserve, weapons[k].magSize * 12);
+        }
+        state.nades = 9;
+        state.goldSkin = true;
+        applyGoldSkin();
+        playerAvatar.setGoldSkin(true, textures.gunKushGold);
+        updateHUD();
+      }
+    } else if (id === 'inf_timeshift') {
+      if (activeState) {
+        timeShift.energy = 100;
+        document.getElementById('ts-bar').style.width = '100%';
+      }
+    } else if (id === 'spawn_gt' || id === 'spawn_cruiser' || id === 'spawn_box_raksha') {
+      const kind = id === 'spawn_gt' ? 'gt' : (id === 'spawn_cruiser' ? 'cruiser' : (extra.kind || 'hilux'));
+      const summoned = vehicles.summonVehicleInFront(kind, focus, state.yaw, true);
+      if (summoned) {
+        const label = kind === 'gt' ? 'سيارة GT تيربو خارقة' : (kind === 'cruiser' ? 'لاندكروزر V8 مدرّع' : (kind === 'raksha' ? 'ركشة تيربو صاروخية' : 'بوكس هايلوكس مصفّح'));
+        return `🎮 تم إنزال ${label} أمامك مباشرة!`;
+      }
+    } else if (id === 'cycle_weather') {
+      const wIdx = extra.weatherIdx || 0;
+      if (wIdx === 0) {
+        weather.setMode('clear', true); weather.setTime(14.5);
+        return '🎮 شفرة الطقس: نهار الخرطوم الصافي (14:30)';
+      } else if (wIdx === 1) {
+        weather.setMode('haboob', true);
+        return '🎮 شفرة الطقس: عاصفة هبوب كثيفة!';
+      } else if (wIdx === 2) {
+        weather.setMode('storm', true); weather.setTime(21.5);
+        return '🎮 شفرة الطقس: عاصفة رعدية وبرق فوق المقرن!';
+      } else {
+        weather.setTime(0.0); state.flashOn = true;
+        horrorAtmo.triggerBlackout(focus, 24, cityDensity);
+        return '🎮 شفرة 00:00: منتصف الليل وانقطاع كهرباء شامل!';
+      }
+    } else if (id === 'clear_city_open') {
+      livingCity.clearPursuit(false);
+      for (const m of monsters.monsters) {
+        if (!m.dead && m.kind !== 'boss' && m.kind !== 'warden') {
+          if (Math.hypot(m.mesh.position.x - focus.x, m.mesh.position.z - focus.z) < 65) {
+            m.dead = true; m.mesh.visible = false;
+          }
+        }
+      }
+      physics.setMugranUnlocked(true);
+      physics.setBridgeUnlocked(true);
+      physics.setOmdurmanUnlocked(true);
+      if (worldRefs.mugranGate) worldRefs.mugranGate.visible = false;
+      if (worldRefs.makNimrGate) worldRefs.makNimrGate.visible = false;
+      if (worldRefs.bridgeGate) worldRefs.bridgeGate.visible = false;
+      if (worldRefs.omdGate) worldRefs.omdGate.visible = false;
+      if (worldRefs.shambatGate) worldRefs.shambatGate.visible = false;
+      completeExp.setGatesUnlocked(true, true);
+      return '🎮 تم تصفير المطاردة وإبعاد الوحوش وفتح كامل الـ 35 حياً والـ 8 كباري!';
+    }
+    return null;
+  }
+});
+
 player2 = new SplitScreenPlayer2({
   scene,
   physics,
@@ -1331,7 +1432,7 @@ modelLib.loadAllConfiguredAssets({
 });
 
 // Initialize default quality preset (Crisp HD 'high' on both PC & Mobile — Ultra shadows stay intact!)
-gfx.setQuality('high', flashlight);
+setQuality(hwInfo.isMobile ? 'fast' : 'high');
 
 // ==================== SAFE HOUSE SLEEP (SOLO & CO-OP!) ====================
 function beginSleepAttempt() {
@@ -1447,7 +1548,7 @@ function refreshGpsRoute(force = false) {
 }
 
 // ==================== UNIFIED GTA V PAUSE MENU (PLAYSTATION START / TAB / ESC) ====================
-const GTA_TABS = ['map', 'missions', 'shop', 'settings'];
+const GTA_TABS = ['map', 'missions', 'shop', 'settings', 'cheats'];
 let gtaPauseOpen = false;
 let gtaActiveTab = 'map';
 const gtaMapView = { zoom: 1.0, camX: 20, camZ: -8 };
@@ -1514,6 +1615,8 @@ function switchGtaPauseTab(tabName) {
     renderMissionModal();
   } else if (tabName === 'shop') {
     renderShop();
+  } else if (tabName === 'cheats') {
+    psCheats.renderCheatsTab();
   }
   document.getElementById('mis-cash').textContent = state.cash;
   document.getElementById('shop-cash').textContent = state.cash;
@@ -2460,18 +2563,27 @@ function startDawnCutscene(broadcast = true) {
 
 // ==================== CAMERA PERSPECTIVE & VEHICLES ====================
 function syncVehicleHudButtons() {
+  const v = vehicles.activeVehicle;
+  const inCockpit = !!(v && vehicles.cockpitMode);
+  document.body.classList.toggle('cockpit-mode', inCockpit);
+
   const cBtn = document.getElementById('btn-car-cockpit');
   if (cBtn) {
     cBtn.classList.toggle('cockpit-on', vehicles.cockpitMode);
     cBtn.textContent = vehicles.cockpitMode ? 'منظور خارجي [P]' : 'منظور داخلي [P]';
   }
   const dBtn = document.getElementById('btn-car-doors');
+  const cbDoors = document.getElementById('cb-doors');
+  const open = !!(v && (v.doorOpenL || v.doorOpenR));
+  const hasDoors = !!(v && (v.doorPivotL || v.doorPivotR));
   if (dBtn) {
-    const v = vehicles.activeVehicle;
-    const open = !!(v && (v.doorOpenL || v.doorOpenR));
     dBtn.classList.toggle('doors-on', open);
-    dBtn.style.display = (v && (v.doorPivotL || v.doorPivotR)) ? 'inline-block' : 'none';
+    dBtn.style.display = hasDoors ? 'inline-block' : 'none';
     dBtn.textContent = open ? 'إغلاق الأبواب [O]' : 'فتح الأبواب [O]';
+  }
+  if (cbDoors) {
+    cbDoors.style.display = hasDoors ? 'inline-block' : 'none';
+    cbDoors.textContent = open ? 'إغلاق الباب [O]' : 'فتح الباب [O]';
   }
 }
 
@@ -2503,10 +2615,39 @@ function toggleCameraPerspective() {
   showToast(state.thirdPerson ? 'منظور الشخص الثالث' : 'منظور الشخص الأول', '#93c5fd');
 }
 
-// ==================== GARAGE TUNING WORKSHOP (AL-NASR BLOCK 26) ====================
+// ==================== V38 UNIVERSAL PER-VEHICLE GARAGE TUNING WORKSHOP ====================
+let garageTargetVehicle = null;
+
+function resolveGarageTargetVehicle() {
+  if (vehicles.activeVehicle) return vehicles.activeVehicle;
+  const near = vehicles.findNearest(state.pos, 18.0);
+  if (near) return near;
+  return vehicles.lastDrivenVehicle || vehicles.vehicles[0];
+}
+
+function getVehicleKindArabic(kind) {
+  if (kind === 'gt') return 'سيارة سباق GT';
+  if (kind === 'cruiser') return 'لاندكروزر V8';
+  if (kind === 'raksha') return 'ركشة سودانية';
+  return 'بوكس هايلوكس 4x4';
+}
+
 function renderGarageModal() {
+  if (!garageTargetVehicle) garageTargetVehicle = resolveGarageTargetVehicle();
+  const v = garageTargetVehicle;
+  if (!v) return;
+
   document.getElementById('gar-cash').textContent = state.cash;
-  const t = vehicles.tuning;
+  const t = vehicles.getVehicleTuning(v);
+  const kindLbl = getVehicleKindArabic(v.kind);
+
+  const titleEl = document.getElementById('gar-title');
+  const subEl = document.getElementById('gar-sub');
+  const pTitleEl = document.getElementById('gar-paint-title');
+  if (titleEl) titleEl.textContent = `ورشة التعديل — ${v.name}`;
+  if (subEl) subEl.textContent = `الفئة: ${kindLbl} • كل التعديلات والألوان تُطبّق على هذه المركبة فقط (لن تتغيّر أي مركبة أخرى في الخرطوم!)`;
+  if (pTitleEl) pTitleEl.textContent = `طلاء ${v.name}`;
+
   document.querySelectorAll('#garage-paints .q-btn').forEach((btn) => {
     const hex = parseInt(btn.dataset.hex, 16);
     btn.classList.toggle('sel', t.colorHex === hex);
@@ -2517,32 +2658,32 @@ function renderGarageModal() {
   const items = [
     {
       name: 'ترقية المحرك والتيربو (+25% سرعة)',
-      desc: 'يزيد السرعة القصوى والتسارع للبوكس والركشة في الشوارع والكباري.',
+      desc: `يزيد السرعة القصوى والتسارع لـ «${v.name}» فقط مع صوت تيربو رياضي.`,
       cost: 220,
       owned: !!t.turbo,
       action: () => {
         if (!t.turbo && state.cash >= 220) {
           state.cash -= 220;
-          vehicles.applyTuning({ turbo: true });
+          vehicles.applyTuningToVehicle(v, { turbo: true });
           saveTuning();
           audio.play('mission_complete', { volume: 0.85 });
-          showToast('تم تركيب تيربو المحرك بنجاح', '#86efac');
+          showToast(`تم تركيب تيربو المحرك على ${v.name} بنجاح!`, '#86efac');
           updateHUD(); renderGarageModal();
         }
       }
     },
     {
       name: 'صدام فولاذي مصفّح للدهس (+60% ضرر)',
-      desc: 'يركّب صداماً فولاذياً أمام البوكس، يرفع ضرر الدهس +60% ويقلل الضرر عليك إلى 20%.',
+      desc: `يركّب صداماً فولاذياً أمام «${v.name}» فقط، يرفع ضرر الدهس +60% ويقلل الضرر عليك إلى 20%.`,
       cost: 260,
       owned: !!t.armorRam,
       action: () => {
         if (!t.armorRam && state.cash >= 260) {
           state.cash -= 260;
-          vehicles.applyTuning({ armorRam: true });
+          vehicles.applyTuningToVehicle(v, { armorRam: true });
           saveTuning();
           audio.play('mission_complete', { volume: 0.85 });
-          showToast('تم تركيب الصدام الفولاذي المصفّح', '#86efac');
+          showToast(`تم تركيب الصدام المصفّح على ${v.name}!`, '#86efac');
           updateHUD(); renderGarageModal();
         }
       }
@@ -2555,7 +2696,7 @@ function renderGarageModal() {
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 's-buy' + (it.owned ? ' equip' : '');
-    btn.textContent = it.owned ? 'مُثبّت في المركبة' : `تركيب (${it.cost} CP)`;
+    btn.textContent = it.owned ? 'مُثبّت في هذه المركبة' : `تركيب (${it.cost} CP)`;
     btn.disabled = it.owned || state.cash < it.cost;
     btn.onclick = it.action;
     card.appendChild(btn);
@@ -2563,16 +2704,18 @@ function renderGarageModal() {
   });
 }
 
-function toggleGarageModal(force) {
+function toggleGarageModal(force, explicitVehicle = null) {
   if (phase !== 'play' || noteOpen || state.sleeping) return;
   garageModalOpen = (typeof force === 'boolean') ? force : !garageModalOpen;
   document.getElementById('garage-modal').style.display = garageModalOpen ? 'flex' : 'none';
   if (garageModalOpen) {
+    garageTargetVehicle = explicitVehicle || resolveGarageTargetVehicle();
     shopOpen = false; missionModalOpen = false; mapModalOpen = false;
     document.getElementById('shop-modal').style.display = 'none';
     document.getElementById('mission-modal').style.display = 'none';
     document.getElementById('map-modal').style.display = 'none';
     mouseDown = false; mouseAds = false; touchAds = false; touchFiring = false; state.ads = false;
+    driveTouch.left = driveTouch.right = driveTouch.gas = driveTouch.brake = false;
     document.exitPointerLock?.();
     renderGarageModal();
   } else if (!isTouch && !gamepad.connected) {
@@ -2583,11 +2726,13 @@ function toggleGarageModal(force) {
 document.getElementById('close-garage-modal').onclick = () => toggleGarageModal(false);
 document.querySelectorAll('#garage-paints .q-btn').forEach((btn) => {
   btn.addEventListener('click', () => {
+    const v = garageTargetVehicle || resolveGarageTargetVehicle();
+    if (!v) return;
     const hex = parseInt(btn.dataset.hex, 16);
-    vehicles.applyTuning({ colorHex: hex });
+    vehicles.applyTuningToVehicle(v, { colorHex: hex });
     saveTuning();
     audio.playClick();
-    showToast(`تم تغيير طلاء البوكس إلى: ${btn.textContent}`, '#e5c37e');
+    showToast(`تم تغيير طلاء ${v.name} إلى: ${btn.textContent}`, '#e5c37e');
     renderGarageModal();
   });
 });
@@ -2641,13 +2786,21 @@ function switchDriverAndBed() {
   }
 }
 
-document.getElementById('btn-car-cockpit').onclick = () => toggleCameraPerspective();
-document.getElementById('btn-car-doors').onclick = () => toggleVehicleDoorsAction();
-document.getElementById('btn-car-radio').onclick = () => {
+function cycleCarRadioWithHand() {
   const st = carRadio.nextStation();
   document.getElementById('veh-radio-lbl').textContent = st.name;
+  vehicles.setRadioStationLabel(st.name, true);
   showToast(st.name, '#7dd3fc');
-};
+}
+document.getElementById('btn-car-cockpit').onclick = () => toggleCameraPerspective();
+document.getElementById('btn-car-doors').onclick = () => toggleVehicleDoorsAction();
+document.getElementById('btn-car-radio').onclick = cycleCarRadioWithHand;
+document.getElementById('btn-car-workshop').onclick = () => toggleGarageModal(true, vehicles.activeVehicle);
+document.getElementById('cb-exit-cockpit').onclick = () => toggleCameraPerspective();
+document.getElementById('cb-doors').onclick = () => toggleVehicleDoorsAction();
+document.getElementById('cb-radio').onclick = cycleCarRadioWithHand;
+document.getElementById('cb-horn').onclick = () => vehicles.honk();
+document.getElementById('cb-workshop').onclick = () => toggleGarageModal(true, vehicles.activeVehicle);
 document.getElementById('btn-to-bed').onclick = switchDriverAndBed;
 document.getElementById('btn-bed-to-driver').onclick = switchDriverAndBed;
 document.getElementById('btn-bed-exit').onclick = exitTruckBed;
@@ -2672,7 +2825,9 @@ function enterVehicle(v) {
   }
   document.getElementById('btn-to-bed').style.display = v.kind === 'hilux' ? 'inline-block' : 'none';
   carRadio.start();
-  document.getElementById('veh-radio-lbl').textContent = carRadio.getStationName();
+  const stName = carRadio.getStationName();
+  document.getElementById('veh-radio-lbl').textContent = stName;
+  vehicles.setRadioStationLabel(stName, false);
   syncVehicleHudButtons();
   showToast(`ركبت ${v.name} — [P] منظور داخلي • [O] الأبواب • [J] راديو`, '#e5c37e');
 }
@@ -2684,6 +2839,7 @@ function exitActiveVehicle() {
   state.yaw = v.mesh.rotation.y + Math.PI;
   state.pitch = 0;
   weaponRig.visible = !state.thirdPerson;
+  document.body.classList.remove('cockpit-mode');
   document.getElementById('veh-hud').style.display = 'none';
   document.getElementById('crosshair-wrap').style.display = 'block';
   carRadio.stop();
@@ -2871,7 +3027,7 @@ function useMedkit() {
 
 function triggerJump() {
   if (vehicles.activeVehicle || !state.onGround) return;
-  state.velY = 6.5;
+  state.velY = psCheats.flags.superJumpRun ? 13.8 : (psCheats.flags.moonGravity ? 9.5 : 6.5);
   state.onGround = false;
   state.crouch = false;
   audio.playFootstep(true, false);
@@ -2890,8 +3046,8 @@ function triggerDash() {
 }
 
 function throwGrenade() {
-  if (phase !== 'play' || shopOpen || noteOpen || missionModalOpen || state.downed || vehicles.activeVehicle || state.nades <= 0) return;
-  state.nades--;
+  if (phase !== 'play' || shopOpen || noteOpen || missionModalOpen || state.downed || vehicles.activeVehicle || (!psCheats.flags.infAmmo && state.nades <= 0)) return;
+  if (!psCheats.flags.infAmmo) state.nades--;
   updateHUD();
   audio.play('dash', { volume: 0.65 });
 
@@ -3010,7 +3166,7 @@ function fireWeapon() {
   if (phase !== 'play' || shopOpen || noteOpen || missionModalOpen || state.downed || vehicles.activeVehicle || state.reloading || state.fireCd > 0) return;
   if (currentWpn.mag <= 0) { audio.playClick(); startReload(); return; }
 
-  currentWpn.mag--;
+  if (!psCheats.flags.infAmmo) currentWpn.mag--;
   state.fireCd = currentWpn.rate * (state.goldSkin ? 0.85 : 1.0);
   state.recoil = currentWpn.recoilAmt;
   triggerShotAnim(currentWpn.recoilAmt);
@@ -3130,6 +3286,38 @@ function fireWeapon() {
         }
       }
       physics.spawnTracer(muzzlePos, endPt, currentWpn.id === 'sniper' ? 0x38bdf8 : 0xffcf6e);
+    }
+  }
+
+  if (psCheats.flags.explosiveAmmo) {
+    raycaster.setFromCamera(new THREE.Vector2(0, 0), camera);
+    let blastPt = null;
+    const mH = raycaster.intersectObjects(monsters.hitboxes, false).filter((h) => h.distance >= 0.4 && h.distance < 95);
+    if (mH.length > 0) blastPt = mH[0].point.clone();
+    else if (worldRefs.worldHitMeshes && worldRefs.worldHitMeshes.length > 0) {
+      const wH = raycaster.intersectObjects(worldRefs.worldHitMeshes, false);
+      if (wH.length > 0 && wH[0].distance < 85) blastPt = wH[0].point.clone();
+    }
+    if (!blastPt) blastPt = camera.position.clone().add(raycaster.ray.direction.clone().multiplyScalar(32));
+    audio.play('explosion', { volume: 0.72, pitchVar: 0.08 });
+    physics.spawnBurst(blastPt, 0xff5a00, 14, 9.5);
+    fxLight.color.setHex(0xff5a00);
+    fxLight.position.copy(blastPt).add(new THREE.Vector3(0, 0.8, 0));
+    fxLight.intensity = 52;
+    setTimeout(() => { fxLight.intensity = 0; }, 110);
+    state.shake = Math.max(state.shake, 0.055);
+    for (const m of monsters.monsters) {
+      if (m.dead) continue;
+      const d = m.mesh.position.distanceTo(blastPt);
+      if (d < 6.8) {
+        const bDmg = 135 * (1 - d / 8.0);
+        if (coop.connected && !coop.isHost) {
+          coop.sendMonsterDamage(m.id, bDmg, false, 1.2, blastPt.x, blastPt.z);
+        } else {
+          const res = monsters.damage(m, bDmg, false, m.mesh.position.clone().add(new THREE.Vector3(0, 1.1, 0)), blastPt, 1.2);
+          handleMonsterDamageUI(m, res.killed, false, res.enragedNow);
+        }
+      }
     }
   }
 
@@ -3745,6 +3933,8 @@ function updateDriving(dt, elapsed, pad) {
     if (pad.crouch) vehicles.honk();
     if (pad.camToggle) toggleCameraPerspective();
     if (pad.dpadRight) toggleVehicleDoorsAction();
+    if (pad.dpadLeft) cycleCarRadioWithHand();
+    if (pad.dpadUp && document.getElementById('btn-car-workshop')?.style.display !== 'none') toggleGarageModal(true, vehicles.activeVehicle);
     if (pad.timeshift) timeShift.toggle();
     if (pad.lookX !== 0) state.driveCamOffset -= pad.lookX * 1.9 * dt;
     else state.driveCamOffset = THREE.MathUtils.lerp(state.driveCamOffset, 0, dt * 3.5);
@@ -3771,7 +3961,8 @@ function updateDriving(dt, elapsed, pad) {
     (impactSpd) => {
       gamepad.rumble(180, 0.5, Math.min(1, impactSpd / 18));
       state.shake = 0.06;
-    }
+    },
+    { isNight: weather.isNight(), weatherMode: weather.mode }
   );
 
   if (vehState) {
@@ -3783,6 +3974,21 @@ function updateDriving(dt, elapsed, pad) {
       const rearZ = vehState.pos.z - Math.cos(vehState.rotY) * 2.1;
       vfx.spawnTireDust(new THREE.Vector3(rearX, 0.2, rearZ), Math.min(1, vehState.kmh / 70));
     }
+
+    // Drive-In Workshop Proximity Detection (Safe House Repair Bay + City Workshops!)
+    let nearWorkshop = false;
+    const garAction = safeHouse.interactables?.find((a) => a.type === 'house_garage');
+    if (garAction && Math.hypot(vehState.pos.x - garAction.pos.x, vehState.pos.z - garAction.pos.z) < 11.5) nearWorkshop = true;
+    if (!nearWorkshop && interiors?.interiors) {
+      for (let wi = 0; wi < interiors.interiors.length; wi++) {
+        const it = interiors.interiors[wi];
+        if (it.kind === 'workshop' && Math.hypot(vehState.pos.x - it.cx, vehState.pos.z - it.cz) < 14.5) { nearWorkshop = true; break; }
+      }
+    }
+    const wBtn1 = document.getElementById('btn-car-workshop');
+    const wBtn2 = document.getElementById('cb-workshop');
+    if (wBtn1) wBtn1.style.display = nearWorkshop ? 'inline-block' : 'none';
+    if (wBtn2) wBtn2.style.display = nearWorkshop ? 'inline-block' : 'none';
 
     // Safe House Garage Auto-Repair when parked in courtyard at Level >= 2!
     if (safeHouse.houseLevel >= 2 && safeHouse.isInsideSafeZone(vehState.pos.x, vehState.pos.z) && state.hp < state.maxHp) {
@@ -3862,8 +4068,8 @@ function updateDriving(dt, elapsed, pad) {
 }
 
 function applyLocalPlayerDamage(dmg, isBoss) {
-  if (state.downed) return;
-  const finalDmg = vehicles.activeVehicle ? dmg * (vehicles.tuning.armorRam ? 0.2 : 0.4) : (vehicles.gunnerVehicle ? dmg * 0.6 : dmg);
+  if (state.downed || psCheats.flags.godMode) return;
+  const finalDmg = vehicles.activeVehicle ? dmg * (vehicles.activeVehicle.tuning?.armorRam ? 0.2 : 0.4) : (vehicles.gunnerVehicle ? dmg * 0.6 : dmg);
   audio.play(vehicles.activeVehicle ? 'crash' : 'hurt', { volume: 0.88 });
   if (isBoss) audio.play('boss_roar', { volume: 0.85 });
   gamepad.rumble(isBoss ? 280 : 140, 0.7, 0.95);
@@ -3999,7 +4205,7 @@ function updatePlayer(dt, elapsed, pad) {
   const mag = Math.hypot(fwd, str);
   const moving = mag > 0.08;
   const sprinting = !state.ads && !state.crouch && (keys['ShiftLeft'] || keys['ShiftRight'] || padSprint || (isTouch && joy.y < -0.78)) && moving;
-  const speedMult = (perks.hasJabana ? 1.25 : 1.0) * timeShift.getPlayerSpeedBoost();
+  const speedMult = (perks.hasJabana ? 1.25 : 1.0) * timeShift.getPlayerSpeedBoost() * (psCheats.flags.superJumpRun ? 1.75 : 1.0);
   const spd = (state.ads ? 3.4 : (state.crouch ? 2.8 : (sprinting ? 8.3 : 5.5))) * speedMult;
 
   if (vehicles.gunnerVehicle) {
@@ -4033,7 +4239,8 @@ function updatePlayer(dt, elapsed, pad) {
   if (!vehicles.gunnerVehicle) {
     const baseEye = state.crouch ? 1.12 : 1.72;
     state.eyeH = THREE.MathUtils.lerp(state.eyeH, baseEye, dt * 11);
-    state.velY -= 17.5 * dt;
+    const grav = psCheats.flags.moonGravity ? 5.2 : 17.5;
+    state.velY -= grav * dt;
     state.pos.y += state.velY * dt;
     if (state.pos.y <= state.eyeH) {
       if (!state.onGround && state.velY < -3.0) {
@@ -4266,6 +4473,7 @@ function triggerEnd(win) {
   mouseDown = false; mouseAds = false; touchAds = false; touchFiring = false; state.ads = false;
   audio.setHaboobVolume(0);
   document.body.classList.remove('cutscene');
+  document.body.classList.remove('cockpit-mode');
   if (splitScreen) player2.disable();
   document.exitPointerLock?.();
 
@@ -4275,7 +4483,7 @@ function triggerEnd(win) {
   if (win && gameMode === 'story') clearStorySave();
   else saveStoryProgress();
   saveCareer(state.cash, state.kills, win, gameMode === 'endless' ? state.endlessWave : 0, safeHouse.houseLevel);
-  leaderboard.submitScore({ name: getPlayerName(), mode: modeLabel, score: state.cash, kills: state.kills, wave: waveOrCh });
+  if (!psCheats.usedAny) leaderboard.submitScore({ name: getPlayerName(), mode: modeLabel, score: state.cash, kills: state.kills, wave: waveOrCh });
 
   document.getElementById('hud').style.display = 'none';
   document.getElementById('veh-hud').style.display = 'none';
@@ -4488,7 +4696,7 @@ window.addEventListener('keydown', (e) => {
     return;
   }
   if (e.code === 'KeyM') { toggleGtaPause('missions'); return; }
-  if (e.code === 'KeyB') { toggleGtaPause('shop'); return; }
+  if (e.code === 'KeyB') { if (vehicles.activeVehicle && document.getElementById('btn-car-workshop')?.style.display !== 'none') { toggleGarageModal(true, vehicles.activeVehicle); return; } toggleGtaPause('shop'); return; }
   if (gtaPauseOpen) return;
   if (e.code === 'KeyT') { timeShift.toggle(); return; }
   if (e.code === 'KeyP') { toggleCameraPerspective(); return; }
@@ -4497,9 +4705,7 @@ window.addEventListener('keydown', (e) => {
   if (e.code === 'KeyE') { handleContextInteract(); return; }
   if (e.code === 'KeyU' && (vehicles.activeVehicle || vehicles.gunnerVehicle)) { switchDriverAndBed(); return; }
   if (e.code === 'KeyJ' && (vehicles.activeVehicle || vehicles.gunnerVehicle)) {
-    const st = carRadio.nextStation();
-    document.getElementById('veh-radio-lbl').textContent = st.name;
-    showToast(st.name, '#7dd3fc');
+    cycleCarRadioWithHand();
     return;
   }
   if (e.code === 'KeyH' && vehicles.activeVehicle) { vehicles.honk(); return; }
@@ -4617,13 +4823,15 @@ document.getElementById('dt-horn').onclick = () => vehicles.honk();
 
 // ==================== MAIN 60 FPS ANIMATION LOOP ====================
 initWorldEntities();
-const mobPerf = new MobilePerformanceEngine(scene, isTouch, { safeHouse, vehicles, skyDome, weaponRig, playerAvatar, monsters, coop, weather });
+const mobPerf = new MobilePerformanceEngine(scene, hwInfo, { safeHouse, vehicles, skyDome, weaponRig, playerAvatar, monsters, coop, weather });
 mobPerf.bakeScene({ traffic, citizens, livingCity, cityDensity, downtown, interiors, completeExp, horrorAtmo, storyDrama, pickups, worldRefs });
 const clock = new THREE.Clock();
 const MENU_FOCUS_POS = new THREE.Vector3(-12, 0, -210);
 let fpsF = 0;
 let fpsT = performance.now();
 let lastHudUiTick = 0;
+let lastInteractTick = 0;
+let bootHidden = false;
 let lastCompassDeg = -1;
 let lastTsPct = -1;
 let lastRaceSec = -1;
@@ -4721,6 +4929,8 @@ function animate() {
           if (pad.dpadRight || pad.dpadDown) { const n = Math.max(1, shopCatalogActions.length); shopFocusIdx = (shopFocusIdx + 1) % n; renderShop(); }
           else if (pad.dpadLeft || pad.dpadUp) { const n = Math.max(1, shopCatalogActions.length); shopFocusIdx = (shopFocusIdx + n - 1) % n; renderShop(); }
           else if (pad.confirm && shopCatalogActions[shopFocusIdx]) shopCatalogActions[shopFocusIdx]();
+        } else if (gtaActiveTab === 'cheats') {
+          psCheats.handleMenuGamepad(pad);
         }
       }
     }
@@ -4855,6 +5065,10 @@ function animate() {
       }
     }
 
+    // Live PlayStation Controller Cheat Code Listener (Works on foot & while driving!)
+    if (pad) psCheats.feedGamepad(pad);
+    if (psCheats.flags.infTimeShift) timeShift.energy = 100;
+
     // Time-Shift Dimension & Hidden GLB Relics
     timeShift.update(dt, elapsed, focusPos, () => {
       audio.play('perk_drink', { volume: 0.95 });
@@ -4870,7 +5084,7 @@ function animate() {
     if (friendPos) voice.updateSpatial(focusPos, state.yaw, friendPos);
 
     updatePlayer(dt, elapsed, pad);
-    checkInteractables();
+    if (elapsed - lastInteractTick > 0.08) { lastInteractTick = elapsed; checkInteractables(); }
 
     // Update Living Street Citizens + Mission 2 Rescue Escort (Salem)!
     // Open-World Activities Tick (Races, Taxi, Airdrops, Speed Traps & Drift Combo!)
@@ -4895,7 +5109,7 @@ function animate() {
       }
     }
 
-    traffic.update(dt, focusPos, vehicles.vehicles, isNightNow, isTouch);
+    traffic.update(dt, focusPos, vehicles.vehicles, isNightNow, hwInfo.tier);
     if (splitScreen) {
       player2.update(dt, elapsed, focusPos, pickups, isNightNow);
     }
@@ -5055,11 +5269,53 @@ function animate() {
     }
     gfx.render();
   }
+  if (!bootHidden) {
+    bootHidden = true;
+    const bl = document.getElementById('boot-loader');
+    if (bl) {
+      bl.classList.add('done');
+      setTimeout(() => { bl.style.display = 'none'; }, 420);
+    }
+  }
 }
 animate();
 
-window.addEventListener('resize', () => {
-  camera.aspect = window.innerWidth / window.innerHeight;
+function handleViewportResize() {
+  const w = Math.max(1, window.innerWidth);
+  const h = Math.max(1, window.innerHeight);
+  camera.aspect = w / h;
   camera.updateProjectionMatrix();
-  gfx.resize(window.innerWidth, window.innerHeight);
+  gfx.resize(w, h);
+}
+window.addEventListener('resize', handleViewportResize);
+window.addEventListener('orientationchange', () => {
+  setTimeout(handleViewportResize, 120);
+  setTimeout(handleViewportResize, 360);
+});
+if (window.visualViewport) {
+  window.visualViewport.addEventListener('resize', handleViewportResize);
+}
+
+// WebGL Context Loss & Auto-Recovery (prevents black screens when switching apps on phones!)
+canvas.addEventListener('webglcontextlost', (e) => {
+  e.preventDefault();
+  showToast('تم إيقاف الرسوميات مؤقتاً — جاري الاستعادة...', '#facc15');
+}, false);
+canvas.addEventListener('webglcontextrestored', () => {
+  handleViewportResize();
+  showToast('تمت استعادة الرسوميات بنجاح', '#86efac');
+}, false);
+
+// Background Tab / App-Switch Clean Audio Pause & Stuck-Key Reset
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) {
+    for (const k of Object.keys(keys)) keys[k] = false;
+    driveTouch.left = driveTouch.right = driveTouch.gas = driveTouch.brake = false;
+    mouseDown = false; mouseAds = false; touchFiring = false; touchAds = false;
+    if (audio.ctx && audio.ctx.state === 'running') audio.ctx.suspend().catch(() => {});
+  } else {
+    clock.getDelta();
+    if (audio.ctx && audio.ctx.state === 'suspended') audio.ctx.resume().catch(() => {});
+    setTimeout(handleViewportResize, 120);
+  }
 });

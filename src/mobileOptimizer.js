@@ -1,18 +1,65 @@
 import * as THREE from 'three';
 
-// ==================== V30 MOBILE 60 FPS GPU & CPU PERFORMANCE ENGINE ====================
-// Cuts mobile draw calls by ~80% and fragment shader ALU cost by ~4x WITHOUT blurring graphics
-// or removing ANY buildings, cars, lights, or districts!
-// 1. Converts heavy PBR MeshStandardMaterial -> crisp MeshLambertMaterial (matte) / MeshPhongMaterial (glossy cars & glass)
-//    preserving 100% of albedo maps, sparkling night emissiveMaps, colors & transparency!
-// 2. Automatically spatially culls static world groups/meshes by distance (horizon towers stay visible far away!).
-// 3. Freezes matrixAutoUpdate on static meshes to eliminate thousands of CPU matrix recomputations per frame.
-// 4. Dynamically toggles SafeHouse PointLights & zero-intensity lights when out of range.
+// ==================== V36 UNIVERSAL 60 FPS PERFORMANCE ENGINE (MOBILE + LAPTOP iGPU + DESKTOP) ====================
+// Automatically detects device hardware tier (mobile / laptop_igpu / desktop_dgpu) and applies:
+// 1. Fast Lambert/Phong material conversion on Mobile & Integrated Laptop GPUs (3x-4x shader speed, preserves night emissiveMaps & glass!)
+// 2. Recursive Spatial Distance Culling on ALL tiers (including decomposing wide city groups into per-building cullables!)
+// 3. Static Matrix Freezing (matrixAutoUpdate = false) across ALL tiers -> cuts CPU scene traversal by ~60%!
+// 4. Smart Dynamic Light Culling (disables inactive lights & out-of-range Safe House lights)
+
+export function detectHardwareTier(renderer, isTouch) {
+  let gpuName = '';
+  try {
+    const gl = renderer.getContext();
+    const dbg = gl && gl.getExtension('WEBGL_debug_renderer_info');
+    if (dbg) gpuName = String(gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) || '');
+  } catch (_) {}
+
+  const low = gpuName.toLowerCase();
+  const isSoftware = /swiftshader|llvmpipe|software|basic render|mesa offscreen/.test(low);
+  const isMobileGpu = /mali|adreno|powervr|immortalis|xclipse|tegra|apple gpu/.test(low);
+  const isIntegrated = /intel|uhd|iris|hd graphics|vega|radeon\(tm\) graphics|radeon graphics|ryzen/.test(low);
+  const isDedicated = /nvidia|geforce|rtx|gtx|quadro|radeon rx|radeon pro|arc a\d/.test(low);
+
+  const cores = navigator.hardwareConcurrency || 4;
+  const memGb = navigator.deviceMemory || 4;
+
+  let tier = 'laptop_igpu';
+  if (isTouch || isMobileGpu) {
+    tier = 'mobile';
+  } else if (isDedicated && !isSoftware) {
+    tier = 'desktop_dgpu';
+  } else if (isIntegrated || isSoftware || cores <= 8 || memGb <= 8) {
+    tier = 'laptop_igpu';
+  } else {
+    tier = 'desktop_dgpu';
+  }
+
+  return {
+    tier,
+    gpuName: gpuName || (isTouch ? 'Mobile GPU' : 'Integrated GPU'),
+    isMobile: tier === 'mobile',
+    isLightGpu: tier !== 'desktop_dgpu',
+    isSoftware
+  };
+}
 
 export class MobilePerformanceEngine {
-  constructor(scene, isMobile, { safeHouse, vehicles, skyDome, weaponRig, playerAvatar, monsters, coop, weather }) {
+  constructor(scene, hwInfo, { safeHouse, vehicles, skyDome, weaponRig, playerAvatar, monsters, coop, weather }) {
     this.scene = scene;
-    this.isMobile = !!isMobile;
+    // Support both boolean isMobile (legacy) and full hwInfo object
+    if (typeof hwInfo === 'boolean') {
+      this.tier = hwInfo ? 'mobile' : 'laptop_igpu';
+      this.isMobile = hwInfo;
+      this.isLightGpu = true;
+      this.gpuName = '';
+    } else {
+      this.tier = hwInfo?.tier || 'laptop_igpu';
+      this.isMobile = this.tier === 'mobile';
+      this.isLightGpu = this.tier !== 'desktop_dgpu';
+      this.gpuName = hwInfo?.gpuName || '';
+    }
+
     this.safeHouse = safeHouse;
     this.vehicles = vehicles;
     this.skyDome = skyDome;
@@ -38,6 +85,7 @@ export class MobilePerformanceEngine {
     if (vehicles?.vehicles) {
       for (const v of vehicles.vehicles) this._dynamicRoots.add(v.mesh);
     }
+    if (vehicles?._beamGroup) this._dynamicRoots.add(vehicles._beamGroup);
   }
 
   _isInsideDynamicRoot(obj) {
@@ -50,21 +98,34 @@ export class MobilePerformanceEngine {
     return false;
   }
 
-  _convertStandardMaterialForMobile(oldMat) {
+  _hasDynamicDescendant(obj) {
+    if (this._dynamicRoots.has(obj) || obj.isCamera || obj.isLight) return true;
+    const ch = obj.children;
+    if (!ch || ch.length === 0) return false;
+    for (let i = 0; i < ch.length; i++) {
+      if (this._hasDynamicDescendant(ch[i])) return true;
+    }
+    return false;
+  }
+
+  _convertStandardMaterialFast(oldMat) {
     if (!oldMat || !oldMat.isMeshStandardMaterial) return oldMat;
     if (this._matCache.has(oldMat)) return this._matCache.get(oldMat);
 
-    const isGlossy = (oldMat.metalness >= 0.45) || (oldMat.roughness < 0.40) || !!oldMat.transparent;
+    const isGlossy = (oldMat.metalness >= 0.45) || (oldMat.roughness < 0.38) || !!oldMat.transparent || !!oldMat.userData?.keepGlossy;
     let nextMat;
     if (isGlossy) {
       nextMat = new THREE.MeshPhongMaterial({
         color: oldMat.color ? oldMat.color.clone() : new THREE.Color(0xffffff),
         map: oldMat.map || null,
+        envMap: oldMat.envMap || null,
+        reflectivity: oldMat.envMap ? (oldMat.metalness >= 0.7 ? 0.42 : 0.28) : 0.0,
+        combine: THREE.MixOperation,
         emissive: oldMat.emissive ? oldMat.emissive.clone() : new THREE.Color(0x000000),
         emissiveMap: oldMat.emissiveMap || null,
         emissiveIntensity: oldMat.emissiveIntensity ?? 1.0,
-        specular: new THREE.Color(oldMat.metalness >= 0.6 ? 0xcbd5e1 : 0x64748b),
-        shininess: oldMat.roughness < 0.2 ? 95 : 48,
+        specular: new THREE.Color(oldMat.metalness >= 0.6 ? 0xe2e8f0 : 0x64748b),
+        shininess: oldMat.roughness < 0.2 ? 115 : 52,
         transparent: !!oldMat.transparent,
         opacity: oldMat.opacity ?? 1.0,
         side: oldMat.side,
@@ -86,10 +147,74 @@ export class MobilePerformanceEngine {
       });
     }
 
-    // Keep live reference sync if external code updates oldMat.emissiveIntensity or oldMat.color (like night windows & car paint!)
     this._matCache.set(oldMat, nextMat);
     this.convertedCount++;
     return nextMat;
+  }
+
+  convertObjectMaterialsIfLightGpu(root) {
+    if (!this.isLightGpu || !root) return;
+    root.traverse((obj) => {
+      if (obj.isMesh && obj.material) {
+        if (Array.isArray(obj.material)) {
+          obj.material = obj.material.map((m) => this._convertStandardMaterialFast(m));
+        } else if (obj.material.isMeshStandardMaterial) {
+          obj.material = this._convertStandardMaterialFast(obj.material);
+        }
+        obj.castShadow = false;
+        obj.receiveShadow = false;
+      }
+    });
+  }
+
+  _collectCullables(node, depth, tmpBox, tmpSize, tmpCenter, detailDist, skylineDist) {
+    if (!node || !node.visible) return;
+    if (this._isInsideDynamicRoot(node)) return;
+    if (node.isInstancedMesh || node.isPoints || node.isLine) return;
+
+    // If a container has dynamic children (like SafeHouse or Airport Tower with radar dish), recurse into children instead of culling whole parent
+    if (this._hasDynamicDescendant(node)) {
+      if (depth < 2 && node.children) {
+        for (let i = 0; i < node.children.length; i++) {
+          this._collectCullables(node.children[i], depth + 1, tmpBox, tmpSize, tmpCenter, detailDist, skylineDist);
+        }
+      }
+      return;
+    }
+
+    tmpBox.setFromObject(node);
+    if (tmpBox.isEmpty()) return;
+    tmpBox.getSize(tmpSize);
+    tmpBox.getCenter(tmpCenter);
+
+    const horizSpan = Math.max(tmpSize.x, tmpSize.z);
+    // If a group spans > 165m (e.g. compGroup spanning multiple districts), split it into its children for tight culling!
+    if (horizSpan > 165) {
+      if (depth < 2 && node.isGroup && node.children && node.children.length > 1) {
+        for (let i = 0; i < node.children.length; i++) {
+          this._collectCullables(node.children[i], depth + 1, tmpBox, tmpSize, tmpCenter, detailDist, skylineDist);
+        }
+      }
+      return;
+    }
+
+    const isSkyline = tmpSize.y > 22 || horizSpan > 78;
+    const maxDist = isSkyline ? skylineDist : detailDist;
+    this.cullables.push({
+      obj: node,
+      cx: tmpCenter.x,
+      cz: tmpCenter.z,
+      maxDistSq: maxDist * maxDist
+    });
+
+    // Freeze static child matrices on ALL hardware tiers -> massive CPU boost!
+    node.traverse((sub) => {
+      if (sub.isMesh && !this._isInsideDynamicRoot(sub)) {
+        sub.updateMatrix();
+        sub.matrixAutoUpdate = false;
+        this.frozenCount++;
+      }
+    });
   }
 
   // Call ONCE right after the entire world, vehicles, traffic & NPCs have been built!
@@ -128,93 +253,72 @@ export class MobilePerformanceEngine {
     if (worldRefs?.omdSkyBeam) this._dynamicRoots.add(worldRefs.omdSkyBeam);
     if (worldRefs?.sahaSkyBeam) this._dynamicRoots.add(worldRefs.sahaSkyBeam);
     if (worldRefs?.stadiumSkyBeam) this._dynamicRoots.add(worldRefs.stadiumSkyBeam);
+    if (completeExp?.gates) {
+      Object.values(completeExp.gates).forEach((gt) => { if (gt) this._dynamicRoots.add(gt); });
+    }
     if (this.safeHouse?.gateMesh) this._dynamicRoots.add(this.safeHouse.gateMesh);
 
-    if (!this.isMobile) return; // PC runs full PBR + full view distance smoothly!
-
-    // 1. Convert heavy PBR MeshStandardMaterials -> fast Lambert/Phong across scene (keeps night emissives & car shine!)
-    this.scene.traverse((obj) => {
-      if (obj.isMesh && obj.material) {
-        let inWeapon = false;
-        for (let p = obj; p; p = p.parent) { if (p === this.weaponRig) { inWeapon = true; break; } }
-        if (inWeapon) return;
-        if (Array.isArray(obj.material)) {
-          obj.material = obj.material.map((m) => this._convertStandardMaterialForMobile(m));
-        } else if (obj.material.isMeshStandardMaterial) {
-          obj.material = this._convertStandardMaterialForMobile(obj.material);
+    // 1. Convert heavy PBR MeshStandardMaterials -> fast Lambert/Phong on BOTH Mobile AND Integrated Laptop GPUs!
+    if (this.isLightGpu) {
+      this.scene.traverse((obj) => {
+        if (obj.isMesh && obj.material) {
+          let inWeapon = false;
+          for (let p = obj; p; p = p.parent) { if (p === this.weaponRig) { inWeapon = true; break; } }
+          if (inWeapon) return;
+          if (Array.isArray(obj.material)) {
+            obj.material = obj.material.map((m) => this._convertStandardMaterialFast(m));
+          } else if (obj.material.isMeshStandardMaterial) {
+            obj.material = this._convertStandardMaterialFast(obj.material);
+          }
+          obj.castShadow = false;
+          obj.receiveShadow = false;
         }
-        // Keep vehicle paintMat & cityDensity nightMaterials synced!
-        obj.castShadow = false;
-        obj.receiveShadow = false;
-      }
-    });
+      });
 
-    // Re-bind nightMaterials in cityDensity so sunset->night emissive ramp updates the converted Lambert/Phong materials!
-    if (cityDensity && Array.isArray(cityDensity.nightMaterials)) {
-      cityDensity.nightMaterials = cityDensity.nightMaterials.map((m) => this._matCache.get(m) || m);
-    }
-    // Re-bind vehicle paintMat so Garage Paint Shop still changes Hilux color on mobile!
-    if (this.vehicles?.vehicles) {
-      for (const v of this.vehicles.vehicles) {
-        if (v.paintMat && this._matCache.has(v.paintMat)) {
-          v.paintMat = this._matCache.get(v.paintMat);
+      if (cityDensity && Array.isArray(cityDensity.nightMaterials)) {
+        cityDensity.nightMaterials = cityDensity.nightMaterials.map((m) => this._matCache.get(m) || m);
+      }
+      if (this.vehicles?.vehicles) {
+        for (const v of this.vehicles.vehicles) {
+          if (v.paintMat && this._matCache.has(v.paintMat)) {
+            v.paintMat = this._matCache.get(v.paintMat);
+          }
         }
       }
+      if (worldRefs && worldRefs.roadMat && this._matCache.has(worldRefs.roadMat)) {
+        worldRefs.roadMat = this._matCache.get(worldRefs.roadMat);
+      }
+      // Also attach material hook on VehicleManager so lazily built cockpits convert cleanly on mobile/iGPU!
+      if (this.vehicles) {
+        this.vehicles.onCockpitBuilt = (cockpitGrp) => this.convertObjectMaterialsIfLightGpu(cockpitGrp);
+      }
     }
 
-    // 2. Build Spatial Distance Cull List for static top-level scene children + Freeze Static Matrices!
+    // 2. Build Recursive Spatial Distance Cull List & Freeze Static Matrices on ALL TIERS (Mobile + Laptop + Desktop!)
+    const detailDist  = this.tier === 'mobile' ? 118 : (this.tier === 'laptop_igpu' ? 195 : 300);
+    const skylineDist = this.tier === 'mobile' ? 255 : (this.tier === 'laptop_igpu' ? 360 : 520);
+
     const tmpBox = new THREE.Box3();
     const tmpSize = new THREE.Vector3();
     const tmpCenter = new THREE.Vector3();
 
     this.scene.updateMatrixWorld(true);
     for (let i = 0; i < this.scene.children.length; i++) {
-      const child = this.scene.children[i];
-      if (!child || this._isInsideDynamicRoot(child)) continue;
-      if (child.isInstancedMesh || child.isPoints || child.isLine) continue;
-      if (!child.visible) continue;
-
-      tmpBox.setFromObject(child);
-      if (tmpBox.isEmpty()) continue;
-      tmpBox.getSize(tmpSize);
-      tmpBox.getCenter(tmpCenter);
-
-      // Skip massive city-wide planes (Nile River, giant grounds > 180m span)
-      const horizSpan = Math.max(tmpSize.x, tmpSize.z);
-      if (horizSpan > 180) continue;
-
-      // Tall skyline landmarks (Burj Al-Fateh, NTC, Al-Nilin, TV Tower, Bridges) stay visible far on horizon!
-      const isSkyline = tmpSize.y > 22 || horizSpan > 85;
-      const maxDist = isSkyline ? 330 : 175;
-      this.cullables.push({
-        obj: child,
-        cx: tmpCenter.x,
-        cz: tmpCenter.z,
-        maxDistSq: maxDist * maxDist
-      });
-
-      // Freeze static child matrices to save CPU traversal overhead!
-      child.traverse((sub) => {
-        if (sub.isMesh && !this._isInsideDynamicRoot(sub)) {
-          sub.updateMatrix();
-          sub.matrixAutoUpdate = false;
-          this.frozenCount++;
-        }
-      });
+      this._collectCullables(this.scene.children[i], 0, tmpBox, tmpSize, tmpCenter, detailDist, skylineDist);
     }
   }
 
-  // Call every frame inside animate() — throttled internally to run every 180ms!
+  // Call every frame inside animate() — throttled internally to run every 160ms!
   update(elapsed, focusPos, { flashlight, headlight, fxLight, worldRefs, isNight = false, blackoutActive = false }) {
-    // 1. Toggle zero-intensity dynamic lights off so mobile shaders skip inactive lights
+    // 1. Toggle zero-intensity dynamic lights off so shaders skip inactive lights
     if (flashlight) flashlight.visible = flashlight.intensity > 0.01;
     if (headlight) headlight.visible = headlight.intensity > 0.01;
     if (fxLight) fxLight.visible = fxLight.intensity > 0.01;
 
-    // 2. SafeHouse PointLights only active when player is within 55m of Safe House!
+    // 2. SafeHouse PointLights only active when player is within 52m of Safe House!
     if (this.safeHouse && focusPos) {
       const shPos = this.safeHouse.getCourtyardPos();
-      const nearHome = ((focusPos.x - shPos.x) ** 2 + (focusPos.z - shPos.z) ** 2) < (55 * 55);
+      const nearHome = ((focusPos.x - shPos.x) ** 2 + (focusPos.z - shPos.z) ** 2) < (52 * 52);
       if (this.safeHouse.roomLight) this.safeHouse.roomLight.visible = nearHome;
       if (this.safeHouse.floodLights) {
         for (let i = 0; i < this.safeHouse.floodLights.length; i++) {
@@ -223,18 +327,16 @@ export class MobilePerformanceEngine {
       }
     }
 
-    if (elapsed - this._lastTick < 0.18) return;
+    if (elapsed - this._lastTick < 0.16) return;
     this._lastTick = elapsed;
     if (!focusPos) return;
 
-    // 3. Distance-cull parked vehicles (MASSIVE mobile FPS boost!)
+    // 3. Distance-cull parked vehicles across ALL tiers!
     if (this.vehicles && this.vehicles.updateVisibility) {
-      this.vehicles.updateVisibility(focusPos, this.isMobile);
+      this.vehicles.updateVisibility(focusPos, this.tier);
     }
 
-    if (!this.isMobile) return;
-
-    // 4. Spatial distance culling for static world groups/meshes
+    // 4. Spatial distance culling for static world groups/meshes across ALL tiers!
     const fx = focusPos.x;
     const fz = focusPos.z;
     for (let i = 0; i < this.cullables.length; i++) {
@@ -244,9 +346,10 @@ export class MobilePerformanceEngine {
       c.obj.visible = (dx * dx + dz * dz) <= c.maxDistSq;
     }
 
-    // 5. Distance-cull streetlamp glow sprites on mobile (turns them cleanly back ON when approaching at night!)
+    // 5. Distance-cull streetlamp glow sprites across ALL tiers!
     if (worldRefs && worldRefs.allLamps) {
-      const lampMaxSq = 145 * 145;
+      const lampR = this.tier === 'mobile' ? 108 : (this.tier === 'laptop_igpu' ? 165 : 240);
+      const lampMaxSq = lampR * lampR;
       for (let i = 0; i < worldRefs.allLamps.length; i++) {
         const bulb = worldRefs.allLamps[i].bulb;
         if (!bulb) continue;

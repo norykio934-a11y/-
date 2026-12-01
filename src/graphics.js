@@ -317,21 +317,23 @@ export function createNileWaterMaterial(isMobile = false) {
 
 // ==================== D. CINEMATIC POST-PROCESSING & DYNAMIC SUN SHADOW PIPELINE ====================
 export class CinematicPipeline {
-  constructor(renderer, scene, camera, sunLight, isMobile = false) {
+  constructor(renderer, scene, camera, sunLight, hwInfo = false) {
     this.renderer = renderer;
     this.scene = scene;
     this.camera = camera;
     this.sunLight = sunLight;
-    this.isMobile = isMobile;
+    this.tier = typeof hwInfo === 'string' ? hwInfo : (typeof hwInfo === 'object' && hwInfo?.tier ? hwInfo.tier : (hwInfo ? 'mobile' : 'laptop_igpu'));
+    this.isMobile = this.tier === 'mobile';
+    this.isLightGpu = this.tier !== 'desktop_dgpu';
 
     this.sunTarget = new THREE.Object3D();
     scene.add(this.sunTarget);
     sunLight.target = this.sunTarget;
-    const shadowRes = isMobile ? 1024 : 2048;
+    const shadowRes = this.isLightGpu ? 1024 : 2048;
     sunLight.shadow.mapSize.set(shadowRes, shadowRes);
     sunLight.shadow.camera.near = 10;
-    sunLight.shadow.camera.far = isMobile ? 160 : 220;
-    const d = isMobile ? 38 : 52;
+    sunLight.shadow.camera.far = this.isLightGpu ? 150 : 220;
+    const d = this.isLightGpu ? 36 : 52;
     sunLight.shadow.camera.left = -d;
     sunLight.shadow.camera.right = d;
     sunLight.shadow.camera.top = d;
@@ -344,17 +346,16 @@ export class CinematicPipeline {
     this.bloomPass = null;
     this.outputPass = null;
     this.gradePass = null;
-    this.useBloom = !isMobile;
+    this.useBloom = !this.isLightGpu;
 
-    this.mode = 'high';
+    this.mode = this.isMobile ? 'fast' : 'high';
     this.damagePulse = 0;
-    this.dynamicDpr = isMobile ? 0.95 : 1.3;
+    this.dynamicDpr = this.isMobile ? 0.85 : (this.isLightGpu ? 1.0 : 1.25);
     this.lowFpsStreak = 0;
     this.highFpsStreak = 0;
 
-    // On mobile, 'fast' & 'high' use zero-overhead direct forward rendering at crisp HD DPR!
-    // EffectComposer is allocated only on PC or when mobile explicitly picks 'ultra'.
-    if (!isMobile) this._ensureComposer(true);
+    // Zero-overhead Direct Forward Rendering on BOTH Mobile AND Integrated Laptop GPUs!
+    if (!this.isLightGpu) this._ensureComposer(true);
   }
 
   _ensureComposer(withBloom = true) {
@@ -387,79 +388,76 @@ export class CinematicPipeline {
     this.mode = mode;
     const dpr = window.devicePixelRatio || 1;
     if (mode === 'fast') {
-      // 60 FPS Speed Mode: Direct forward render, clean 0.95x DPR, full PBR + IBL
-      this.dynamicDpr = this.isMobile ? Math.min(dpr, 0.85) : Math.min(dpr, 1.05);
+      this.dynamicDpr = this.isMobile ? Math.min(dpr, 0.82) : Math.min(dpr, 0.92);
       this.renderer.setPixelRatio(this.dynamicDpr);
       this.renderer.toneMappingExposure = 1.20;
       this.renderer.shadowMap.enabled = false;
       this.sunLight.castShadow = false;
       if (flashlight) flashlight.castShadow = false;
-      this.camera.far = this.isMobile ? 180 : 400;
+      this.camera.far = this.isMobile ? 165 : 235;
       this.camera.updateProjectionMatrix();
     } else if (mode === 'high') {
-      // Mobile HD Direct Render (Razor-sharp 1.15x DPR + Full PBR + ZERO FBO bandwidth tax -> High FPS!)
-      // PC High: Full Bloom + Filmic Grade + 2048 Sun Shadows
-      if (!this.isMobile) this._ensureComposer(true);
-      this.dynamicDpr = this.isMobile ? Math.min(dpr, 1.0) : Math.min(dpr, 1.3);
+      if (!this.isLightGpu) this._ensureComposer(true);
+      this.dynamicDpr = this.isMobile ? Math.min(dpr, 0.98) : (this.isLightGpu ? Math.min(dpr, 1.02) : Math.min(dpr, 1.28));
       this.renderer.setPixelRatio(this.dynamicDpr);
-      this.renderer.toneMappingExposure = this.isMobile ? 1.20 : 1.18;
-      this.renderer.shadowMap.enabled = !this.isMobile;
-      this.sunLight.castShadow = !this.isMobile;
+      this.renderer.toneMappingExposure = this.isLightGpu ? 1.20 : 1.18;
+      this.renderer.shadowMap.enabled = !this.isLightGpu;
+      this.sunLight.castShadow = !this.isLightGpu;
       if (flashlight) flashlight.castShadow = false;
       if (this.bloomPass) {
-        this.bloomPass.enabled = !this.isMobile;
+        this.bloomPass.enabled = !this.isLightGpu;
         this.bloomPass.strength = 0.28;
       }
-      if (this.gradePass) this.gradePass.enabled = !this.isMobile;
-      this.camera.far = this.isMobile ? 235 : 460;
+      if (this.gradePass) this.gradePass.enabled = !this.isLightGpu;
+      this.camera.far = this.isMobile ? 210 : (this.isLightGpu ? 285 : 460);
       this.camera.updateProjectionMatrix();
     } else {
-      // ULTRA: Full Shadows + Bloom + Filmic Grade + Super-Sampled Sharpness
       if (this.composer && !this.bloomPass) {
         this.composer.dispose?.();
         this.composer = null;
       }
       this._ensureComposer(true);
-      this.dynamicDpr = this.isMobile ? Math.min(dpr, 1.25) : Math.min(dpr, 1.55);
+      this.dynamicDpr = this.isMobile ? Math.min(dpr, 1.15) : (this.isLightGpu ? Math.min(dpr, 1.15) : Math.min(dpr, 1.5));
       this.renderer.setPixelRatio(this.dynamicDpr);
       this.renderer.toneMappingExposure = 1.18;
       this.renderer.shadowMap.enabled = true;
       this.sunLight.castShadow = true;
-      if (flashlight) flashlight.castShadow = !this.isMobile;
+      if (flashlight) flashlight.castShadow = !this.isLightGpu;
       if (this.bloomPass) {
         this.bloomPass.enabled = true;
-        this.bloomPass.strength = this.isMobile ? 0.26 : 0.42;
+        this.bloomPass.strength = this.isLightGpu ? 0.26 : 0.42;
       }
       if (this.gradePass) {
         this.gradePass.enabled = true;
-        this.gradePass.uniforms.uSimple.value = this.isMobile ? 1.0 : 0.0;
+        this.gradePass.uniforms.uSimple.value = this.isLightGpu ? 1.0 : 0.0;
       }
-      this.camera.far = 480;
+      this.camera.far = this.isMobile ? 260 : 480;
       this.camera.updateProjectionMatrix();
     }
     this.resize(window.innerWidth, window.innerHeight);
   }
 
-  // Smart HD resolution balancer: keeps crisp 0.95x-1.20x HD on mobile while targeting 50-60 FPS!
+  // Universal Smart Resolution Scaler: locks 50-60 FPS on BOTH Mobile Phones AND Integrated Laptop GPUs!
   adaptMobileResolution(currentFps) {
-    if (!this.isMobile || this.mode === 'ultra') return;
-    const minFloor = this.mode === 'high' ? 0.84 : 0.72;
-    const maxTarget = this.mode === 'high' ? 1.05 : 0.92;
-    if (currentFps < 34) {
+    if (!this.isLightGpu || this.mode === 'ultra') return;
+    const minFloor  = this.isMobile ? (this.mode === 'high' ? 0.78 : 0.66) : (this.mode === 'high' ? 0.76 : 0.68);
+    const maxTarget = this.isMobile ? (this.mode === 'high' ? 1.00 : 0.86) : (this.mode === 'high' ? 1.05 : 0.94);
+    const lowThresh = this.isMobile ? 38 : 42;
+    if (currentFps < lowThresh) {
       this.lowFpsStreak++;
       this.highFpsStreak = 0;
       if (this.lowFpsStreak >= 2 && this.dynamicDpr > minFloor) {
         this.lowFpsStreak = 0;
-        this.dynamicDpr = Math.max(minFloor, Number((this.dynamicDpr - 0.06).toFixed(2)));
+        this.dynamicDpr = Math.max(minFloor, Number((this.dynamicDpr - 0.07).toFixed(2)));
         this.renderer.setPixelRatio(this.dynamicDpr);
       }
-    } else if (currentFps > 52) {
+    } else if (currentFps > 54) {
       this.highFpsStreak++;
       this.lowFpsStreak = 0;
       const cap = Math.min(window.devicePixelRatio || 1, maxTarget);
-      if (this.highFpsStreak >= 3 && this.dynamicDpr < cap) {
+      if (this.highFpsStreak >= 4 && this.dynamicDpr < cap) {
         this.highFpsStreak = 0;
-        this.dynamicDpr = Math.min(cap, Number((this.dynamicDpr + 0.05).toFixed(2)));
+        this.dynamicDpr = Math.min(cap, Number((this.dynamicDpr + 0.04).toFixed(2)));
         this.renderer.setPixelRatio(this.dynamicDpr);
       }
     } else {
@@ -498,7 +496,7 @@ export class CinematicPipeline {
     this.renderer.setScissorTest(false);
     this.renderer.setViewport(0, 0, window.innerWidth, window.innerHeight);
     // Mobile 'fast' & 'high' render directly for razor-sharp HD + 60 FPS (zero offscreen FBO bandwidth loss!)
-    const useDirect = this.mode === 'fast' || !this.composer || (this.isMobile && this.mode === 'high');
+    const useDirect = this.mode === 'fast' || !this.composer || (this.isLightGpu && this.mode === 'high');
     if (useDirect) {
       this.renderer.render(this.scene, this.camera);
     } else {

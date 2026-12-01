@@ -97,6 +97,7 @@ export class GamepadManager {
     this.activeProfileKey = 'standard';
     this.prevButtons = [];
     this.prevActions = {};
+    this.prevPSRaw = {};
     this.prevHat = { up: false, down: false, left: false, right: false };
     this.restAxes = null;
     this.resolvedRightAxes = [2, 3];
@@ -531,8 +532,29 @@ export class GamepadManager {
       l2Held: l2Raw,
       r2Held: r2Raw,
       confirm: jp('sprint'),
-      back: jp('reload')
+      back: jp('reload'),
+      psJustPressed: []
     };
+
+    // Raw physical PlayStation button edge detection for Cheat Code sequences (independent of triggerMode/remaps!)
+    const psRaw = {
+      CROSS:    rawBtn(bMap.cross),
+      CIRCLE:   rawBtn(bMap.circle),
+      SQUARE:   rawBtn(bMap.square),
+      TRIANGLE: rawBtn(bMap.triangle),
+      L1:       l1Raw,
+      R1:       r1Raw,
+      L2:       l2Raw,
+      R2:       r2Raw,
+      UP:       rawBtn(bMap.dUp) || hat.up,
+      DOWN:     rawBtn(bMap.dDown) || hat.down,
+      LEFT:     rawBtn(bMap.dLeft) || hat.left,
+      RIGHT:    rawBtn(bMap.dRight) || hat.right
+    };
+    for (const tok of Object.keys(psRaw)) {
+      if (psRaw[tok] && !this.prevPSRaw[tok]) result.psJustPressed.push(tok);
+    }
+    this.prevPSRaw = psRaw;
 
     this.prevActions = held;
     this.prevHat = hat;
