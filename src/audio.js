@@ -64,6 +64,14 @@ export class AudioManager {
 
     this.loadingPromise = null;
     this.lastStepTime = 0;
+
+    // V32 Start Screen Psychological Horror Soundtrack State
+    this.menuMusic = null;
+    this.menuMusicMuted = false;
+
+    // V34 Proximity Radio Static Loop
+    this.staticGain = null;
+    this.staticBp = null;
   }
 
   async init() {
@@ -253,6 +261,27 @@ export class AudioManager {
       } catch (_) {}
     }
 
+    // V34 Silent-Hill Style Proximity Radio Static Loop (muted until a monster/mimic is within 36m!)
+    if (!this.staticGain && this.noiseBuffer) {
+      try {
+        const sSrc = this.ctx.createBufferSource();
+        sSrc.buffer = this.noiseBuffer;
+        sSrc.loop = true;
+        const sBp = this.ctx.createBiquadFilter();
+        sBp.type = 'bandpass';
+        sBp.frequency.value = 1850;
+        sBp.Q.value = 2.8;
+        const sGain = this.ctx.createGain();
+        sGain.gain.value = 0.0001;
+        sSrc.connect(sBp);
+        sBp.connect(sGain);
+        sGain.connect(this.master);
+        sSrc.start(0);
+        this.staticBp = sBp;
+        this.staticGain = sGain;
+      } catch (_) {}
+    }
+
     // Haboob Dust Storm Roar Loop
     if (!this.haboobSrc && this.buffers.has('haboob')) {
       try {
@@ -301,6 +330,60 @@ export class AudioManager {
       startG.gain.exponentialRampToValueAtTime(0.001, t + 0.66);
       startOsc.connect(lp); lp.connect(startG); startG.connect(this.master);
       startOsc.start(t + 0.11); startOsc.stop(t + 0.68);
+    } catch (_) {}
+  }
+
+  playDoorOpen() {
+    if (!this.ctx || !this.master) return;
+    try {
+      const t = this.ctx.currentTime;
+      // Metallic handle latch unclick
+      const o = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      o.type = 'triangle';
+      o.frequency.setValueAtTime(1150, t);
+      o.frequency.exponentialRampToValueAtTime(340, t + 0.045);
+      g.gain.setValueAtTime(0.22, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.055);
+      o.connect(g); g.connect(this.master);
+      o.start(t); o.stop(t + 0.06);
+      // Soft hinge metallic swing
+      const h = this.ctx.createOscillator();
+      const hg = this.ctx.createGain();
+      h.type = 'sine';
+      h.frequency.setValueAtTime(220, t + 0.05);
+      h.frequency.linearRampToValueAtTime(165, t + 0.16);
+      hg.gain.setValueAtTime(0.09, t + 0.05);
+      hg.gain.exponentialRampToValueAtTime(0.001, t + 0.18);
+      h.connect(hg); hg.connect(this.master);
+      h.start(t + 0.05); h.stop(t + 0.19);
+    } catch (_) {}
+  }
+
+  playDoorClose() {
+    if (!this.ctx || !this.master) return;
+    try {
+      const t = this.ctx.currentTime;
+      // Heavy solid automotive door slam thud
+      const o = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      o.type = 'sine';
+      o.frequency.setValueAtTime(138, t);
+      o.frequency.exponentialRampToValueAtTime(36, t + 0.12);
+      g.gain.setValueAtTime(0.46, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.14);
+      o.connect(g); g.connect(this.master);
+      o.start(t); o.stop(t + 0.15);
+      // Crisp lock latch click
+      const c = this.ctx.createOscillator();
+      const cg = this.ctx.createGain();
+      c.type = 'square';
+      c.frequency.setValueAtTime(920, t + 0.02);
+      c.frequency.exponentialRampToValueAtTime(280, t + 0.05);
+      cg.gain.setValueAtTime(0.08, t + 0.02);
+      cg.gain.exponentialRampToValueAtTime(0.001, t + 0.055);
+      c.connect(cg); cg.connect(this.master);
+      c.start(t + 0.02); c.stop(t + 0.06);
     } catch (_) {}
   }
 
@@ -485,6 +568,330 @@ export class AudioManager {
       pitchVar: 0.1,
       rate: sprinting ? 1.15 : 0.95
     });
+  }
+
+  // ==================== V32: HAUNTING START SCREEN HORROR SOUNDTRACK ====================
+  async startMenuHorrorMusic() {
+    if (this.menuMusicMuted || this.menuMusic) return true;
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return false;
+    try {
+      if (!this.ctx) {
+        this.ctx = new AudioCtx();
+        this.compressor = this.ctx.createDynamicsCompressor();
+        this.compressor.threshold.value = -14;
+        this.compressor.knee.value = 18;
+        this.compressor.ratio.value = 5;
+        this.compressor.attack.value = 0.004;
+        this.compressor.release.value = 0.16;
+        this.master = this.ctx.createGain();
+        this.master.gain.value = 0.9;
+        this.master.connect(this.compressor);
+        this.compressor.connect(this.ctx.destination);
+        this._createNoiseBuffer();
+      }
+      if (this.ctx.state === 'suspended') {
+        await this.ctx.resume();
+      }
+      if (this.ctx.state !== 'running') return false;
+
+      const ctx = this.ctx;
+      const t = ctx.currentTime;
+
+      const bus = ctx.createGain();
+      bus.gain.setValueAtTime(0.0001, t);
+      bus.gain.linearRampToValueAtTime(0.68, t + 2.2);
+      bus.connect(this.master);
+
+      // Haunting Feedback Delay Echo for Ghostly Piano / Music-Box Notes
+      const delay = ctx.createDelay(1.2);
+      delay.delayTime.value = 0.48;
+      const fb = ctx.createGain();
+      fb.gain.value = 0.42;
+      const dFilt = ctx.createBiquadFilter();
+      dFilt.type = 'lowpass';
+      dFilt.frequency.value = 1350;
+      delay.connect(dFilt);
+      dFilt.connect(fb);
+      fb.connect(delay);
+      dFilt.connect(bus);
+
+      const nodes = [];
+
+      // 1. Deep Ominous Sub-Bass Drone (D1 + detuned beat)
+      const droneLp = ctx.createBiquadFilter();
+      droneLp.type = 'lowpass';
+      droneLp.frequency.value = 155;
+      droneLp.Q.value = 2.2;
+      const droneGain = ctx.createGain();
+      droneGain.gain.value = 0.34;
+      droneLp.connect(droneGain);
+      droneGain.connect(bus);
+
+      [36.71, 37.18, 73.42].forEach((hz, i) => {
+        const o = ctx.createOscillator();
+        o.type = i === 2 ? 'sawtooth' : 'triangle';
+        o.frequency.value = hz;
+        const g = ctx.createGain();
+        g.gain.value = i === 2 ? 0.16 : 0.45;
+        o.connect(g);
+        g.connect(droneLp);
+        o.start(t);
+        nodes.push(o);
+      });
+
+      // 2. Eerie Dissonant Dark Strings Pad (D2, A2, Eb3 minor-second dread + slow breathing LFO)
+      const padFilt = ctx.createBiquadFilter();
+      padFilt.type = 'lowpass';
+      padFilt.frequency.value = 440;
+      padFilt.Q.value = 1.6;
+      const padGain = ctx.createGain();
+      padGain.gain.value = 0.13;
+      padFilt.connect(padGain);
+      padGain.connect(bus);
+
+      const lfo = ctx.createOscillator();
+      lfo.type = 'sine';
+      lfo.frequency.value = 0.13;
+      const lfoGain = ctx.createGain();
+      lfoGain.gain.value = 210;
+      lfo.connect(lfoGain);
+      lfoGain.connect(padFilt.frequency);
+      lfo.start(t);
+      nodes.push(lfo);
+
+      [146.83, 220.0, 311.13, 293.66].forEach((hz, idx) => {
+        const o = ctx.createOscillator();
+        o.type = idx % 2 === 0 ? 'sawtooth' : 'triangle';
+        o.frequency.value = hz + (idx - 1.5) * 0.45;
+        const g = ctx.createGain();
+        g.gain.value = idx === 2 ? 0.22 : 0.30;
+        o.connect(g);
+        g.connect(padFilt);
+        o.start(t);
+        nodes.push(o);
+      });
+
+      // 3. Midnight Desert Wind Whisper Layer
+      if (this.noiseBuffer) {
+        const wind = ctx.createBufferSource();
+        wind.buffer = this.noiseBuffer;
+        wind.loop = true;
+        const wBp = ctx.createBiquadFilter();
+        wBp.type = 'bandpass';
+        wBp.frequency.value = 390;
+        wBp.Q.value = 2.6;
+        const wGain = ctx.createGain();
+        wGain.gain.value = 0.085;
+        wind.connect(wBp);
+        wBp.connect(wGain);
+        wGain.connect(bus);
+        wind.start(t);
+        nodes.push(wind);
+      }
+
+      // 4. Sparse Haunted Music-Box / Detuned Ghost Piano Motif + Slow Dread Heartbeat
+      const motif = [587.33, 622.25, 440.0, 0, 554.37, 466.16, 440.0, 0, 587.33, 698.46, 622.25, 0, 349.23, 329.63, 293.66, 0];
+      let step = 0;
+
+      const playGhostNote = (freq) => {
+        if (!this.menuMusic || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        const o = this.ctx.createOscillator();
+        const o2 = this.ctx.createOscillator();
+        const g = this.ctx.createGain();
+        o.type = 'sine';
+        o2.type = 'triangle';
+        const detune = (Math.random() - 0.5) * 4.5;
+        o.frequency.setValueAtTime(freq + detune, now);
+        o2.frequency.setValueAtTime((freq + detune) * 2.002, now);
+        const g2 = this.ctx.createGain();
+        g2.gain.value = 0.16;
+
+        g.gain.setValueAtTime(0.0001, now);
+        g.gain.linearRampToValueAtTime(0.16, now + 0.03);
+        g.gain.exponentialRampToValueAtTime(0.0008, now + 2.6);
+
+        o.connect(g);
+        o2.connect(g2); g2.connect(g);
+        g.connect(bus);
+        g.connect(delay);
+        o.start(now); o2.start(now);
+        o.stop(now + 2.7); o2.stop(now + 2.7);
+      };
+
+      const playHeartbeat = () => {
+        if (!this.menuMusic || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        [0, 0.28].forEach((off, idx) => {
+          const o = this.ctx.createOscillator();
+          const g = this.ctx.createGain();
+          o.type = 'sine';
+          o.frequency.setValueAtTime(idx === 0 ? 64 : 52, now + off);
+          o.frequency.exponentialRampToValueAtTime(28, now + off + 0.18);
+          g.gain.setValueAtTime(idx === 0 ? 0.32 : 0.20, now + off);
+          g.gain.exponentialRampToValueAtTime(0.001, now + off + 0.22);
+          o.connect(g); g.connect(bus);
+          o.start(now + off); o.stop(now + off + 0.24);
+        });
+      };
+
+      playGhostNote(motif[0]);
+      step = 1;
+      const noteTimer = setInterval(() => {
+        const hz = motif[step % motif.length];
+        if (hz > 0) playGhostNote(hz);
+        if (step % 4 === 2) playHeartbeat();
+        step++;
+      }, 1550);
+
+      this.menuMusic = { bus, nodes, noteTimer };
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  stopMenuHorrorMusic() {
+    if (!this.menuMusic) return;
+    const mm = this.menuMusic;
+    this.menuMusic = null;
+    try { clearInterval(mm.noteTimer); } catch (_) {}
+    try {
+      if (this.ctx && mm.bus) {
+        const t = this.ctx.currentTime;
+        mm.bus.gain.cancelScheduledValues(t);
+        mm.bus.gain.setValueAtTime(Math.max(0.0001, mm.bus.gain.value), t);
+        mm.bus.gain.exponentialRampToValueAtTime(0.0001, t + 0.55);
+      }
+      setTimeout(() => {
+        mm.nodes.forEach((n) => { try { n.stop(); n.disconnect(); } catch (_) {} });
+        try { mm.bus.disconnect(); } catch (_) {}
+      }, 620);
+    } catch (_) {}
+  }
+
+  async toggleMenuHorrorMusic() {
+    if (this.menuMusic) {
+      this.menuMusicMuted = true;
+      this.stopMenuHorrorMusic();
+      return false;
+    }
+    this.menuMusicMuted = false;
+    return await this.startMenuHorrorMusic();
+  }
+
+  // ==================== V34: PSYCHOLOGICAL HORROR AUDIO EFFECTS ====================
+  setHorrorStatic(level = 0) {
+    if (!this.ctx || !this.staticGain || !this.staticBp) return;
+    const t = this.ctx.currentTime;
+    const lvl = Math.max(0, Math.min(1, level));
+    // Slight jittery crackle modulation when close to a threat!
+    const jitter = lvl > 0.15 ? (0.72 + Math.random() * 0.56) : 1.0;
+    const targetGain = lvl > 0.02 ? (lvl * lvl * 0.19 * jitter) : 0.0001;
+    this.staticGain.gain.setTargetAtTime(targetGain, t, 0.06);
+    this.staticBp.frequency.setTargetAtTime(1400 + lvl * 1350 + (Math.random() - 0.5) * 320, t, 0.05);
+  }
+
+  playBreakerShutoff() {
+    if (!this.ctx || !this.master) return;
+    try {
+      const t = this.ctx.currentTime;
+      // Heavy substation breaker clunk
+      const clunk = this.ctx.createOscillator();
+      const cg = this.ctx.createGain();
+      clunk.type = 'sawtooth';
+      clunk.frequency.setValueAtTime(130, t);
+      clunk.frequency.exponentialRampToValueAtTime(24, t + 0.35);
+      cg.gain.setValueAtTime(0.52, t);
+      cg.gain.exponentialRampToValueAtTime(0.001, t + 0.40);
+      clunk.connect(cg); cg.connect(this.master);
+      clunk.start(t); clunk.stop(t + 0.42);
+
+      // Power-grid downward transformer whine dying into silence
+      const hum = this.ctx.createOscillator();
+      const hg = this.ctx.createGain();
+      const lp = this.ctx.createBiquadFilter();
+      lp.type = 'lowpass'; lp.frequency.value = 420;
+      hum.type = 'triangle';
+      hum.frequency.setValueAtTime(195, t + 0.05);
+      hum.frequency.exponentialRampToValueAtTime(32, t + 1.35);
+      hg.gain.setValueAtTime(0.28, t + 0.05);
+      hg.gain.exponentialRampToValueAtTime(0.0008, t + 1.45);
+      hum.connect(lp); lp.connect(hg); hg.connect(this.master);
+      hum.start(t + 0.05); hum.stop(t + 1.48);
+    } catch (_) {}
+  }
+
+  playPowerRestore() {
+    if (!this.ctx || !this.master) return;
+    try {
+      const t = this.ctx.currentTime;
+      const o = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      o.type = 'triangle';
+      o.frequency.setValueAtTime(48, t);
+      o.frequency.exponentialRampToValueAtTime(150, t + 0.65);
+      g.gain.setValueAtTime(0.001, t);
+      g.gain.linearRampToValueAtTime(0.24, t + 0.25);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.85);
+      o.connect(g); g.connect(this.master);
+      o.start(t); o.stop(t + 0.88);
+    } catch (_) {}
+  }
+
+  playMimicReveal() {
+    if (!this.ctx || !this.master) return;
+    try {
+      const t = this.ctx.currentTime;
+      // Chilling metallic horror sting + sub drop
+      const o1 = this.ctx.createOscillator();
+      const o2 = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      o1.type = 'sawtooth'; o2.type = 'square';
+      o1.frequency.setValueAtTime(680, t);
+      o1.frequency.exponentialRampToValueAtTime(140, t + 0.55);
+      o2.frequency.setValueAtTime(722, t); // Dissonant minor-2nd horror shriek!
+      o2.frequency.exponentialRampToValueAtTime(108, t + 0.55);
+      const bp = this.ctx.createBiquadFilter();
+      bp.type = 'bandpass'; bp.frequency.value = 950; bp.Q.value = 1.8;
+      g.gain.setValueAtTime(0.32, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.62);
+      o1.connect(bp); o2.connect(bp); bp.connect(g); g.connect(this.master);
+      o1.start(t); o2.start(t); o1.stop(t + 0.65); o2.stop(t + 0.65);
+
+      // Deep chest-thump horror impact
+      const sub = this.ctx.createOscillator();
+      const sg = this.ctx.createGain();
+      sub.type = 'sine';
+      sub.frequency.setValueAtTime(92, t);
+      sub.frequency.exponentialRampToValueAtTime(26, t + 0.38);
+      sg.gain.setValueAtTime(0.55, t);
+      sg.gain.exponentialRampToValueAtTime(0.001, t + 0.42);
+      sub.connect(sg); sg.connect(this.master);
+      sub.start(t); sub.stop(t + 0.44);
+    } catch (_) {}
+  }
+
+  playGhostBusWhisper() {
+    if (!this.ctx || !this.noiseBuffer || !this.master) return;
+    try {
+      const t = this.ctx.currentTime;
+      const src = this.ctx.createBufferSource();
+      src.buffer = this.noiseBuffer;
+      const bp = this.ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.setValueAtTime(320, t);
+      bp.frequency.linearRampToValueAtTime(920, t + 0.6);
+      bp.frequency.exponentialRampToValueAtTime(240, t + 1.5);
+      bp.Q.value = 5.5;
+      const g = this.ctx.createGain();
+      g.gain.setValueAtTime(0.001, t);
+      g.gain.linearRampToValueAtTime(0.18, t + 0.5);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 1.6);
+      src.connect(bp); bp.connect(g); g.connect(this.master);
+      src.start(t); src.stop(t + 1.65);
+    } catch (_) {}
   }
 
   playClick() {

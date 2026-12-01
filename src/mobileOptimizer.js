@@ -54,7 +54,7 @@ export class MobilePerformanceEngine {
     if (!oldMat || !oldMat.isMeshStandardMaterial) return oldMat;
     if (this._matCache.has(oldMat)) return this._matCache.get(oldMat);
 
-    const isGlossy = (oldMat.metalness >= 0.45) || (oldMat.roughness < 0.40);
+    const isGlossy = (oldMat.metalness >= 0.45) || (oldMat.roughness < 0.40) || !!oldMat.transparent;
     let nextMat;
     if (isGlossy) {
       nextMat = new THREE.MeshPhongMaterial({
@@ -93,7 +93,7 @@ export class MobilePerformanceEngine {
   }
 
   // Call ONCE right after the entire world, vehicles, traffic & NPCs have been built!
-  bakeScene({ traffic, citizens, livingCity, cityDensity, downtown, interiors, completeExp, pickups, worldRefs }) {
+  bakeScene({ traffic, citizens, livingCity, cityDensity, downtown, interiors, completeExp, horrorAtmo, storyDrama, pickups, worldRefs }) {
     // Register all animated/dynamic roots so they are NEVER frozen or wrongly culled!
     if (traffic?.cars) for (const c of traffic.cars) this._dynamicRoots.add(c.mesh);
     if (citizens?.citizens) for (const c of citizens.citizens) if (c.rig?.root) this._dynamicRoots.add(c.rig.root);
@@ -104,6 +104,11 @@ export class MobilePerformanceEngine {
     if (cityDensity?.pedestrians) for (const p of cityDensity.pedestrians) this._dynamicRoots.add(p.root);
     if (cityDensity?.aviationBeacons) for (const b of cityDensity.aviationBeacons) this._dynamicRoots.add(b.mesh);
     if (cityDensity?.eventVisual?.grp) this._dynamicRoots.add(cityDensity.eventVisual.grp);
+    if (horrorAtmo?.ghostBus?.root) this._dynamicRoots.add(horrorAtmo.ghostBus.root);
+    if (horrorAtmo?.mimicDecoys) for (const d of horrorAtmo.mimicDecoys) this._dynamicRoots.add(d.root);
+    if (horrorAtmo?.abandonedCars) for (const a of horrorAtmo.abandonedCars) this._dynamicRoots.add(a.root);
+    if (horrorAtmo?.kushSigils) for (const s of horrorAtmo.kushSigils) this._dynamicRoots.add(s.root);
+    if (storyDrama?.campGroup) this._dynamicRoots.add(storyDrama.campGroup);
     if (downtown?.boats) for (const b of downtown.boats) this._dynamicRoots.add(b.mesh);
     if (downtown?.fountainJets) for (const j of downtown.fountainJets) this._dynamicRoots.add(j);
     if (interiors?.interiors) for (const it of interiors.interiors) if (it.ringMesh) this._dynamicRoots.add(it.ringMesh);
@@ -200,7 +205,7 @@ export class MobilePerformanceEngine {
   }
 
   // Call every frame inside animate() — throttled internally to run every 180ms!
-  update(elapsed, focusPos, { flashlight, headlight, fxLight, worldRefs, isNight = false }) {
+  update(elapsed, focusPos, { flashlight, headlight, fxLight, worldRefs, isNight = false, blackoutActive = false }) {
     // 1. Toggle zero-intensity dynamic lights off so mobile shaders skip inactive lights
     if (flashlight) flashlight.visible = flashlight.intensity > 0.01;
     if (headlight) headlight.visible = headlight.intensity > 0.01;
@@ -245,7 +250,7 @@ export class MobilePerformanceEngine {
       for (let i = 0; i < worldRefs.allLamps.length; i++) {
         const bulb = worldRefs.allLamps[i].bulb;
         if (!bulb) continue;
-        if (!isNight) {
+        if (!isNight || blackoutActive) {
           bulb.visible = false;
         } else {
           const dx = fx - bulb.position.x;

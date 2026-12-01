@@ -354,7 +354,7 @@ const MAP_ROAD_RIBBONS = [
 
 export function drawFullCityMap(canvas, {
   playerPos, playerYaw, friendPos, allFriends = [], vehicles, objectivePos, customWaypoint = null,
-  physics, monsters, activities = null, interiors = null, gpsRoute = null, view = null, cursorWorld = null, worldEventPos = null
+  physics, monsters, activities = null, interiors = null, gpsRoute = null, view = null, cursorWorld = null, worldEventPos = null, ghostBusPos = null
 }) {
   const ctx = canvas.getContext('2d');
   const W = canvas.width;
@@ -506,6 +506,12 @@ export function drawFullCityMap(canvas, {
     ctx.fillStyle = '#fde047';
     ctx.beginPath(); ctx.moveTo(ex, ey - 5); ctx.lineTo(ex + 5, ey); ctx.lineTo(ex, ey + 5); ctx.lineTo(ex - 5, ey); ctx.closePath(); ctx.fill();
   }
+  if (ghostBusPos) {
+    const gx = toX(ghostBusPos.x), gy = toY(ghostBusPos.z);
+    ctx.strokeStyle = '#7dd3fc'; ctx.lineWidth = 2.4;
+    ctx.beginPath(); ctx.arc(gx, gy, 9.5, 0, Math.PI * 2); ctx.stroke();
+    ctx.fillStyle = '#e0f2fe'; ctx.fillRect(gx - 3.5, gy - 3.5, 7, 7);
+  }
   for (const v of vehicles) {
     const vx = toX(v.mesh.position.x), vy = toY(v.mesh.position.z);
     ctx.fillStyle = v.kind === 'gt' ? '#f472b6' : (v.kind === 'cruiser' ? '#38bdf8' : '#fde047');
@@ -577,7 +583,7 @@ export function drawFullCityMap(canvas, {
 export function drawGtaMinimap(canvas, {
   playerPos, playerYaw, physics, safeHousePos, vehicles, monsters,
   objectivePos, customWaypoint, airdropPos, allFriends = [], interiors = null,
-  gpsRoute = null, timeShiftActive = false, worldEventPos = null
+  gpsRoute = null, timeShiftActive = false, worldEventPos = null, ghostBusPos = null, mimicDots = []
 }) {
   const ctx = canvas.getContext('2d');
   const W = canvas.width;
@@ -661,6 +667,8 @@ export function drawGtaMinimap(canvas, {
   for (const fp of allFriends) clampBlip(fp.pos.x, fp.pos.z, '#4ade80', 3.6, true, true);
   if (airdropPos) clampBlip(airdropPos.x, airdropPos.z, '#facc15', 3.8, true);
   if (worldEventPos) clampBlip(worldEventPos.x, worldEventPos.z, '#fb923c', 4.4, true, true);
+  if (ghostBusPos) clampBlip(ghostBusPos.x, ghostBusPos.z, '#7dd3fc', 4.2, true, true);
+  for (const md of mimicDots) clampBlip(md.x, md.z, '#4ade80', 3.4, false, false);
   if (objectivePos) clampBlip(objectivePos.x, objectivePos.z, '#38bdf8', 4.2, true, true);
   if (customWaypoint) clampBlip(customWaypoint.x, customWaypoint.z, '#e879f9', 4.6, true, true);
 

@@ -48,7 +48,7 @@ export class TrafficManager {
         rimMat:  new THREE.MeshStandardMaterial({ color: 0xcbd5e1, metalness: 0.9, roughness: 0.2 }),
         hlMat:   new THREE.MeshBasicMaterial({ color: 0xf8fafc }),
         tlMat:   new THREE.MeshBasicMaterial({ color: 0xef4444 }),
-        shadMat: shadMat
+        shadMat: new THREE.MeshBasicMaterial({ map: createContactShadowTexture(), transparent: true, opacity: 0.68, depthWrite: false })
       };
     }
     const { glass, dark, tireMat, rimMat, hlMat, tlMat, shadMat } = this._sharedMats;
@@ -144,7 +144,7 @@ export class TrafficManager {
     const tsL = kind === 'minibus' ? 6.2 : (kind === 'amjad' ? 4.6 : 5.4);
     const tShad = new THREE.Mesh(
       new THREE.PlaneGeometry(tsW, tsL),
-      new THREE.MeshBasicMaterial({ map: createContactShadowTexture(), transparent: true, opacity: 0.68, depthWrite: false })
+      shadMat
     );
     tShad.rotation.x = -Math.PI / 2;
     tShad.position.y = 0.04;

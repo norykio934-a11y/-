@@ -19,6 +19,7 @@
   <canvas id="game-canvas"></canvas>
   <div id="fx-overlay"></div>
   <div id="timeshift-overlay"></div>
+  <div id="horror-static-overlay"></div>
   <div id="sleep-overlay">
     <div class="sleep-content">
       <div class="sleep-title" id="sleep-title">جاري الراحة في المنزل الآمن...</div>
@@ -61,6 +62,7 @@
       <div id="activity-pill" style="display:none;"></div>
       <div id="pursuit-pill" style="display:none;"></div>
       <div id="event-pill" style="display:none;"></div>
+      <div id="horror-pill" style="display:none;"></div>
       <div id="charge-wrap">
         <div class="charge-lbl">شحن محطة إرسال جزيرة توتي — <b id="charge-pct">0%</b></div>
         <div class="boss-track"><div id="charge-fill"></div></div>
@@ -189,6 +191,9 @@
         <div class="mis-section-title">المهمة الرئيسية الحالية</div>
         <div id="main-mission-card" class="active-mis-card"></div>
 
+        <div class="mis-section-title">القرارات المصيرية (3 نهايات) وإذاعة صوت المقرن 104 FM</div>
+        <div id="story-drama-card" class="active-mis-card"></div>
+
         <div class="mis-section-title">نشاطات العالم المفتوح (سباقات، تاكسي، عقود صيد، إنزال جوي)</div>
         <div id="activities-grid" class="shop-grid" style="grid-template-columns:repeat(2,1fr);margin-bottom:10px;"></div>
 
@@ -219,6 +224,7 @@
               <button class="q-btn" id="time-sunset-btn" type="button">🌇 غروب (17:45)</button>
               <button class="q-btn" id="time-night-btn" type="button">🌃 ليل مضيء (21:00)</button>
             </div>
+            <button class="hud-btn alt" id="btn-trigger-blackout" type="button" style="width:100%;margin-top:8px;border:1px solid rgba(239,68,68,0.5);color:#fca5a5;">⚡ تجربة انقطاع الكهرباء والرعب (00:00)</button>
             <div class="mis-section-title" style="margin-top:14px;">خيارات اللعب والصوت</div>
             <div class="gta-set-btns">
               <button class="hud-btn alt" id="cam-hud-btn" type="button">تبديل المنظور (1st / 3rd)</button>
@@ -253,6 +259,17 @@
   <div id="mission-modal" style="display:none;"><button id="close-mission-modal" type="button"></button></div>
   <div id="shop-modal" style="display:none;"><button id="close-shop-btn" type="button"></button></div>
   <div id="map-modal" style="display:none;"><button id="close-map-modal" type="button"></button></div>
+
+  <!-- V35 Pivotal Story Decision Modal (3 Decisions -> 3 Distinct Endings!) -->
+  <div id="decision-modal" style="display:none;">
+    <div class="dec-card">
+      <div class="badge" id="dec-badge">قرار مصيري (1/3)</div>
+      <h2 class="dec-title" id="dec-title">اختر مصير الخرطوم</h2>
+      <p class="dec-desc" id="dec-desc"></p>
+      <div class="dec-options" id="dec-options"></div>
+      <div class="dec-hint">الكيبورد: اضغط [1 / 2 / 3] أو انقر • ذراع البليستيشن: الأسهم + ✕ للتأكيد</div>
+    </div>
+  </div>
 
   <!-- Story Cassette Modal -->
   <div id="note-modal">
@@ -326,21 +343,47 @@
     </div>
   </div>
 
-  <!-- Mobile Landscape Touch Controls (Clean Vector Style) -->
+  <!-- Mobile Landscape Pro Ergonomic Touch Controls (Zero Crowding — Thumb-Arc + Bottom Utility Dock) -->
   <div id="touch-controls">
     <div id="look-zone"></div>
-    <div id="joy-zone"><div id="joy-knob"></div></div>
+    <div id="joy-zone">
+      <div class="joy-ring-inner"></div>
+      <div id="joy-knob"></div>
+    </div>
+
+    <!-- Floating Center-Low Contextual Interact CTA (Appears only near cars/doors/pickups!) -->
+    <button class="t-interact-cta" id="t-interact" type="button">تفاعل</button>
+
+    <!-- Spacious Bottom-Center Tactical Utility Dock (Keeps right thumb 100% uncluttered!) -->
+    <div class="mob-util-dock" dir="rtl">
+      <button class="u-btn" id="t-swap" type="button">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M17 3l4 4-4 4M3 7h18M7 21l-4-4 4-4M21 17H3"/></svg>
+        <span>سلاح</span>
+      </button>
+      <button class="u-btn u-heal" id="t-heal" type="button">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M12 5v14M5 12h14"/></svg>
+        <span>إسعاف</span>
+      </button>
+      <button class="u-btn u-nade" id="t-nade" type="button">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="14" r="6"/><path d="M12 8V5m0 0h3m-3 0l-2-2"/></svg>
+        <span>قنبلة</span>
+      </button>
+      <button class="u-btn u-ts" id="t-ts" type="button">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+        <span>الزمن</span>
+      </button>
+      <button class="u-btn u-cam" id="t-cam" type="button">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg>
+        <span>منظور</span>
+      </button>
+    </div>
+
+    <!-- Spacious Right-Thumb Combat Arc (ONLY 5 core combat triggers with 20px+ spacing!) -->
     <div class="shoot-cluster">
-      <button class="t-btn" id="t-interact" type="button">تفاعل</button>
-      <button class="t-btn" id="t-nade" type="button">قنبلة</button>
+      <button class="t-btn" id="t-dash" type="button">مراوغة</button>
+      <button class="t-btn" id="t-jump" type="button">قفز</button>
       <button class="t-btn" id="t-ads" type="button">منظار</button>
       <button class="t-btn" id="t-reload" type="button">تعمير</button>
-      <button class="t-btn" id="t-swap" type="button">سلاح</button>
-      <button class="t-btn" id="t-heal" type="button">إسعاف</button>
-      <button class="t-btn" id="t-ts" type="button">الزمن</button>
-      <button class="t-btn" id="t-cam" type="button">منظور</button>
-      <button class="t-btn" id="t-jump" type="button">قفز</button>
-      <button class="t-btn" id="t-dash" type="button">مراوغة</button>
       <button class="t-btn" id="t-fire" type="button">إطلاق</button>
     </div>
   </div>
@@ -354,11 +397,13 @@
       </div>
       <div class="veh-speed"><b id="veh-kmh">0</b> <small>KM/H</small></div>
       <div class="veh-actions-row">
-        <button class="hud-btn alt" id="btn-car-radio" type="button">تبديل الراديو [J]</button>
-        <button class="hud-btn" id="btn-to-bed" type="button">صندوق البوكس [U]</button>
-        <button class="hud-btn alt" id="btn-start-taxi" type="button">🚕 توصيلة تاكسي</button>
+        <button class="hud-btn" id="btn-car-cockpit" type="button">منظور داخلي [P]</button>
+        <button class="hud-btn alt" id="btn-car-doors" type="button">الأبواب [O]</button>
+        <button class="hud-btn alt" id="btn-car-radio" type="button">راديو [J]</button>
+        <button class="hud-btn" id="btn-to-bed" type="button">الصندوق [U]</button>
+        <button class="hud-btn alt" id="btn-start-taxi" type="button">🚕 تاكسي</button>
       </div>
-      <div class="veh-hint">[W/S أو R2/L2] سرعة/فرملة • [Space/□] دريفت • [H/L3] بوري • [E/△] نزول</div>
+      <div class="veh-hint">[P/Select] منظور داخلي • [O] فتح الأبواب • [Space/□] دريفت • [H/L3] بوري • [E/△] نزول</div>
     </div>
   </div>
 
@@ -414,6 +459,11 @@
     <div class="horror-scanlines"></div>
     <div class="horror-mist"></div>
 
+    <button class="horror-music-btn" id="menu-music-btn" type="button" title="تشغيل / كتم موسيقى الرعب">
+      <span id="menu-music-ico">🔊</span>
+      <span id="menu-music-lbl">موسيقى الواجهة</span>
+    </button>
+
     <div class="horror-stage">
       <div class="horror-rail">
         <div class="horror-live-tag">
@@ -452,7 +502,7 @@
         <div class="horror-footer">
           <span>ECHOES: KHARTOUM 00:00</span>
           <span>•</span>
-          <span>V31</span>
+          <span>V35</span>
         </div>
       </div>
     </div>

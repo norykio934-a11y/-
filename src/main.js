@@ -39,6 +39,8 @@ import { KhartoumCompleteExpansion } from './khartoumCompleteExpansion.js';
 import { DowntownKhartoumManager } from './downtownKhartoum.js';
 import { CityDensityAndNightManager } from './cityDensityAndNight.js';
 import { MobilePerformanceEngine } from './mobileOptimizer.js';
+import { HorrorAtmosphereManager } from './horrorAtmosphere.js';
+import { StoryDramaManager } from './storyDrama.js';
 
 // ==================== PWA SERVICE WORKER & INSTALL ====================
 let deferredInstallPrompt = null;
@@ -135,7 +137,8 @@ function saveStoryProgress() {
       hasSniper: weapons.sniper.owned,
       hasJabana: perks.hasJabana,
       hasShai: perks.hasShai,
-      notes: state.notes
+      notes: state.notes,
+      drama: storyDrama.getSaveData()
     }));
   } catch (_) {}
 }
@@ -1161,6 +1164,87 @@ const cityDensity = new CityDensityAndNightManager(scene, physics, textures, mon
   }
 });
 
+const horrorAtmo = new HorrorAtmosphereManager(scene, physics, textures, monsters, audio, isTouch, {
+  addCash: (amt, reason) => addCash(amt, reason),
+  addXp: (amt) => activities.addXp(amt),
+  showToast: (txt, col) => showToast(txt, col),
+  showSub: (sp, tx, dur, radio) => showSub(sp, tx, dur, radio),
+  flashScreen: (rgba) => flashScreen(rgba),
+  isAuthHost: () => (!coop.connected || coop.isHost),
+  onMonstersChanged: () => { if (coop.connected && coop.isHost) coop.sendMonstersSnapshot(monsters.serializeSnapshot()); },
+  onTimeBoost: () => { timeShift.energy = 100; updateHUD(); },
+  onSupplyDrop: () => {
+    weapons.akm.reserve += 60; weapons.mp5.reserve += 80; weapons.shotgun.reserve += 16; weapons.pkm.reserve += 75; weapons.sniper.reserve += 10;
+    state.nades += 2; state.meds += 1;
+    updateHUD();
+  }
+});
+
+const storyDrama = new StoryDramaManager(scene, physics, textures, safeHouse, audio, carRadio, isTouch, {
+  addCash: (amt, reason) => addCash(amt, reason),
+  addXp: (amt) => activities.addXp(amt),
+  showToast: (txt, col) => showToast(txt, col),
+  showSub: (sp, tx, dur, radio) => showSub(sp, tx, dur, radio),
+  onModalToggle: (opened) => {
+    if (opened) {
+      mouseDown = false; mouseAds = false; touchAds = false; touchFiring = false; state.ads = false;
+      document.exitPointerLock?.();
+    } else if (!isTouch && !gamepad.connected && phase === 'play' && !gtaPauseOpen) {
+      canvas.requestPointerLock?.();
+    }
+  },
+  onCampHeal: () => {
+    state.hp = state.maxHp;
+    state.meds = Math.min(9, state.meds + 1);
+    audio.play('perk_drink', { volume: 0.8 });
+    showToast('د. سلمى: تم علاجك 100% + حقيبة إسعاف مجانية!', '#86efac');
+    updateHUD();
+  },
+  onCampAmmo: () => {
+    state.armor = state.maxArmor;
+    weapons.akm.reserve += 60; weapons.mp5.reserve += 60; weapons.shotgun.reserve += 12; weapons.pkm.reserve += 50; weapons.sniper.reserve += 8;
+    state.nades = Math.min(6, state.nades + 1);
+    audio.play('reload', { volume: 0.85 });
+    showToast('المهندس سالم: تم ترميم درعك 100% وتعبئة الذخيرة مجاناً!', '#7dd3fc');
+    updateHUD();
+  },
+  onCampJabana: () => {
+    state.hp = Math.min(state.maxHp, state.hp + 35);
+    timeShift.energy = Math.min(100, timeShift.energy + 45);
+    audio.play('perk_drink', { volume: 0.78 });
+    showToast('العم محجوب: فنجان جبنة الحوش أعاد نشاطك وطاقة الزمن!', '#fde047');
+    updateHUD();
+  },
+  onDecisionEffect: (decId, opt) => {
+    if (decId === 'radar_signal') {
+      if (opt.key === 'civilians') {
+        addCash(250, 'قرار مصيري: إنقاذ المدنيين وإنذار الأحياء');
+        state.maxHp += 30; state.hp = state.maxHp;
+      } else {
+        state.dmgMult += 0.30;
+        showToast('تم تركيز الموجة: +30% ضرر دائم لجميع الأسلحة!', '#fca5a5');
+      }
+    } else if (decId === 'soba_power') {
+      if (opt.key === 'homes') {
+        state.hp = state.maxHp; state.armor = state.maxArmor;
+        showToast('أنرت مستشفى شرق النيل ومنزلك الآمن — انخفضت القطوعات الليلية!', '#86efac');
+      } else {
+        timeShift.energy = 100;
+        addCash(400, 'قرار مصيري: توجيه طاقة سوبا لبوابة كوش');
+      }
+    } else if (decId === 'mugran_fate') {
+      if (opt.key === 'sacrifice') {
+        state.armor = state.maxArmor;
+        weapons.akm.reserve += 120; weapons.pkm.reserve += 120; weapons.sniper.reserve += 15;
+      } else if (opt.key === 'kush_secret') {
+        timeShift.energy = 100;
+      }
+    }
+    saveStoryProgress();
+    updateHUD();
+  }
+});
+
 const activities = new ActivitiesManager(scene, textures, physics, monsters, audio, {
   addCash: (amt, reason) => addCash(amt, reason),
   showToast: (txt, col) => showToast(txt, col),
@@ -1393,6 +1477,7 @@ function redrawOpenMap() {
     activities,
     interiors,
     worldEventPos: cityDensity.getActiveEventPos(),
+    ghostBusPos: horrorAtmo.getGhostBusPos(),
     gpsRoute: route,
     view: gtaMapView,
     cursorWorld: gtaMapCursor.active ? gtaMapCursor : null
@@ -1758,8 +1843,19 @@ function advanceToMission(newMission, broadcast = true, silentResume = false, co
     for (const p of pickups) if (p.type === 'fuel') { p.collected = true; p.mesh.visible = false; }
   }
   if (newMission >= 3 && uniDecoderItem) { uniDecoderItem.collected = true; uniDecoderItem.mesh.visible = false; }
+  if (newMission >= 4) storyDrama.markSurvivorRescued('salem');
   if (newMission >= 5) {
     for (const p of pickups) if (p.type === 'intel') { p.collected = true; p.mesh.visible = false; }
+  }
+  if (newMission >= 6) storyDrama.markSurvivorRescued('salma');
+  if (!silentResume && gameMode === 'story') {
+    if (newMission === 7 && !storyDrama.decisions.radar_signal) {
+      setTimeout(() => { if (phase === 'play') storyDrama.openDecisionModal('radar_signal'); }, 2200);
+    } else if (newMission === 11 && !storyDrama.decisions.soba_power) {
+      setTimeout(() => { if (phase === 'play') storyDrama.openDecisionModal('soba_power'); }, 2200);
+    } else if (newMission === 15 && !storyDrama.decisions.mugran_fate) {
+      setTimeout(() => { if (phase === 'play') storyDrama.openDecisionModal('mugran_fate'); }, 1800);
+    }
   }
 
   const isAuthHost = !coop.connected || coop.isHost;
@@ -2101,6 +2197,36 @@ function renderMissionModal() {
     });
   }
 
+  const dramaCard = document.getElementById('story-drama-card');
+  if (dramaCard) {
+    const sigCount = horrorAtmo.kushSigils.filter((s) => s.collected).length;
+    const decLabels = [
+      ['radar_signal', '1. تردد الإرسال', storyDrama.decisions.radar_signal === 'civilians' ? 'إنقاذ المدنيين' : (storyDrama.decisions.radar_signal === 'weaponize' ? 'إضعاف الصدع' : 'لم يُحسم')],
+      ['soba_power',   '2. كهرباء سوبا',  storyDrama.decisions.soba_power === 'homes' ? 'إنارة الأحياء والمستشفى' : (storyDrama.decisions.soba_power === 'rift' ? 'بوابة كوش' : 'لم يُحسم')],
+      ['mugran_fate',  '3. مصير المقرن',  storyDrama.decisions.mugran_fate === 'dawn' ? 'الفجر الحقيقي' : (storyDrama.decisions.mugran_fate === 'sacrifice' ? 'التضحية' : (storyDrama.decisions.mugran_fate === 'kush_secret' ? 'السر الكوشي' : 'لم يُحسم'))]
+    ];
+    const nextPending = decLabels.find(([id]) => !storyDrama.decisions[id]);
+    dramaCard.innerHTML = `
+      <div class="am-title">${storyDrama.getEndingSummaryText(sigCount)}</div>
+      <div class="am-desc">📻 إذاعة «صوت المقرن 104 FM»: سمعت <b>${storyDrama.radio104Stage}/6</b> بثوث • الأختام الكوشية المخفية [T]: <b>${sigCount}/5</b> • سكان الحوش: <b>${1 + (storyDrama.salemInCamp ? 1 : 0) + (storyDrama.salmaInCamp ? 1 : 0)}/3</b></div>
+      <div class="am-desc" style="margin-top:4px;color:#fde68a;">${decLabels.map((d) => `${d[1]}: <b>${d[2]}</b>`).join(' &nbsp;|&nbsp; ')}</div>
+      <div class="drama-row">
+        <button class="hud-btn alt" id="btn-play-104" type="button">📻 استماع لبث 104 FM التالي</button>
+        ${nextPending ? `<button class="hud-btn" id="btn-open-next-dec" type="button">⚖️ حسم ${nextPending[1]} الآن</button>` : '<span style="color:#4ade80;font-size:0.75rem;font-weight:800;">✓ تم حسم جميع القرارات المصيرية</span>'}
+      </div>
+    `;
+    const b104 = document.getElementById('btn-play-104');
+    if (b104) b104.onclick = () => {
+      closeGtaPause();
+      if (!storyDrama.playNext104Episode(false)) showToast('استمعت لجميع بثوث إذاعة 104 FM الستة!', '#7dd3fc');
+    };
+    const bDec = document.getElementById('btn-open-next-dec');
+    if (bDec && nextPending) bDec.onclick = () => {
+      closeGtaPause();
+      storyDrama.openDecisionModal(nextPending[0]);
+    };
+  }
+
   const sideGrid = document.getElementById('side-missions-grid');
   sideGrid.innerHTML = '';
   SIDE_MISSIONS.forEach((sm) => {
@@ -2321,6 +2447,8 @@ function startDawnCutscene(broadcast = true) {
   const apC = document.getElementById('activity-pill'); if (apC) apC.style.display = 'none';
   const ppC = document.getElementById('pursuit-pill'); if (ppC) ppC.style.display = 'none';
   const epC = document.getElementById('event-pill'); if (epC) epC.style.display = 'none';
+  const hpC = document.getElementById('horror-pill'); if (hpC) hpC.style.display = 'none';
+  audio.setHorrorStatic?.(0);
   weaponRig.visible = false;
   playerAvatar.root.visible = false;
 
@@ -2331,8 +2459,42 @@ function startDawnCutscene(broadcast = true) {
 }
 
 // ==================== CAMERA PERSPECTIVE & VEHICLES ====================
+function syncVehicleHudButtons() {
+  const cBtn = document.getElementById('btn-car-cockpit');
+  if (cBtn) {
+    cBtn.classList.toggle('cockpit-on', vehicles.cockpitMode);
+    cBtn.textContent = vehicles.cockpitMode ? 'منظور خارجي [P]' : 'منظور داخلي [P]';
+  }
+  const dBtn = document.getElementById('btn-car-doors');
+  if (dBtn) {
+    const v = vehicles.activeVehicle;
+    const open = !!(v && (v.doorOpenL || v.doorOpenR));
+    dBtn.classList.toggle('doors-on', open);
+    dBtn.style.display = (v && (v.doorPivotL || v.doorPivotR)) ? 'inline-block' : 'none';
+    dBtn.textContent = open ? 'إغلاق الأبواب [O]' : 'فتح الأبواب [O]';
+  }
+}
+
+function toggleVehicleDoorsAction() {
+  const target = vehicles.activeVehicle || vehicles.findNearest(state.pos, 5.2);
+  if (!target) return;
+  if (!target.doorPivotL && !target.doorPivotR) {
+    showToast('الركشة مفتوحة الجوانب بدون أبواب', '#cbd5e1');
+    return;
+  }
+  const opened = vehicles.toggleDoors(target);
+  syncVehicleHudButtons();
+  showToast(opened ? `تم فتح أبواب ${target.name}` : `تم إغلاق أبواب ${target.name}`, '#fde047');
+}
+
 function toggleCameraPerspective() {
-  if (vehicles.activeVehicle) return;
+  if (vehicles.activeVehicle) {
+    const inside = vehicles.toggleCockpitView();
+    state.driveCamOffset = 0;
+    syncVehicleHudButtons();
+    showToast(inside ? 'منظور القيادة الداخلي (خلف الدركسون)' : 'منظور القيادة الخارجي', '#7dd3fc');
+    return;
+  }
   state.thirdPerson = !state.thirdPerson;
   audio.playClick();
   const btn = document.getElementById('cam-hud-btn');
@@ -2479,6 +2641,8 @@ function switchDriverAndBed() {
   }
 }
 
+document.getElementById('btn-car-cockpit').onclick = () => toggleCameraPerspective();
+document.getElementById('btn-car-doors').onclick = () => toggleVehicleDoorsAction();
 document.getElementById('btn-car-radio').onclick = () => {
   const st = carRadio.nextStation();
   document.getElementById('veh-radio-lbl').textContent = st.name;
@@ -2509,7 +2673,8 @@ function enterVehicle(v) {
   document.getElementById('btn-to-bed').style.display = v.kind === 'hilux' ? 'inline-block' : 'none';
   carRadio.start();
   document.getElementById('veh-radio-lbl').textContent = carRadio.getStationName();
-  showToast(`ركبت ${v.name} — اضغط [J] لتغيير محطة الراديو`, '#e5c37e');
+  syncVehicleHudButtons();
+  showToast(`ركبت ${v.name} — [P] منظور داخلي • [O] الأبواب • [J] راديو`, '#e5c37e');
 }
 
 function exitActiveVehicle() {
@@ -3153,6 +3318,11 @@ function checkInteractables() {
       else if (houseAct.type === 'house_gen') lbl = safeHouse.generatorFueled ? 'مولّد المنزل يعمل بكفاءة' : `تزويد المولّد بالوقود (${state.fuelCans}/2 جالون)`;
       activeAction = { kind: 'house', ref: houseAct, label: lbl };
     }
+    // 2b. Check Living Safe House Survivors (Uncle Mahgoub, Eng. Salem, Dr. Salma)
+    if (!activeAction) {
+      const campAct = storyDrama.findNearbyCampResident(state.pos);
+      if (campAct) activeAction = { kind: 'camp_resident', ref: campAct.resident, label: campAct.label };
+    }
     // 3. Check Street NPCs & Rescue Target Salem
     if (!activeAction) {
       const npcAct = citizens.findNearbyInteractable(state.pos, 4.0);
@@ -3304,6 +3474,8 @@ function handleContextInteract() {
         showToast(`تحتاج إلى جالوني وقود من السوق العربي (معك ${state.fuelCans}/2)`, '#facc15');
       }
     }
+  } else if (activeAction.kind === 'camp_resident') {
+    storyDrama.interactWithResident(activeAction.ref, weather.isNight(), weather.mode);
   } else if (activeAction.kind === 'npc') {
     const act = activeAction.ref;
     if (act.type === 'npc_rescue') {
@@ -3571,6 +3743,8 @@ function updateDriving(dt, elapsed, pad) {
     if (Math.abs(pad.moveX) > 0.05) steer = pad.moveX;
     if (pad.handbrakeHeld) handbrake = true;
     if (pad.crouch) vehicles.honk();
+    if (pad.camToggle) toggleCameraPerspective();
+    if (pad.dpadRight) toggleVehicleDoorsAction();
     if (pad.timeshift) timeShift.toggle();
     if (pad.lookX !== 0) state.driveCamOffset -= pad.lookX * 1.9 * dt;
     else state.driveCamOffset = THREE.MathUtils.lerp(state.driveCamOffset, 0, dt * 3.5);
@@ -3984,6 +4158,8 @@ function drawMinimap(elapsed) {
     allFriends: coop.connected ? coop.getAllFriendPositions() : [],
     interiors,
     worldEventPos: cityDensity.getActiveEventPos(),
+    ghostBusPos: horrorAtmo.getGhostBusPos(),
+    mimicDots: horrorAtmo.getDisguisedMimicDots(),
     gpsRoute: activeGpsRoute,
     timeShiftActive: timeShift.active
   });
@@ -4018,6 +4194,7 @@ function startGame(mode = 'story', enableSplit = false) {
   } else {
     player2.disable();
   }
+  audio.stopMenuHorrorMusic();
   audio.init();
   document.getElementById('start-screen').style.display = 'none';
   const mmEl = document.getElementById('modes-modal'); if (mmEl) mmEl.style.display = 'none';
@@ -4029,6 +4206,7 @@ function startGame(mode = 'story', enableSplit = false) {
 
   phase = 'play';
   weaponRig.visible = !state.thirdPerson;
+  storyDrama.resetForMode(gameMode, state.mission);
 
   if (gameMode === 'freeroam') {
     weather.setTime(15.2);
@@ -4113,6 +4291,8 @@ function triggerEnd(win) {
   const apE = document.getElementById('activity-pill'); if (apE) apE.style.display = 'none';
   const ppE = document.getElementById('pursuit-pill'); if (ppE) ppE.style.display = 'none';
   const epE = document.getElementById('event-pill'); if (epE) epE.style.display = 'none';
+  const hpE = document.getElementById('horror-pill'); if (hpE) hpE.style.display = 'none';
+  audio.setHorrorStatic?.(0);
   document.getElementById('note-modal').style.display = 'none';
   document.getElementById('end-screen').style.display = 'flex';
 
@@ -4123,7 +4303,10 @@ function triggerEnd(win) {
   } else {
     const ending = buildEndingContent({
       win, isOnline: coop.isOnline, kills: state.kills, cash: state.cash,
-      friendKills: coop.getTotalFriendKills(), cassettesFound: state.notes
+      friendKills: coop.getTotalFriendKills(), cassettesFound: state.notes,
+      decisions: storyDrama.decisions,
+      radio104Stage: storyDrama.radio104Stage,
+      sigilsCollected: horrorAtmo.kushSigils.filter((s) => s.collected).length
     });
     document.getElementById('end-badge').textContent = ending.badge;
     document.getElementById('end-title').textContent = ending.title;
@@ -4151,6 +4334,7 @@ document.getElementById('btn-resume').onclick = () => {
       safeHouse.setHouseLevel(sv.houseLevel);
       if (sv.houseLevel >= 4) state.maxArmor = 150;
     }
+    if (sv.drama) storyDrama.loadSaveData(sv.drama);
     advanceToMission(sv.mission, false, true);
     showToast(`تم استئناف القصة من المهمة ${sv.mission}/15`, '#86efac');
   }
@@ -4164,6 +4348,35 @@ if (modesModalEl) modesModalEl.addEventListener('click', (e) => { if (e.target =
 document.getElementById('btn-open-options').onclick = () => { audio.playClick(); if (menuOptModalEl) menuOptModalEl.style.display = 'flex'; };
 document.getElementById('close-options-modal').onclick = () => { audio.playClick(); if (menuOptModalEl) menuOptModalEl.style.display = 'none'; };
 if (menuOptModalEl) menuOptModalEl.addEventListener('click', (e) => { if (e.target === menuOptModalEl) menuOptModalEl.style.display = 'none'; });
+
+// V32 Start Screen Psychological Horror Music (Auto-starts on first touch/click/key or immediately!)
+const menuMusicBtn = document.getElementById('menu-music-btn');
+const syncMenuMusicUI = (playing) => {
+  if (!menuMusicBtn) return;
+  menuMusicBtn.classList.toggle('muted', !playing);
+  const ico = document.getElementById('menu-music-ico');
+  const lbl = document.getElementById('menu-music-lbl');
+  if (ico) ico.textContent = playing ? '🔊' : '🔇';
+  if (lbl) lbl.textContent = playing ? 'موسيقى الواجهة: تعمل' : 'موسيقى الواجهة: صامت';
+};
+const tryUnlockMenuMusic = async () => {
+  if (phase !== 'menu' || audio.menuMusicMuted || audio.menuMusic) return;
+  const ok = await audio.startMenuHorrorMusic();
+  if (ok) syncMenuMusicUI(true);
+};
+if (menuMusicBtn) {
+  menuMusicBtn.onclick = async (e) => {
+    e.stopPropagation();
+    const playing = await audio.toggleMenuHorrorMusic();
+    syncMenuMusicUI(playing);
+  };
+}
+['pointerdown', 'touchstart', 'keydown'].forEach((evt) => {
+  window.addEventListener(evt, () => {
+    if (phase === 'menu') tryUnlockMenuMusic();
+  }, { passive: true });
+});
+tryUnlockMenuMusic();
 
 document.getElementById('btn-freeroam').onclick = () => startGame('freeroam', false);
 document.getElementById('btn-play').onclick = () => { clearStorySave(); startGame('story'); };
@@ -4246,11 +4459,26 @@ document.getElementById('time-night-btn').onclick = () => {
   audio.playClick();
   showToast('تم ضبط الوقت إلى الليل المضيء (21:00) — استمتع بأضواء الخرطوم!', '#93c5fd');
 };
+document.getElementById('btn-trigger-blackout').onclick = () => {
+  weather.setTime(0.0);
+  state.flashOn = true;
+  if (coop.connected && coop.isHost) coop.sendTime(0.0);
+  closeGtaPause();
+  const focus = vehicles.activeVehicle ? vehicles.activeVehicle.mesh.position : state.pos;
+  horrorAtmo.triggerBlackout(focus, 26, cityDensity);
+};
 
 // PC Keyboard & Mouse
 window.addEventListener('keydown', (e) => {
   keys[e.code] = true;
   if (phase !== 'play' || padModalOpen || state.sleeping) return;
+  if (storyDrama.decisionOpen && storyDrama.activeDecision) {
+    const opts = storyDrama.activeDecision.options;
+    if (e.code === 'Digit1' && opts[0]) storyDrama.chooseDecisionOption(opts[0].key);
+    else if (e.code === 'Digit2' && opts[1]) storyDrama.chooseDecisionOption(opts[1].key);
+    else if (e.code === 'Digit3' && opts[2]) storyDrama.chooseDecisionOption(opts[2].key);
+    return;
+  }
   if (noteOpen) { if (e.code === 'KeyE' || e.code === 'Escape' || e.code === 'Space') closeLoreNote(); return; }
   if (e.code === 'Tab') { e.preventDefault(); toggleGtaPause('map'); return; }
   if (e.code === 'Escape') {
@@ -4264,6 +4492,7 @@ window.addEventListener('keydown', (e) => {
   if (gtaPauseOpen) return;
   if (e.code === 'KeyT') { timeShift.toggle(); return; }
   if (e.code === 'KeyP') { toggleCameraPerspective(); return; }
+  if (e.code === 'KeyO') { toggleVehicleDoorsAction(); return; }
   if (garageModalOpen) { if (e.code === 'Escape') toggleGarageModal(false); return; }
   if (e.code === 'KeyE') { handleContextInteract(); return; }
   if (e.code === 'KeyU' && (vehicles.activeVehicle || vehicles.gunnerVehicle)) { switchDriverAndBed(); return; }
@@ -4293,7 +4522,7 @@ window.addEventListener('keyup', (e) => { keys[e.code] = false; });
 
 canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 canvas.addEventListener('mousedown', (e) => {
-  if (phase !== 'play' || gtaPauseOpen || shopOpen || noteOpen || missionModalOpen || mapModalOpen || garageModalOpen || padModalOpen || state.sleeping || isTouch) return;
+  if (phase !== 'play' || storyDrama.decisionOpen || gtaPauseOpen || shopOpen || noteOpen || missionModalOpen || mapModalOpen || garageModalOpen || padModalOpen || state.sleeping || isTouch) return;
   if (document.pointerLockElement !== canvas) canvas.requestPointerLock?.();
   if (vehicles.activeVehicle) return;
   if (e.button === 0) { mouseDown = true; fireWeapon(); }
@@ -4304,7 +4533,7 @@ window.addEventListener('mouseup', (e) => {
   if (e.button === 2) { mouseAds = false; state.ads = touchAds; }
 });
 window.addEventListener('mousemove', (e) => {
-  if (document.pointerLockElement === canvas && phase === 'play' && !gtaPauseOpen && !shopOpen && !noteOpen && !missionModalOpen && !mapModalOpen && !garageModalOpen && !padModalOpen && !state.sleeping) {
+  if (document.pointerLockElement === canvas && phase === 'play' && !storyDrama.decisionOpen && !gtaPauseOpen && !shopOpen && !noteOpen && !missionModalOpen && !mapModalOpen && !garageModalOpen && !padModalOpen && !state.sleeping) {
     if (vehicles.activeVehicle) {
       state.driveCamOffset = THREE.MathUtils.clamp(state.driveCamOffset - e.movementX * 0.0025, -1.2, 1.2);
       return;
@@ -4389,7 +4618,7 @@ document.getElementById('dt-horn').onclick = () => vehicles.honk();
 // ==================== MAIN 60 FPS ANIMATION LOOP ====================
 initWorldEntities();
 const mobPerf = new MobilePerformanceEngine(scene, isTouch, { safeHouse, vehicles, skyDome, weaponRig, playerAvatar, monsters, coop, weather });
-mobPerf.bakeScene({ traffic, citizens, livingCity, cityDensity, downtown, interiors, completeExp, pickups, worldRefs });
+mobPerf.bakeScene({ traffic, citizens, livingCity, cityDensity, downtown, interiors, completeExp, horrorAtmo, storyDrama, pickups, worldRefs });
 const clock = new THREE.Clock();
 const MENU_FOCUS_POS = new THREE.Vector3(-12, 0, -210);
 let fpsF = 0;
@@ -4439,7 +4668,8 @@ function animate() {
     if (phase === 'menu' && pad.confirm) startGame('story');
     else if (phase === 'end' && pad.confirm) location.reload();
     else if (phase === 'play') {
-      if (state.sleeping && pad.back) cancelSleep();
+      if (storyDrama.decisionOpen) storyDrama.handleGamepadInDecision(pad);
+      else if (state.sleeping && pad.back) cancelSleep();
       else if (noteOpen && (pad.confirm || pad.back)) closeLoreNote();
       else if (garageModalOpen && pad.back) toggleGarageModal(false);
       else if (pad.startMenu) {
@@ -4534,7 +4764,7 @@ function animate() {
   completeExp.update(elapsed, phase === 'menu' ? MENU_FOCUS_POS : focusNow);
   downtown.update(elapsed, phase === 'menu' ? MENU_FOCUS_POS : focusNow, isNightNow);
   if (phase === 'menu') cityDensity.update(dt, elapsed, MENU_FOCUS_POS, weather, isNightNow, false);
-  mobPerf.update(elapsed, phase === 'menu' ? MENU_FOCUS_POS : focusNow, { flashlight, headlight: vehicles.headlight, fxLight, worldRefs, isNight: isNightNow });
+  mobPerf.update(elapsed, phase === 'menu' ? MENU_FOCUS_POS : focusNow, { flashlight, headlight: vehicles.headlight, fxLight, worldRefs, isNight: isNightNow, blackoutActive: horrorAtmo.blackout.active });
   vfx.update(dt);
   gfx.updateShadowsAndGrade(dt, elapsed, phase === 'menu' ? MENU_FOCUS_POS : focusNow, weather, timeShift.blend);
   safeHouse.update(dt);
@@ -4542,7 +4772,7 @@ function animate() {
     const fFocus = vehicles.activeVehicle ? vehicles.activeVehicle.mesh.position : state.pos;
     coop.update(dt, fFocus);
     // Keep sending position heartbeat even while modals are open!
-    if (gtaPauseOpen || shopOpen || noteOpen || missionModalOpen || mapModalOpen || garageModalOpen || padModalOpen || state.sleeping) {
+    if (storyDrama.decisionOpen || gtaPauseOpen || shopOpen || noteOpen || missionModalOpen || mapModalOpen || garageModalOpen || padModalOpen || state.sleeping) {
       const activeV = vehicles.activeVehicle || vehicles.gunnerVehicle;
       coop.sendTransform(elapsed, state.pos, state.yaw, state.flashOn, state.hp, state.maxHp, state.kills, state.cash, state.downed, !!activeV, state.crouch, getPlayerName(), activeV ? activeV.id : -1, !!vehicles.gunnerVehicle);
     }
@@ -4564,7 +4794,7 @@ function animate() {
     if (state.sleepAnimTimer <= 0) executeMorningWakeup(false);
   }
 
-  if (phase === 'play' && !gtaPauseOpen && !shopOpen && !noteOpen && !missionModalOpen && !mapModalOpen && !garageModalOpen && !padModalOpen && !state.sleeping) {
+  if (phase === 'play' && !storyDrama.decisionOpen && !gtaPauseOpen && !shopOpen && !noteOpen && !missionModalOpen && !mapModalOpen && !garageModalOpen && !padModalOpen && !state.sleeping) {
     // 1. Always update remote vehicles FIRST (even if local player drives another car!)
     vehicles.updateRemoteVehicles(dt);
 
@@ -4647,6 +4877,8 @@ function animate() {
     activities.update(dt, elapsed, focusPos, vehicles.activeVehicle, !!(keys['Space'] || (pad && pad.handbrakeHeld)));
     livingCity.update(dt, elapsed, focusPos, isNightNow, vehicles.activeVehicle, safeHouse);
     cityDensity.update(dt, elapsed, focusPos, weather, isNightNow, gameMode !== 'endless');
+    horrorAtmo.update(dt, elapsed, focusPos, { isNight: isNightNow, weather, worldRefs, cityDensity, hemiLight, flashlight, headlight: vehicles.headlight, timeShiftActive: timeShift.active, allowHorror: true });
+    storyDrama.update(dt, elapsed, focusPos, { isNight: isNightNow, weatherMode: weather.mode, activeVehicle: vehicles.activeVehicle, horrorAtmo });
 
     // Mission 14 Grand Return Race Countdown (120s across bridges to Al-Mugran!)
     if (gameMode === 'story' && state.mission === 14 && state.raceTimer > 0) {
@@ -4673,12 +4905,14 @@ function animate() {
       () => {
         audio.play('mission_complete', { volume: 0.95 });
         addCash(MAIN_MISSIONS[3].rewardCp, 'تم إنقاذ المهندس سالم وإيصاله للمنزل الآمن');
+        storyDrama.markSurvivorRescued('salem');
         broadcastStoryEvent({ type: 'salem_saved', by: getPlayerName() });
         if (gameMode === 'story' && state.mission === 3) advanceToMission(4, true);
       },
       () => {
         audio.play('mission_complete', { volume: 0.95 });
         addCash(MAIN_MISSIONS[5].rewardCp, 'تم إنقاذ د. سلمى وإيصالها للمنزل الآمن');
+        storyDrama.markSurvivorRescued('salma');
         broadcastStoryEvent({ type: 'salma_saved', by: getPlayerName() });
         if (gameMode === 'story' && state.mission === 5) advanceToMission(6, true);
       }

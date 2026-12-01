@@ -1792,3 +1792,399 @@ body.split-mode #hud .hud-top {
   .h-btn { padding: 7px 12px; font-size: 0.8rem; }
   .horror-footer { margin-top: 10px; }
 }
+
+/* ==================== V32: PRO ERGONOMIC MOBILE TOUCH UI + HORROR MUSIC TOGGLE ==================== */
+.horror-music-btn {
+  position: fixed;
+  top: max(16px, env(safe-area-inset-top));
+  left: max(18px, env(safe-area-inset-left));
+  z-index: 6;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 13px;
+  border-radius: 6px;
+  background: rgba(10, 8, 14, 0.72);
+  border: 1px solid rgba(220, 38, 38, 0.42);
+  color: #fca5a5;
+  font-family: inherit;
+  font-size: 0.74rem;
+  font-weight: 800;
+  backdrop-filter: blur(6px);
+  transition: 0.16s;
+}
+.horror-music-btn:hover { background: rgba(153, 27, 27, 0.55); color: #fff; border-color: #ef4444; }
+.horror-music-btn.muted { border-color: rgba(255, 255, 255, 0.18); color: #94a3b8; }
+
+/* 1. Sleek Ergonomic Left Thumb Joystick */
+#look-zone {
+  position: fixed;
+  top: 56px;
+  right: 0;
+  width: 62%;
+  bottom: 0;
+  pointer-events: auto;
+}
+#joy-zone {
+  bottom: max(22px, env(safe-area-inset-bottom)) !important;
+  left: max(24px, env(safe-area-inset-left)) !important;
+  width: 120px !important;
+  height: 120px !important;
+  background: radial-gradient(circle, rgba(15, 23, 42, 0.34), rgba(6, 9, 16, 0.62)) !important;
+  border: 1.5px solid rgba(255, 255, 255, 0.24) !important;
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.48), inset 0 0 18px rgba(255, 255, 255, 0.05) !important;
+  backdrop-filter: blur(4px);
+}
+.joy-ring-inner {
+  position: absolute;
+  inset: 22px;
+  border-radius: 50%;
+  border: 1px dashed rgba(255, 255, 255, 0.16);
+  pointer-events: none;
+}
+#joy-knob {
+  width: 48px !important;
+  height: 48px !important;
+  margin: -24px 0 0 -24px !important;
+  background: radial-gradient(circle at 35% 32%, #fef3c7, #f59e0b 65%, #b45309) !important;
+  border: 2px solid rgba(255, 255, 255, 0.72);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.55);
+}
+
+/* 2. Spacious Bottom-Center Tactical Utility Dock (Moves 5 secondary buttons off right thumb!) */
+.mob-util-dock {
+  position: fixed;
+  bottom: max(14px, env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 10px;
+  border-radius: 16px;
+  background: rgba(8, 11, 18, 0.58);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  pointer-events: auto;
+  z-index: 22;
+}
+.u-btn {
+  position: static !important;
+  width: 46px !important;
+  height: 44px !important;
+  border-radius: 11px !important;
+  border: 1px solid rgba(255, 255, 255, 0.18) !important;
+  background: rgba(15, 23, 42, 0.68) !important;
+  color: #e2e8f0 !important;
+  font-family: inherit;
+  font-size: 0.56rem !important;
+  font-weight: 800;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  cursor: pointer;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+  transition: transform 0.1s, background 0.12s;
+}
+.u-btn:active { transform: scale(0.91); background: rgba(245, 158, 11, 0.45) !important; }
+.u-btn.u-heal { border-color: rgba(74, 222, 128, 0.45) !important; color: #86efac !important; }
+.u-btn.u-nade { border-color: rgba(248, 113, 113, 0.45) !important; color: #fca5a5 !important; }
+.u-btn.u-ts   { border-color: rgba(250, 204, 21, 0.48) !important; color: #fde047 !important; }
+.u-btn.u-cam  { border-color: rgba(147, 197, 253, 0.45) !important; color: #bfdbfe !important; }
+
+/* 3. Floating Center-Low Interact Button (Zero overlap with combat arc!) */
+.t-interact-cta {
+  position: fixed !important;
+  bottom: max(76px, calc(env(safe-area-inset-bottom) + 64px)) !important;
+  left: 50% !important;
+  right: auto !important;
+  transform: translateX(-50%);
+  min-width: 118px !important;
+  width: auto !important;
+  height: 38px !important;
+  padding: 0 18px;
+  border-radius: 999px !important;
+  border: 1.5px solid #fef08a !important;
+  background: linear-gradient(135deg, rgba(245, 158, 11, 0.94), rgba(217, 119, 6, 0.94)) !important;
+  color: #09090b !important;
+  font-family: inherit;
+  font-size: 0.78rem !important;
+  font-weight: 900;
+  box-shadow: 0 6px 24px rgba(245, 158, 11, 0.45);
+  pointer-events: auto;
+  cursor: pointer;
+  z-index: 23;
+  display: none;
+  align-items: center;
+  justify-content: center;
+}
+.t-interact-cta:active { transform: translateX(-50%) scale(0.94); }
+
+/* 4. Spacious Right-Thumb Combat Arc (ONLY 5 Primary Triggers with 20px+ Clear Spacing!) */
+.shoot-cluster {
+  bottom: max(14px, env(safe-area-inset-bottom)) !important;
+  right: max(18px, env(safe-area-inset-right)) !important;
+  width: 210px !important;
+  height: 222px !important;
+}
+.shoot-cluster .t-btn {
+  background: rgba(10, 14, 24, 0.68);
+  border: 1.5px solid rgba(255, 255, 255, 0.28);
+  color: #f1f5f9;
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+  font-size: 0.66rem;
+  font-weight: 900;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+}
+#t-fire {
+  bottom: 10px !important;
+  right: 8px !important;
+  width: 76px !important;
+  height: 76px !important;
+  font-size: 0.84rem !important;
+  background: radial-gradient(circle at 35% 30%, #ef4444, #b91c1c) !important;
+  border: 2.5px solid rgba(254, 202, 202, 0.85) !important;
+  box-shadow: 0 8px 26px rgba(220, 38, 38, 0.55) !important;
+  color: #ffffff !important;
+}
+#t-ads {
+  bottom: 108px !important;
+  right: 14px !important;
+  width: 54px !important;
+  height: 54px !important;
+  border-color: rgba(251, 191, 36, 0.55) !important;
+  color: #fde68a !important;
+}
+#t-reload {
+  bottom: 16px !important;
+  right: 106px !important;
+  width: 50px !important;
+  height: 50px !important;
+}
+#t-jump {
+  bottom: 86px !important;
+  right: 92px !important;
+  width: 50px !important;
+  height: 50px !important;
+  border-color: rgba(255, 255, 255, 0.36) !important;
+}
+#t-dash {
+  bottom: 158px !important;
+  right: 82px !important;
+  width: 48px !important;
+  height: 48px !important;
+  border-color: rgba(56, 189, 248, 0.62) !important;
+  color: #7dd3fc !important;
+}
+
+/* 5. Spacious Mobile Driving Pedals & Steering Layout */
+.drive-left {
+  bottom: max(22px, env(safe-area-inset-bottom)) !important;
+  left: max(22px, env(safe-area-inset-left)) !important;
+  gap: 18px !important;
+}
+.drive-left .dt-btn {
+  width: 76px !important;
+  height: 66px !important;
+  border-radius: 16px !important;
+  background: rgba(10, 14, 24, 0.72) !important;
+  border: 1.5px solid rgba(255, 255, 255, 0.28) !important;
+  color: #f8fafc !important;
+  backdrop-filter: blur(6px);
+}
+.drive-right {
+  bottom: max(18px, env(safe-area-inset-bottom)) !important;
+  right: max(20px, env(safe-area-inset-right)) !important;
+  grid-template-columns: 68px 74px !important;
+  gap: 14px !important;
+  align-items: end;
+}
+.drive-right .dt-gas {
+  width: 74px !important;
+  height: 82px !important;
+  border-radius: 16px !important;
+  background: linear-gradient(180deg, rgba(34, 197, 94, 0.85), rgba(21, 128, 61, 0.88)) !important;
+  border: 2px solid rgba(187, 247, 208, 0.78) !important;
+  box-shadow: 0 8px 22px rgba(22, 163, 74, 0.4);
+}
+.drive-right .dt-brake {
+  width: 68px !important;
+  height: 68px !important;
+  border-radius: 16px !important;
+  background: linear-gradient(180deg, rgba(239, 68, 68, 0.85), rgba(185, 28, 28, 0.88)) !important;
+  border: 2px solid rgba(254, 202, 202, 0.78) !important;
+}
+.drive-right .dt-exit,
+.drive-right .dt-horn {
+  width: 68px !important;
+  height: 44px !important;
+  border-radius: 12px !important;
+  backdrop-filter: blur(6px);
+}
+
+/* Compact Clean Mobile HUD & Speedometer (Zero overlaps on small phones!) */
+@media (pointer: coarse), (max-width: 900px) {
+  .gta-radar-wrap { width: 132px !important; }
+  .gta-radar-frame { width: 132px !important; height: 76px !important; }
+  .gta-obj-strip { max-width: 38vw !important; font-size: 0.62rem !important; }
+  .gta-cash-num { font-size: 1.05rem !important; }
+  .gta-wpn-line { font-size: 0.82rem !important; }
+  #veh-hud { bottom: max(12px, env(safe-area-inset-bottom)) !important; }
+  .veh-card { padding: 5px 10px !important; min-width: 175px !important; }
+  .veh-hint { display: none !important; }
+  .veh-speed { font-size: 1.1rem !important; }
+  .veh-actions-row { gap: 5px !important; }
+  .veh-actions-row .hud-btn { font-size: 0.62rem !important; padding: 3px 7px !important; }
+}
+
+/* Extra-Compact Phones (width < 700px or height < 390px) */
+@media (max-width: 700px), (max-height: 390px) {
+  #joy-zone { width: 106px !important; height: 106px !important; bottom: 16px !important; left: 16px !important; }
+  .mob-util-dock { gap: 6px; padding: 5px 7px; bottom: 10px; }
+  .u-btn { width: 40px !important; height: 38px !important; font-size: 0.52rem !important; }
+  .t-interact-cta { bottom: 64px !important; height: 34px !important; font-size: 0.72rem !important; }
+  .shoot-cluster { width: 188px !important; height: 196px !important; right: 12px !important; bottom: 10px !important; }
+  #t-fire   { width: 68px !important; height: 68px !important; bottom: 8px !important; right: 6px !important; }
+  #t-ads    { width: 48px !important; height: 48px !important; bottom: 94px !important; right: 10px !important; }
+  #t-reload { width: 44px !important; height: 44px !important; bottom: 14px !important; right: 92px !important; }
+  #t-jump   { width: 44px !important; height: 44px !important; bottom: 76px !important; right: 80px !important; }
+  #t-dash   { width: 42px !important; height: 42px !important; bottom: 138px !important; right: 72px !important; }
+}
+
+/* V33 Cockpit View Active Highlight */
+#btn-car-cockpit.cockpit-on {
+  background: linear-gradient(135deg, #0284c7, #38bdf8) !important;
+  color: #09090b !important;
+}
+#btn-car-doors.doors-on {
+  background: rgba(245, 158, 11, 0.85) !important;
+  color: #09090b !important;
+}
+
+.veh-actions-row { flex-wrap: wrap; }
+
+/* ==================== V34: PSYCHOLOGICAL HORROR STATIC & BLACKOUT OVERLAYS ==================== */
+#horror-static-overlay {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 11;
+  opacity: 0;
+  transition: opacity 0.14s ease;
+  background:
+    radial-gradient(ellipse at center, transparent 48%, rgba(127, 29, 29, 0.55) 100%),
+    repeating-linear-gradient(
+      0deg,
+      rgba(255, 255, 255, 0.05) 0px,
+      rgba(0, 0, 0, 0.25) 1px,
+      transparent 2px,
+      transparent 4px
+    );
+}
+#horror-pill {
+  background: rgba(15, 6, 12, 0.92);
+  border: 1px solid rgba(239, 68, 68, 0.72);
+  color: #fecaca;
+  font-size: 0.73rem;
+  font-weight: 900;
+  padding: 4px 12px;
+  border-radius: 999px;
+  box-shadow: 0 4px 20px rgba(220, 38, 38, 0.45);
+}
+
+/* ==================== V35: PIVOTAL STORY DECISIONS MODAL & DRAMA PANEL ==================== */
+#decision-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 68;
+  background: rgba(4, 3, 8, 0.88);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: 14px;
+}
+.dec-card {
+  width: min(94vw, 560px);
+  max-height: 92vh;
+  overflow-y: auto;
+  background: linear-gradient(160deg, rgba(16, 10, 18, 0.97), rgba(8, 7, 12, 0.98));
+  border: 1px solid rgba(245, 185, 66, 0.48);
+  border-top: 3px solid #dc2626;
+  border-radius: 12px;
+  padding: 20px 22px;
+  box-shadow: 0 28px 80px rgba(0, 0, 0, 0.95), 0 0 42px rgba(220, 38, 38, 0.2);
+}
+.dec-title {
+  font-size: clamp(1.15rem, 2.5vw, 1.48rem);
+  font-weight: 900;
+  color: #fef3c7;
+  margin: 6px 0 8px;
+}
+.dec-desc {
+  font-size: 0.84rem;
+  color: #d6d3d1;
+  line-height: 1.65;
+  margin: 0 0 14px;
+}
+.dec-options {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+.dec-opt-btn {
+  width: 100%;
+  text-align: right;
+  cursor: pointer;
+  padding: 11px 14px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1.5px solid rgba(255, 255, 255, 0.16);
+  border-right: 4px solid #f59e0b;
+  color: #f8fafc;
+  font-family: inherit;
+  transition: transform 0.14s, background 0.14s, border-color 0.14s;
+}
+.dec-opt-btn:hover,
+.dec-opt-btn.pad-focus {
+  background: rgba(153, 27, 27, 0.42);
+  border-color: rgba(251, 191, 36, 0.78);
+  border-right-color: #ef4444;
+  transform: translateX(-4px);
+}
+.dec-opt-title {
+  font-size: 0.9rem;
+  font-weight: 900;
+  color: #fef08a;
+  margin-bottom: 3px;
+}
+.dec-opt-eff {
+  font-size: 0.72rem;
+  color: #cbd5e1;
+  font-weight: 700;
+}
+.dec-hint {
+  margin-top: 12px;
+  font-size: 0.68rem;
+  color: #94a3b8;
+  text-align: center;
+}
+.drama-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 8px;
+}
