@@ -516,7 +516,7 @@ export class DowntownKhartoumManager {
       this.nightLights[i].visible = isNight;
     }
 
-    const scale = this.isMobile ? 0.95 : 1.5;
+    const scale = this.isMobile ? 1.30 : 1.5;
     for (let i = 0; i < this.detailGroups.length; i++) {
       const dg = this.detailGroups[i];
       const maxR = dg.radius * scale;

@@ -693,7 +693,7 @@ export class KhartoumRealismManager {
     if (elapsed - this._lastChunkTick < 0.25) return;
     this._lastChunkTick = elapsed;
 
-    const scale = this.isMobile ? 0.85 : 1.45;
+    const scale = this.isMobile ? 1.25 : 1.45;
     for (let i = 0; i < this.detailChunks.length; i++) {
       const ch = this.detailChunks[i];
       const maxR = ch.radius * scale;

@@ -39,6 +39,10 @@ import { KhartoumCompleteExpansion } from './khartoumCompleteExpansion.js';
 import { DowntownKhartoumManager } from './downtownKhartoum.js';
 import { CityDensityAndNightManager } from './cityDensityAndNight.js';
 import { MobilePerformanceEngine, detectHardwareTier } from './mobileOptimizer.js';
+import { KhartoumActionOverhaul } from './gtaActionOverhaul.js';
+import { CombatOverhaulManager } from './combatOverhaul.js';
+import { BossOverhaulManager } from './bossOverhaul.js';
+import { SafeHouseDefenseManager, BASE_DEFENSE_CATALOG } from './safehouseDefense.js';
 import { HorrorAtmosphereManager } from './horrorAtmosphere.js';
 import { StoryDramaManager } from './storyDrama.js';
 import { PlayStationCheatManager } from './psCheats.js';
@@ -339,7 +343,7 @@ let renderer = null;
 try {
   renderer = new THREE.WebGLRenderer({
     canvas,
-    antialias: false,
+    antialias: true,
     powerPreference: 'high-performance',
     precision: 'highp',
     stencil: false
@@ -356,17 +360,17 @@ try {
 const hwInfo = detectHardwareTier(renderer, isTouch);
 const isLightGpu = hwInfo.isLightGpu;
 renderer.setSize(window.innerWidth, window.innerHeight);
-renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, hwInfo.isMobile ? 0.66 : (isLightGpu ? 1.0 : 1.3)));
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, hwInfo.isMobile ? 1.35 : (hwInfo.isLightGpu ? 1.0 : 1.35)));
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.20;
 renderer.shadowMap.enabled = false;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.shadowMap.type = hwInfo.isLightGpu ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
 
 const hwBadgeEl = document.getElementById('hw-tier-badge');
 if (hwBadgeEl) {
   const tierName = hwInfo.tier === 'mobile'
-    ? 'هاتف محمول • وضع Turbo 60fps التلقائي'
-    : (hwInfo.tier === 'laptop_igpu' ? 'لابتوب / كرت مدمج • وضع Direct Turbo 60fps' : 'كمبيوتر ببطاقة رسومية مخصصة • وضع HD الكامل');
+    ? 'هاتف محمول • محرك جودة الـ PC (HD + ظلال + MSAA)'
+    : (hwInfo.tier === 'laptop_igpu' ? 'لابتوب بكرت مدمج • وضع التبريد الذكي V48 (45 FPS + تبريد القوائم)' : 'كمبيوتر ببطاقة رسومية مخصصة • وضع HD الكامل');
   hwBadgeEl.textContent = `⚡ ${tierName}`;
 }
 
@@ -379,11 +383,11 @@ const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x6c96c2);
 scene.fog = new THREE.FogExp2(0x95b2cc, 0.0055);
 
-const camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, 0.28, hwInfo.isMobile ? 148 : (isLightGpu ? 275 : 460));
+const camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, 0.28, hwInfo.isMobile ? 360 : 460);
 camera.rotation.order = 'YXZ';
 scene.add(camera);
 
-if (!isLightGpu) applyKhartoumEnvironment(renderer, scene);
+applyKhartoumEnvironment(renderer, scene);
 
 const hemiLight = new THREE.HemisphereLight(0x8cb4e0, 0x3b2e20, 2.0);
 scene.add(hemiLight);
@@ -424,6 +428,10 @@ const modelLib = new ModelLibrary();
 const skyDome = new VolumetricSkyDome(scene, isLightGpu);
 const gfx = new CinematicPipeline(renderer, scene, camera, riftDir, hwInfo);
 const vfx = new CombatVFX(scene, textures);
+const gtaAction = new KhartoumActionOverhaul(scene, physics, textures, audio, isTouch);
+const combatOverhaul = new CombatOverhaulManager(scene, camera, physics, vfx, audio, textures, isTouch);
+const bossOverhaul = new BossOverhaulManager(scene, physics, textures, audio, vfx, isTouch);
+const safeHouseDefense = new SafeHouseDefenseManager(scene, safeHouse, physics, textures, audio, isTouch);
 
 // Restore saved Safe House level
 safeHouse.setHouseLevel(loadCareer().houseLevel || 1);
@@ -446,6 +454,7 @@ const weather = new WeatherSystem(scene, hemiLight, riftDir, audio, (mode) => {
   else if (mode === 'storm') { wb.textContent = 'عاصفة رعدية'; showToast('بروق ورعود فوق المقرن', '#93c5fd'); }
   else if (mode === 'apocalypse') { wb.textContent = 'عاصفة الصدع'; }
   else { wb.textContent = 'سماء صافية'; }
+  if (typeof syncWeatherBtns === 'function') syncWeatherBtns(mode);
 }, isTouch);
 
 const voice = new VoiceManager(audio, (st) => {
@@ -479,13 +488,36 @@ function saveTuning() {
 vehicles.importAllTunings(loadTuning());
 const monsters = new MonsterManager(scene, physics, textures, audio);
 const weapons = createWeaponsCatalog();
-const wpnOrder = ['akm', 'mp5', 'shotgun', 'pkm', 'sniper'];
+const wpnOrder = ['akm', 'deagle', 'mp5', 'shotgun', 'pkm', 'sniper', 'rpg'];
 let currentWpn = weapons.akm;
-function playWeaponSfx(wpnId, volume = 0.92, pitchVar = 0.035) {
-  if (audio.playWeaponShot) audio.playWeaponShot(wpnId, volume, pitchVar);
+function playWeaponSfx(wpnId, volume = 0.92, pitchVar = 0.035, suppressed = false) {
+  if (audio.playWeaponShot) audio.playWeaponShot(wpnId, volume, pitchVar, suppressed);
   else audio.play(wpnId === 'shotgun' || wpnId === 'sniper' ? wpnId : 'akm', { volume, pitchVar });
 }
-const { rig: weaponRig, meshes: wpnMeshes, applyGoldSkin, applyCustomWeaponModel, triggerEquip, triggerShotAnim, triggerLandingDip, updateRig } = buildWeaponRig(camera, textures);
+const { rig: weaponRig, meshes: wpnMeshes, applyGoldSkin, applyAttachments, getLaserEmitter, applyCustomWeaponModel, triggerEquip, triggerShotAnim, triggerLandingDip, triggerInspect, triggerMelee, updateRig } = buildWeaponRig(camera, textures);
+
+const GUNSMITH_KEY = 'echoes_khartoum_gunsmith_v44';
+function loadGunsmith() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(GUNSMITH_KEY)) || {};
+    return { suppressor: !!raw.suppressor, laser: !!raw.laser, grip: !!raw.grip, extMag: !!raw.extMag };
+  } catch (_) {
+    return { suppressor: false, laser: false, grip: false, extMag: false };
+  }
+}
+function saveGunsmith(att) {
+  try { localStorage.setItem(GUNSMITH_KEY, JSON.stringify(att)); } catch (_) {}
+}
+function syncWeaponAttachments(att) {
+  applyAttachments(att);
+  for (const k of wpnOrder) {
+    const w = weapons[k];
+    if (!w) continue;
+    const baseM = w.baseMagSize || w.magSize;
+    w.magSize = att.extMag ? Math.max(baseM + 1, Math.round(baseM * 1.5)) : baseM;
+    if (w.mag > w.magSize) w.mag = w.magSize;
+  }
+}
 
 // ==================== MISSION OBJECTS, FUEL CANISTERS & CASSETTES ====================
 const pickups = [
@@ -696,6 +728,8 @@ const state = {
   pitch: 0,
   thirdPerson: false,
   goldSkin: false,
+  meleeCd: 0,
+  attachments: loadGunsmith(),
   hp: 100,
   maxHp: 100,
   armor: 50,
@@ -752,7 +786,9 @@ let mouseAds = false;
 let touchAds = false;
 let touchFiring = false;
 const joy = { x: 0, y: 0 };
-const driveTouch = { left: false, right: false, gas: false, brake: false };
+syncWeaponAttachments(state.attachments);
+safeHouseDefense.syncWeaponWall(weapons, state.goldSkin);
+const driveTouch = { left: false, right: false, gas: false, brake: false, nitro: false, drift: false };
 
 // ==================== ONLINE CO-OP (MISSIONS, SLEEP, GATE, VEHICLES & VOICE!) ====================
 let lastVehNet = 0;
@@ -1313,8 +1349,13 @@ const psCheats = new PlayStationCheatManager(gamepad, audio, {
         }
         state.nades = 9;
         state.goldSkin = true;
+        state.attachments = { suppressor: true, laser: true, grip: true, extMag: true };
+        syncWeaponAttachments(state.attachments);
+        saveGunsmith(state.attachments);
+        for (const k of wpnOrder) { weapons[k].mag = weapons[k].magSize; }
         applyGoldSkin();
         playerAvatar.setGoldSkin(true, textures.gunKushGold);
+        safeHouseDefense.syncWeaponWall(weapons, true);
         updateHUD();
       }
     } else if (id === 'inf_timeshift') {
@@ -1433,7 +1474,7 @@ modelLib.loadAllConfiguredAssets({
 });
 
 // Initialize default quality preset (Crisp HD 'high' on both PC & Mobile — Ultra shadows stay intact!)
-setQuality(hwInfo.isMobile ? 'fast' : 'high');
+setQuality('high');
 
 // ==================== SAFE HOUSE SLEEP (SOLO & CO-OP!) ====================
 function beginSleepAttempt() {
@@ -2376,6 +2417,34 @@ function renderMissionModal() {
     div.appendChild(btn);
     houseGrid.appendChild(div);
   });
+
+  const defGrid = document.getElementById('base-defense-grid');
+  if (defGrid) {
+    defGrid.innerHTML = '';
+    BASE_DEFENSE_CATALOG.forEach((def) => {
+      const owned = !!safeHouseDefense.upgrades[def.id];
+      const div = document.createElement('div');
+      div.className = 's-item' + (owned ? ' owned' : '');
+      div.innerHTML = `<div><div class="s-name">${def.title}</div><div class="s-desc">${def.desc}</div></div>`;
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 's-buy' + (owned ? ' equip' : '');
+      btn.textContent = owned ? 'مُفعّل في القاعدة ✓' : `تثبيت (${def.cost} CP)`;
+      btn.disabled = owned || state.cash < def.cost;
+      btn.onclick = () => {
+        if (!owned && state.cash >= def.cost) {
+          state.cash -= def.cost;
+          safeHouseDefense.unlockUpgrade(def.id);
+          audio.play('mission_complete', { volume: 0.85 });
+          showToast(`تم تثبيت: ${def.title}`, '#38bdf8');
+          updateHUD();
+          renderMissionModal();
+        }
+      };
+      div.appendChild(btn);
+      defGrid.appendChild(div);
+    });
+  }
 }
 
 function toggleMissionModal(force) { toggleGtaPause('missions', force); }
@@ -2537,6 +2606,7 @@ function startDawnCutscene(broadcast = true) {
 
   weather.setMode('clear', false);
   audio.setHaboobVolume(0);
+  if (audio.setRainVolume) audio.setRainVolume(0, false);
   document.body.classList.add('cutscene');
   document.getElementById('boss-wrap').style.display = 'none';
   document.getElementById('charge-wrap').style.display = 'none';
@@ -2733,6 +2803,7 @@ document.querySelectorAll('#garage-paints .q-btn').forEach((btn) => {
     if (!v) return;
     const hex = parseInt(btn.dataset.hex, 16);
     vehicles.applyTuningToVehicle(v, { colorHex: hex });
+    if (gtaAction.wantedLevel > 0) gtaAction.clearWanted('تم تغيير طلاء المركبة وتضليل الدوريات (Pay \'n\' Spray)!', 0, null);
     saveTuning();
     audio.playClick();
     showToast(`تم تغيير طلاء ${v.name} إلى: ${btn.textContent}`, '#e5c37e');
@@ -3054,6 +3125,7 @@ function throwGrenade() {
   if (!psCheats.flags.infAmmo) state.nades--;
   updateHUD();
   audio.play('dash', { volume: 0.65 });
+  if (!safeHouse.isInsideSafeZone(state.pos.x, state.pos.z)) gtaAction.addHeat(18, 'انفجار قنبلة في شوارع الخرطوم!');
 
   const dir = new THREE.Vector3();
   camera.getWorldDirection(dir);
@@ -3120,6 +3192,7 @@ function handleMonsterDamageUI(monster, killed, isHead, enragedNow = false, wasR
 
   activities.addXp(monster.kind === 'boss' ? 400 : (monster.kind === 'warden' ? 180 : 35));
   activities.onMonsterKilled(monster);
+  gtaAction.onKill(isHead, addCash, state, timeShift);
 
   // Side Missions: All 6 Clear-Zone Side Missions shared progress!
   const clearSideMeta = {
@@ -3159,25 +3232,130 @@ function handleMonsterDamageUI(monster, killed, isHead, enragedNow = false, wasR
   if (monster.kind !== 'boss' && Math.random() < 0.5) {
     spawnPickup(Math.random() < 0.72 ? 'ammo' : 'med', new THREE.Vector3(monster.mesh.position.x, 0.42, monster.mesh.position.z));
   }
+  if (monster.kind === 'boss' || monster.kind === 'warden') {
+    bossOverhaul.clearForBoss(monster);
+    if (monster.isArenaBoss) {
+      document.getElementById('boss-wrap').style.display = 'none';
+      audio.play('mission_complete', { volume: 1.0 });
+      addCash(monster.kind === 'boss' ? 650 : 350, monster.kind === 'boss' ? 'انتصار أسطوري على ملِك الصدع!' : 'انتصار على الحارس العملاق!');
+      spawnPickup('ammo', new THREE.Vector3(monster.mesh.position.x + 1.5, 0.42, monster.mesh.position.z));
+      spawnPickup('med', new THREE.Vector3(monster.mesh.position.x - 1.5, 0.42, monster.mesh.position.z));
+      return;
+    }
+  }
   if (monster.kind === 'boss') {
     document.getElementById('boss-wrap').style.display = 'none';
-    if (gameMode === 'story') startDawnCutscene(true);
+    if (gameMode === 'story' && state.mission >= 15) startDawnCutscene(true);
     else showToast('تم إسقاط زعيم الموجة (+500 CP)', '#86efac');
   }
 }
 
+function detonateRpgBlast(blastPt) {
+  audio.play('explosion', { volume: 1.0, pitchVar: 0.06 });
+  physics.spawnBurst(blastPt, 0xff5a00, 22, 12.5);
+  physics.spawnBurst(blastPt, 0xfef08a, 12, 9.0);
+  vfx.spawnSurfaceImpact(blastPt, new THREE.Vector3(0, 1, 0), true);
+  fxLight.color.setHex(0xff6b1a);
+  fxLight.position.copy(blastPt).add(new THREE.Vector3(0, 1.1, 0));
+  fxLight.intensity = 78;
+  setTimeout(() => { fxLight.intensity = 0; }, 165);
+  state.shake = Math.max(state.shake, 0.11);
+  gamepad.rumble(260, 0.85, 1.0);
+  if (!safeHouse.isInsideSafeZone(blastPt.x, blastPt.z)) {
+    gtaAction.addHeat(24, 'إطلاق قذيفة RPG-7 في شوارع الخرطوم!');
+  }
+
+  let anyHit = bossOverhaul.damageCrystalsInRadius(blastPt, 9.5, weapons.rpg.dmg * 0.85,
+    (rem) => showToast(rem > 0 ? `تحطمت بلورة صدع! تبقّى ${rem}` : 'تحطّمت جميع البلورات!', '#fde047'),
+    () => { state.shake = 0.09; showToast('⚡ انكسر درع الزعيم — ضرر مضاعف 2x الآن!', '#38bdf8'); }
+  );
+  for (const m of monsters.monsters) {
+    if (m.dead) continue;
+    const d = m.mesh.position.distanceTo(blastPt);
+    if (d < 9.5) {
+      anyHit = true;
+      const bMod = bossOverhaul.getDamageModifier(m, false);
+      const bDmg = weapons.rpg.dmg * state.dmgMult * (1 - d / 11.2) * bMod.mult;
+      const hitPt = m.mesh.position.clone().add(new THREE.Vector3(0, 1.25 * m.scale, 0));
+      combatOverhaul.spawnDamageNumber(hitPt, bDmg, { isHeavy: true });
+      if (coop.connected && !coop.isHost) {
+        coop.sendMonsterDamage(m.id, bDmg, false, 2.6, blastPt.x, blastPt.z);
+      } else {
+        const res = monsters.damage(m, bDmg, false, hitPt, blastPt, 2.6);
+        handleMonsterDamageUI(m, res.killed, false, res.enragedNow);
+      }
+    }
+  }
+  if (anyHit) showHitmarker(true);
+}
+
+function performMeleeStrike() {
+  if (phase !== 'play' || shopOpen || noteOpen || missionModalOpen || state.downed || vehicles.activeVehicle || state.meleeCd > 0) return;
+  state.reloading = false;
+  state.ads = false;
+  state.meleeCd = 0.52;
+  triggerMelee();
+  if (audio.playMeleeSlash) audio.playMeleeSlash();
+  else audio.play('dash', { volume: 0.65, rate: 1.65 });
+  state.shake = Math.max(state.shake, 0.025);
+  gamepad.rumble(85, 0.45, 0.55);
+
+  const fwd = new THREE.Vector3();
+  camera.getWorldDirection(fwd);
+  fwd.y = 0;
+  fwd.normalize();
+
+  let hitCount = 0;
+  for (const m of monsters.monsters) {
+    if (m.dead) continue;
+    const toM = m.mesh.position.clone().sub(state.pos);
+    toM.y = 0;
+    const dist = toM.length();
+    if (dist > 3.35 * Math.max(1, m.scale * 0.7)) continue;
+    const dot = fwd.dot(toM.normalize());
+    if (dot < 0.25) continue;
+
+    hitCount++;
+    const mMod = bossOverhaul.getDamageModifier(m, false);
+    const dmg = 95 * state.dmgMult * mMod.mult;
+    const hitPt = m.mesh.position.clone().add(new THREE.Vector3(0, 1.2 * m.scale, 0));
+    combatOverhaul.spawnDamageNumber(hitPt, dmg, { isMelee: true });
+    physics.spawnBurst(hitPt, 0x4ade80, 7, 5.8);
+    if (coop.connected && !coop.isHost) {
+      coop.sendMonsterDamage(m.id, dmg, false, 2.2, state.pos.x, state.pos.z);
+    } else {
+      const res = monsters.damage(m, dmg, false, hitPt, state.pos, 2.2);
+      if (res.killed) addCash(35, 'إنهاء تكتيكي بالسكين 🔪');
+      handleMonsterDamageUI(m, res.killed, false, res.enragedNow);
+    }
+  }
+  if (hitCount > 0) {
+    audio.play('headshot', { volume: 0.82, rate: 0.85 });
+    showHitmarker(true);
+  }
+}
+
 function fireWeapon() {
-  if (phase !== 'play' || shopOpen || noteOpen || missionModalOpen || state.downed || vehicles.activeVehicle || state.reloading || state.fireCd > 0) return;
+  if (phase !== 'play' || shopOpen || noteOpen || missionModalOpen || state.downed || vehicles.activeVehicle || state.fireCd > 0) return;
+  // Tactical Reload Cancel: if player still has bullets in magazine and pulls trigger, cancel reload instantly!
+  if (state.reloading) {
+    if (currentWpn.mag > 0) { state.reloading = false; updateHUD(); }
+    else return;
+  }
   if (currentWpn.mag <= 0) { audio.playClick(); startReload(); return; }
+
+  const att = state.attachments || {};
+  const isSuppressed = !!(att.suppressor && !currentWpn.isRocket);
+  const recoilMult = att.grip ? 0.62 : 1.0;
 
   if (!psCheats.flags.infAmmo) currentWpn.mag--;
   state.fireCd = currentWpn.rate * (state.goldSkin ? 0.85 : 1.0);
-  state.recoil = currentWpn.recoilAmt;
-  triggerShotAnim(currentWpn.recoilAmt);
+  state.recoil = currentWpn.recoilAmt * recoilMult;
+  triggerShotAnim(currentWpn.recoilAmt * recoilMult);
   playerAvatar.triggerRecoil();
-  state.shake = 0.017 * currentWpn.recoilAmt;
-  playWeaponSfx(currentWpn.id, 0.92, 0.035);
-  citizens.triggerGunfirePanic(state.pos);
+  state.shake = 0.017 * currentWpn.recoilAmt * recoilMult;
+  playWeaponSfx(currentWpn.id, 0.92, 0.035, isSuppressed);
+  if (!isSuppressed) citizens.triggerGunfirePanic(state.pos);
   gamepad.rumble(currentWpn.id === 'akm' ? 65 : 150, 0.35, currentWpn.id === 'akm' ? 0.4 : 0.85);
   updateHUD();
 
@@ -3205,7 +3383,20 @@ function fireWeapon() {
   ch.classList.add('spread');
   setTimeout(() => ch.classList.remove('spread'), 85);
 
-  const spreadScale = state.ads ? 0.26 : 1.0;
+  // Real 3D Flying RPG-7 Rocket Projectile!
+  if (currentWpn.isRocket) {
+    const rDir = new THREE.Vector3();
+    camera.getWorldDirection(rDir);
+    const launchPos = muzzlePos.clone().addScaledVector(rDir, 0.35);
+    combatOverhaul.spawnRpgRocket(launchPos, rDir, (blastPt) => detonateRpgBlast(blastPt));
+    coop.sendShot('rpg');
+    if (currentWpn.mag === 0 && currentWpn.reserve > 0) startReload();
+    return;
+  }
+
+  let spreadScale = state.ads ? 0.24 : 1.0;
+  if (att.laser && !state.ads) spreadScale *= 0.65;
+  if (isSuppressed) spreadScale *= 0.85;
   let anyHit = false;
   let anyCrit = false;
 
@@ -3213,6 +3404,29 @@ function fireWeapon() {
     const sx = (Math.random() - 0.5) * currentWpn.spread * spreadScale;
     const sy = (Math.random() - 0.5) * currentWpn.spread * spreadScale;
     raycaster.setFromCamera(new THREE.Vector2(sx, sy), camera);
+
+    let crystalHitHandled = false;
+    if (bossOverhaul.crystalHitboxes.length > 0) {
+      const cHits = raycaster.intersectObjects(bossOverhaul.crystalHitboxes, false);
+      if (cHits.length > 0 && cHits[0].distance < 98) {
+        const ch = cHits[0];
+        const cEntry = ch.object.userData?.crystalEntry;
+        if (cEntry && !cEntry.dead) {
+          const cDmg = currentWpn.dmg * state.dmgMult * 1.15;
+          combatOverhaul.spawnDamageNumber(ch.point, cDmg, { isHeavy: true });
+          bossOverhaul.damageCrystal(cEntry, cDmg, ch.point,
+            (rem) => showToast(rem > 0 ? `تحطمت بلورة صدع! تبقّى ${rem}` : 'تحطّمت جميع البلورات!', '#fde047'),
+            () => { state.shake = 0.09; showToast('⚡ انكسر درع الزعيم — ضرر مضاعف 2x الآن!', '#38bdf8'); }
+          );
+          physics.spawnTracer(muzzlePos, ch.point, 0x38bdf8);
+          anyHit = true;
+          anyCrit = true;
+          hitHandled = true;
+          crystalHitHandled = true;
+        }
+      }
+    }
+    if (crystalHitHandled) continue;
 
     const rawHits = raycaster.intersectObjects(monsters.hitboxes, false);
     // In 3rd-Person, ignore hits behind the player's avatar (between chase camera and player)!
@@ -3229,11 +3443,15 @@ function fireWeapon() {
         seen.add(m);
         hitHandled = true;
         anyHit = true;
-        const isHead = h.object.userData.isHead;
-        if (isHead) anyCrit = true;
+        const isHead = !!h.object.userData.isHead;
+        const isWeakpoint = !!h.object.userData.isWeakpoint;
+        const bMod = bossOverhaul.getDamageModifier(m, isWeakpoint);
+        if (isHead || isWeakpoint || bMod.staggered) anyCrit = true;
 
-        const dmg = currentWpn.dmg * state.dmgMult * (isHead ? currentWpn.headMult : 1.0);
-        const knock = currentWpn.id === 'shotgun' ? 0.85 : 0;
+        const baseCrit = isHead ? currentWpn.headMult : 1.0;
+        const dmg = currentWpn.dmg * state.dmgMult * baseCrit * bMod.mult;
+        combatOverhaul.spawnDamageNumber(h.point, dmg, { isHead: isHead || isWeakpoint || bMod.staggered, isHeavy: currentWpn.id === 'sniper' || currentWpn.id === 'deagle' || bMod.staggered });
+        const knock = currentWpn.id === 'shotgun' ? 0.85 : (currentWpn.id === 'deagle' ? 0.45 : 0);
         if (coop.connected && !coop.isHost) {
           physics.spawnBurst(h.point, isHead ? 0xff2e2e : 0xffa62b, isHead ? 7 : 4, 5.5);
           coop.sendMonsterDamage(m.id, dmg, isHead, knock, state.pos.x, state.pos.z);
@@ -3262,7 +3480,8 @@ function fireWeapon() {
         anyHit = true;
         const pt = bestM.mesh.position.clone().add(new THREE.Vector3(0, 1.35 * bestM.scale, 0));
         const dmg = currentWpn.dmg * state.dmgMult;
-        const knock = currentWpn.id === 'shotgun' ? 0.7 : 0;
+        combatOverhaul.spawnDamageNumber(pt, dmg, { isHead: false, isHeavy: currentWpn.id === 'sniper' || currentWpn.id === 'deagle' });
+        const knock = currentWpn.id === 'shotgun' ? 0.7 : (currentWpn.id === 'deagle' ? 0.4 : 0);
         if (coop.connected && !coop.isHost) {
           physics.spawnBurst(pt, 0xffa62b, 4, 5.5);
           coop.sendMonsterDamage(bestM.id, dmg, false, knock, state.pos.x, state.pos.z);
@@ -3336,9 +3555,21 @@ function fireWeapon() {
 
 // ==================== ARMORY SHOP (CLEAN AAA LABELS) ====================
 function renderShop() {
+  safeHouseDefense.syncWeaponWall(weapons, state.goldSkin);
   document.getElementById('shop-cash').textContent = state.cash;
   const grid = document.getElementById('shop-grid');
   const catalog = [
+    {
+      name: 'النسر الفضي .50 (Desert Eagle)', desc: 'مسدس ثقيل مطلي بالكروم بضرر رأس خارق (3.2x) وإطلاق حاد',
+      cost: weapons.deagle.cost, owned: weapons.deagle.owned, active: currentWpn.id === 'deagle',
+      action: () => {
+        if (weapons.deagle.owned) { selectWeapon('deagle'); renderShop(); return; }
+        if (state.cash >= weapons.deagle.cost) {
+          state.cash -= weapons.deagle.cost; weapons.deagle.owned = true;
+          selectWeapon('deagle'); audio.play('cash'); renderShop();
+        }
+      }
+    },
     {
       name: 'رشاش MP5 التكتيكي', desc: 'إطلاق فائق السرعة ومخزن 40 طلقة ممتاز للقتال القريب والسريع',
       cost: weapons.mp5.cost, owned: weapons.mp5.owned, active: currentWpn.id === 'mp5',
@@ -3384,6 +3615,62 @@ function renderShop() {
       }
     },
     {
+      name: 'قاذف صواريخ RPG-7 💥', desc: 'صواريخ حقيقية تطير بذيل دخان وتفجّر موجات الوحوش والزعماء',
+      cost: weapons.rpg.cost, owned: weapons.rpg.owned, active: currentWpn.id === 'rpg',
+      action: () => {
+        if (weapons.rpg.owned) { selectWeapon('rpg'); renderShop(); return; }
+        if (state.cash >= weapons.rpg.cost) {
+          state.cash -= weapons.rpg.cost; weapons.rpg.owned = true;
+          selectWeapon('rpg'); audio.play('cash'); renderShop();
+        }
+      }
+    },
+    {
+      name: '🔧 كاتم صوت تكتيكي (3D)', desc: 'يظهر على السلاح • صوت مكتوم، دقة أعلى (-15% تشتت) ولا يثير الذعر',
+      cost: 160, owned: !!state.attachments.suppressor, isUpgrade: true,
+      action: () => {
+        if (!state.attachments.suppressor && state.cash >= 160) {
+          state.cash -= 160; state.attachments.suppressor = true;
+          syncWeaponAttachments(state.attachments); saveGunsmith(state.attachments);
+          audio.play('reload'); showToast('تم تركيب الكاتم التكتيكي على أسلحتك!', '#86efac'); renderShop();
+        }
+      }
+    },
+    {
+      name: '🔧 ليزر تصويب حيّ (3D)', desc: 'شعاع ليزر أحمر حيّ على الأهداف + تقليص التشتت بدون منظار بنسبة 35%',
+      cost: 190, owned: !!state.attachments.laser, isUpgrade: true,
+      action: () => {
+        if (!state.attachments.laser && state.cash >= 190) {
+          state.cash -= 190; state.attachments.laser = true;
+          syncWeaponAttachments(state.attachments); saveGunsmith(state.attachments);
+          audio.play('radio_beep'); showToast('تم تركيب وحدة الليزر التكتيكي!', '#f87171'); renderShop();
+        }
+      }
+    },
+    {
+      name: '🔧 مقبض أمامي ثابت (3D)', desc: 'يقلّص الارتداد واهتزاز الكاميرا بنسبة 38% لثبات كامل أثناء الرش',
+      cost: 210, owned: !!state.attachments.grip, isUpgrade: true,
+      action: () => {
+        if (!state.attachments.grip && state.cash >= 210) {
+          state.cash -= 210; state.attachments.grip = true;
+          syncWeaponAttachments(state.attachments); saveGunsmith(state.attachments);
+          audio.play('reload'); showToast('تم تركيب المقبض الأمامي المضاد للارتداد!', '#93c5fd'); renderShop();
+        }
+      }
+    },
+    {
+      name: '🔧 مخزن ذخيرة موسّع (+50%)', desc: 'يُطيل مخزن كل سلاح بنسبة 50% (AKM 45 • MP5 60 • PKM 112 • RPG 2)',
+      cost: 240, owned: !!state.attachments.extMag, isUpgrade: true,
+      action: () => {
+        if (!state.attachments.extMag && state.cash >= 240) {
+          state.cash -= 240; state.attachments.extMag = true;
+          syncWeaponAttachments(state.attachments); saveGunsmith(state.attachments);
+          for (const k of wpnOrder) weapons[k].mag = weapons[k].magSize;
+          audio.play('reload'); showToast('تم تركيب المخازن الموسّعة (+50%)!', '#fde047'); renderShop();
+        }
+      }
+    },
+    {
       name: 'طلاء كوش الذهبي', desc: 'طلاء ذهبي منقوش لجميع الأسلحة مع زيادة +15% في سرعة الإطلاق',
       cost: 350, owned: state.goldSkin, isUpgrade: true,
       action: () => {
@@ -3421,7 +3708,7 @@ function renderShop() {
       action: () => {
         if (state.cash >= 120) {
           state.cash -= 120;
-          weapons.akm.reserve += 90; weapons.mp5.reserve += 120; weapons.shotgun.reserve += 24; weapons.pkm.reserve += 150; weapons.sniper.reserve += 15;
+          weapons.akm.reserve += 90; weapons.deagle.reserve += 28; weapons.mp5.reserve += 120; weapons.shotgun.reserve += 24; weapons.pkm.reserve += 150; weapons.sniper.reserve += 15; weapons.rpg.reserve += 4;
           state.nades += 2; state.meds += 1;
           audio.play('reload'); renderShop();
         }
@@ -3652,6 +3939,23 @@ function handleContextInteract() {
       updateHUD();
     } else if (h.type === 'house_garage') {
       toggleGarageModal(true);
+    } else if (h.type === 'house_supply') {
+      if (!safeHouseDefense.upgrades.solarGrid) {
+        showToast('قم بتركيب «ألواح الطاقة الشمسية ومحطة الإمداد» من قائمة المنزل أولاً!', '#fde047');
+      } else {
+        weapons.akm.reserve = Math.max(weapons.akm.reserve, 180);
+        weapons.deagle.reserve = Math.max(weapons.deagle.reserve, 56);
+        weapons.mp5.reserve = Math.max(weapons.mp5.reserve, 240);
+        weapons.shotgun.reserve = Math.max(weapons.shotgun.reserve, 48);
+        weapons.pkm.reserve = Math.max(weapons.pkm.reserve, 300);
+        weapons.sniper.reserve = Math.max(weapons.sniper.reserve, 30);
+        weapons.rpg.reserve = Math.max(weapons.rpg.reserve, 8);
+        state.armor = Math.min(state.maxArmor, state.armor + 45);
+        state.hp = Math.min(state.maxHp, state.hp + 40);
+        audio.play('reload', { volume: 0.85 });
+        showToast('تمت تعبئة كل الذخيرة +45 درع من محطة إمداد المنزل! ☀️', '#4ade80');
+        updateHUD();
+      }
     } else if (h.type === 'house_gen') {
       if (safeHouse.generatorFueled) {
         showToast('المولّد يعمل بالفعل ويضيء الحوش', '#86efac');
@@ -3927,13 +4231,15 @@ function updateDriving(dt, elapsed, pad) {
   let steer    = 0;
   if (keys['KeyA'] || keys['ArrowLeft'] || driveTouch.left) steer -= 1;
   if (keys['KeyD'] || keys['ArrowRight'] || driveTouch.right) steer += 1;
-  let handbrake = !!keys['Space'];
+  let handbrake = !!(keys['Space'] || driveTouch.drift);
+  let nitro = !!(keys['ShiftLeft'] || keys['ShiftRight'] || driveTouch.nitro);
 
   if (pad) {
     if (pad.fire) throttle = 1;
     if (pad.ads) brake = 1;
     if (Math.abs(pad.moveX) > 0.05) steer = pad.moveX;
     if (pad.handbrakeHeld) handbrake = true;
+    if (pad.dash) nitro = true;
     if (pad.crouch) vehicles.honk();
     if (pad.camToggle) toggleCameraPerspective();
     if (pad.dpadRight) toggleVehicleDoorsAction();
@@ -3949,7 +4255,7 @@ function updateDriving(dt, elapsed, pad) {
 
   const vehState = vehicles.update(
     dt,
-    { throttle, brake, steer, handbrake, camYawOffset: state.driveCamOffset },
+    { throttle, brake, steer, handbrake, nitro, camYawOffset: state.driveCamOffset },
     camera,
     monsters,
     (m, ramDmg, vehPos) => {
@@ -3965,18 +4271,31 @@ function updateDriving(dt, elapsed, pad) {
     (impactSpd) => {
       gamepad.rumble(180, 0.5, Math.min(1, impactSpd / 18));
       state.shake = 0.06;
+      gtaAction.onVehicleCrash(impactSpd);
     },
-    { isNight: weather.isNight(), weatherMode: weather.mode }
+    { isNight: weather.isNight(), weatherMode: weather.mode, wetness: weather.wetness, onStuntLand: (airTime) => {
+      gamepad.rumble(240, 0.65, 0.9);
+      state.shake = 0.045;
+      gtaAction.onStuntLanding(airTime, addCash, (xp) => activities.addXp(xp));
+    } }
   );
 
   if (vehState) {
     state.pos.set(vehState.pos.x, 1.72, vehState.pos.z);
     state.yaw = vehState.rotY + Math.PI;
     document.getElementById('veh-kmh').textContent = String(vehState.kmh);
+    const nFill = document.getElementById('veh-nitro-fill');
+    if (nFill) nFill.style.width = `${vehState.nitro}%`;
+    const wantDriveFov = vehState.nitroActive ? 86 : (72 + Math.min(9, vehState.kmh * 0.075));
+    if (Math.abs(camera.fov - wantDriveFov) > 0.15) {
+      camera.fov = THREE.MathUtils.lerp(camera.fov, wantDriveFov, Math.min(1, dt * 8));
+      camera.updateProjectionMatrix();
+    }
+    state._lastVehState = vehState;
     if (vehState.kmh > 18 || handbrake) {
       const rearX = vehState.pos.x - Math.sin(vehState.rotY) * 2.1;
       const rearZ = vehState.pos.z - Math.cos(vehState.rotY) * 2.1;
-      vfx.spawnTireDust(new THREE.Vector3(rearX, 0.2, rearZ), Math.min(1, vehState.kmh / 70));
+      vfx.spawnTireDust(new THREE.Vector3(rearX, 0.2, rearZ), Math.min(1, vehState.kmh / 70), weather.wetness > 0.3);
     }
 
     // Drive-In Workshop Proximity Detection (Safe House Repair Bay + City Workshops!)
@@ -4258,6 +4577,7 @@ function updatePlayer(dt, elapsed, pad) {
 
   if (state.fireCd > 0) state.fireCd -= dt;
   if (state.dashCd > 0) state.dashCd -= dt;
+  if (state.meleeCd > 0) state.meleeCd -= dt;
 
   const targetFov = state.ads ? currentWpn.adsFov : (timeShift.active ? 80 : (sprinting ? 77 : 72));
   if (Math.abs(camera.fov - targetFov) > 0.15) {
@@ -4299,7 +4619,8 @@ function updatePlayer(dt, elapsed, pad) {
     reloadProgress: relProg,
     swayX: state.swayX,
     swayY: state.swayY,
-    bob: state.bob
+    bob: state.bob,
+    magCount: currentWpn.mag
   });
 
   // Subtle AAA Camera Bank/Roll on Strafing for Fluid Weighted Motion
@@ -4476,6 +4797,7 @@ function triggerEnd(win) {
   phase = 'end';
   mouseDown = false; mouseAds = false; touchAds = false; touchFiring = false; state.ads = false;
   audio.setHaboobVolume(0);
+  if (audio.setRainVolume) audio.setRainVolume(0, false);
   document.body.classList.remove('cutscene');
   document.body.classList.remove('cockpit-mode');
   if (splitScreen) player2.disable();
@@ -4671,6 +4993,49 @@ document.getElementById('time-night-btn').onclick = () => {
   audio.playClick();
   showToast('تم ضبط الوقت إلى الليل المضيء (21:00) — استمتع بأضواء الخرطوم!', '#93c5fd');
 };
+
+function syncWeatherBtns(mode) {
+  const map = { clear: 'w-clear-btn', haboob: 'w-haboob-btn', storm: 'w-storm-btn', apocalypse: 'w-apoc-btn' };
+  Object.entries(map).forEach(([k, id]) => {
+    const el = document.getElementById(id);
+    if (el) el.classList.toggle('sel', k === mode);
+  });
+}
+const bindWeatherBtn = (id, mode, msg, col) => {
+  const el = document.getElementById(id);
+  if (!el) return;
+  el.onclick = () => {
+    weather.setMode(mode, true);
+    syncWeatherBtns(mode);
+    audio.playClick();
+    showToast(msg, col);
+  };
+};
+bindWeatherBtn('w-clear-btn', 'clear', '☀️ سماء الخرطوم صافية الآن', '#fde047');
+bindWeatherBtn('w-haboob-btn', 'haboob', '🌪 بدأت عاصفة هبوب رملية كثيفة!', '#fdba74');
+bindWeatherBtn('w-storm-btn', 'storm', '🌧 مطر غزير وبرق يضيء شوارع الخرطوم!', '#7dd3fc');
+bindWeatherBtn('w-apoc-btn', 'apocalypse', '⛈ عاصفة الصدع القرمزي العنيفة!', '#fca5a5');
+
+const wBoltBtn = document.getElementById('w-bolt-btn');
+if (wBoltBtn) {
+  wBoltBtn.onclick = () => {
+    const focus = vehicles.activeVehicle ? vehicles.activeVehicle.mesh.position : state.pos;
+    closeGtaPause();
+    weather.triggerLightning(focus);
+    state.shake = Math.max(state.shake, 0.04);
+  };
+}
+const wAutoBtn = document.getElementById('w-auto-btn');
+if (wAutoBtn) {
+  wAutoBtn.onclick = () => {
+    weather.setAutoWeather(!weather.autoWeather);
+    wAutoBtn.classList.toggle('sel', weather.autoWeather);
+    wAutoBtn.textContent = weather.autoWeather ? '🔄 طقس تلقائي: نشط ✓' : '🔄 طقس تلقائي: متوقف';
+    audio.playClick();
+    showToast(weather.autoWeather ? 'تم تفعيل تقلبات الطقس التلقائية في الخرطوم' : 'تم إيقاف تغيّر الطقس التلقائي', '#93c5fd');
+  };
+}
+
 document.getElementById('btn-trigger-blackout').onclick = () => {
   weather.setTime(0.0);
   state.flashOn = true;
@@ -4722,11 +5087,15 @@ window.addEventListener('keydown', (e) => {
   if (e.code === 'KeyC') { state.crouch = !state.crouch; }
   if (e.code === 'KeyV') triggerDash();
   if (e.code === 'Space') { e.preventDefault(); triggerJump(); }
+  if (e.code === 'KeyX') performMeleeStrike();
+  if (e.code === 'KeyI') triggerInspect();
   if (e.code === 'Digit1') selectWeapon('akm');
-  if (e.code === 'Digit2') selectWeapon('mp5');
-  if (e.code === 'Digit3') selectWeapon('shotgun');
-  if (e.code === 'Digit4') selectWeapon('pkm');
-  if (e.code === 'Digit5') selectWeapon('sniper');
+  if (e.code === 'Digit2') selectWeapon('deagle');
+  if (e.code === 'Digit3') selectWeapon('mp5');
+  if (e.code === 'Digit4') selectWeapon('shotgun');
+  if (e.code === 'Digit5') selectWeapon('pkm');
+  if (e.code === 'Digit6') selectWeapon('sniper');
+  if (e.code === 'Digit7') selectWeapon('rpg');
 });
 window.addEventListener('keyup', (e) => { keys[e.code] = false; });
 
@@ -4804,7 +5173,75 @@ document.getElementById('t-heal').onclick = useMedkit;
 document.getElementById('t-jump').onclick = triggerJump;
 document.getElementById('t-dash').onclick = triggerDash;
 document.getElementById('t-nade').onclick = throwGrenade;
+
+function summonArenaBoss(kind) {
+  if (phase !== 'play') return;
+  toggleGtaPause(false);
+  if (vehicles.activeVehicle) exitActiveVehicle();
+  const dist = kind === 'boss' ? 30 : 24;
+  const fwdX = -Math.sin(state.yaw);
+  const fwdZ = -Math.cos(state.yaw);
+  const rawX = state.pos.x + fwdX * dist;
+  const rawZ = state.pos.z + fwdZ * dist;
+  const safe = physics.resolveHorizontal(rawX, rawZ, 1.5);
+  const spawned = monsters.spawn(kind, safe.x, safe.z);
+  spawned.isArenaBoss = true;
+
+  document.getElementById('boss-wrap').style.display = 'block';
+  document.getElementById('boss-name').textContent = kind === 'boss' ? 'ملِك الصدع الكوشي — حلبة التحدي' : 'الحارس العملاق — حلبة التحدي';
+  document.getElementById('boss-fill').style.width = '100%';
+  weather.triggerLightning(spawned.mesh.position);
+  audio.play('boss_roar', { volume: 1.0 });
+  state.shake = 0.085;
+  showSub(
+    kind === 'boss' ? '👑 ملِك الصدع الكوشي' : '🛡 الحارس العملاق',
+    kind === 'boss'
+      ? 'استعد لـ 3 مراحل قتالية! استهدف نواة الصدر المضيئة، واقفز فوق موجات الصدمة، ودمّر بلورات الدرع عند 66%!'
+      : 'انتبه لقذائف الطاقة وموجات الصدمة الأرضية — استهدف نواة صدره المضيئة لضرر مضاعف!',
+    5600
+  );
+}
+const btnSummonWarden = document.getElementById('btn-summon-warden');
+if (btnSummonWarden) btnSummonWarden.onclick = () => summonArenaBoss('warden');
+const btnSummonBoss = document.getElementById('btn-summon-boss');
+if (btnSummonBoss) btnSummonBoss.onclick = () => summonArenaBoss('boss');
+
+const btnStartBaseSiege = document.getElementById('btn-start-base-siege');
+if (btnStartBaseSiege) {
+  btnStartBaseSiege.onclick = () => {
+    if (phase !== 'play') return;
+    toggleGtaPause(false);
+    if (vehicles.activeVehicle) exitActiveVehicle();
+    const homePos = safeHouse.getCourtyardPos();
+    if (Math.hypot(state.pos.x - homePos.x, state.pos.z - homePos.z) > 35) {
+      state.pos.set(homePos.x - 1.5, 1.72, homePos.z);
+      state.yaw = Math.PI / 2;
+    }
+    safeHouseDefense.startSiege({
+      onSub: (sp, tx, dur) => showSub(sp, tx, dur, true),
+      onToast: (t, c) => showToast(t, c),
+      weather
+    });
+  };
+}
+const btnTpSafeHouse = document.getElementById('btn-tp-safehouse');
+if (btnTpSafeHouse) {
+  btnTpSafeHouse.onclick = () => {
+    if (phase !== 'play') return;
+    toggleGtaPause(false);
+    if (vehicles.activeVehicle) exitActiveVehicle();
+    const homePos = safeHouse.getCourtyardPos();
+    state.pos.set(homePos.x, 1.72, homePos.z);
+    state.yaw = Math.PI / 2;
+    audio.play('dash', { volume: 0.65 });
+    showToast('تم الانتقال إلى حوش منزلك الآمن بحي النصر مربع 26', '#4ade80');
+  };
+}
+
+
 document.getElementById('t-swap').onclick = cycleWeapon;
+document.getElementById('t-melee').onclick = performMeleeStrike;
+document.getElementById('wpn-name').onclick = () => { if (!vehicles.activeVehicle) triggerInspect(); };
 document.getElementById('t-ts').onclick = () => timeShift.toggle();
 document.getElementById('t-cam').onclick = toggleCameraPerspective;
 document.getElementById('t-interact').onclick = handleContextInteract;
@@ -4822,13 +5259,15 @@ bindHoldBtn('dt-left', 'left');
 bindHoldBtn('dt-right', 'right');
 bindHoldBtn('dt-gas', 'gas');
 bindHoldBtn('dt-brake', 'brake');
+bindHoldBtn('dt-nitro', 'nitro');
+bindHoldBtn('dt-drift', 'drift');
 document.getElementById('dt-exit').onclick = exitActiveVehicle;
 document.getElementById('dt-horn').onclick = () => vehicles.honk();
 
 // ==================== MAIN 60 FPS ANIMATION LOOP ====================
 initWorldEntities();
 const mobPerf = new MobilePerformanceEngine(scene, hwInfo, { safeHouse, vehicles, skyDome, weaponRig, playerAvatar, monsters, coop, weather });
-mobPerf.bakeScene({ traffic, citizens, livingCity, cityDensity, downtown, interiors, completeExp, horrorAtmo, storyDrama, pickups, worldRefs });
+mobPerf.bakeScene({ traffic, citizens, livingCity, cityDensity, downtown, interiors, completeExp, horrorAtmo, storyDrama, pickups, worldRefs, gtaAction, combatOverhaul, bossOverhaul, safeHouseDefense });
 const clock = new THREE.Clock();
 const MENU_FOCUS_POS = new THREE.Vector3(-12, 0, -210);
 let fpsF = 0;
@@ -4841,8 +5280,65 @@ let lastTsPct = -1;
 let lastRaceSec = -1;
 let lastSideSec = -1;
 
-function animate() {
+const FPS_CAP_KEY = 'echoes_khartoum_fpscap_v48';
+let targetFpsCap = (() => {
+  try {
+    const saved = Number(localStorage.getItem(FPS_CAP_KEY));
+    if (saved === 30 || saved === 45 || saved === 60) return saved;
+  } catch (_) {}
+  return hwInfo.isLightGpu ? 45 : 60;
+})();
+let _lastFrameMs = 0;
+
+function setFpsCap(cap, announce = true) {
+  targetFpsCap = cap;
+  try { localStorage.setItem(FPS_CAP_KEY, String(cap)); } catch (_) {}
+  [30, 45, 60].forEach((v) => {
+    const b = document.getElementById(`fps-cap-${v}`);
+    if (b) b.classList.toggle('sel', v === cap);
+  });
+  if (announce) {
+    audio.playClick();
+    showToast(cap === 30 ? '❄️ تم تحديد السقف على 30 FPS (أبرد وأهدأ وضع للمروحة)' : (cap === 45 ? '⚡ تم تحديد السقف على 45 FPS (سلاسة + حرارة منخفضة)' : '🔥 تم فتح السقف على 60 FPS'), '#bae6fd');
+  }
+}
+[30, 45, 60].forEach((v) => {
+  const b = document.getElementById(`fps-cap-${v}`);
+  if (b) b.onclick = () => setFpsCap(v, true);
+});
+setFpsCap(targetFpsCap, false);
+
+const btnEcoCool = document.getElementById('btn-eco-cool');
+if (btnEcoCool) {
+  btnEcoCool.onclick = () => {
+    setQuality('fast');
+    setFpsCap(30, false);
+    audio.playClick();
+    showToast('❄️ تم تفعيل وضع التبريد الصامت (30 FPS + إيقاف الظلال الثقيلة)!', '#38bdf8');
+  };
+}
+
+function animate(nowMs = performance.now()) {
   requestAnimationFrame(animate);
+
+  // V48 Thermal Sleep: Pause all GPU/CPU work when browser tab is hidden!
+  if (document.hidden) {
+    clock.getDelta();
+    return;
+  }
+
+  // V48 Smart Frame Pacer:
+  // - Full-screen Pause / Shop / Map / Garage modals -> 6 FPS (drops GPU usage to ~3% while keeping UI & gamepad instant!)
+  // - Title Menu -> 24 FPS (keeps atmospheric camera smooth without spinning up laptop fans!)
+  // - Active Gameplay -> Respects user's 30 / 45 / 60 FPS cap!
+  const modalBlocking3D = (phase === 'play') && (gtaPauseOpen || shopOpen || noteOpen || missionModalOpen || mapModalOpen || garageModalOpen || padModalOpen || storyDrama.decisionOpen);
+  const effCap = modalBlocking3D ? 6 : (phase === 'menu' ? 24 : targetFpsCap);
+  const minInterval = effCap < 58 ? (1000 / effCap) - 1.2 : 0;
+  if (minInterval > 0 && (nowMs - _lastFrameMs) < minInterval) {
+    return;
+  }
+  _lastFrameMs = nowMs;
+
   const dt = Math.min(clock.getDelta(), 0.05);
   const elapsed = clock.getElapsedTime();
 
@@ -4980,6 +5476,63 @@ function animate() {
   if (phase === 'menu') cityDensity.update(dt, elapsed, MENU_FOCUS_POS, weather, isNightNow, false);
   mobPerf.update(elapsed, phase === 'menu' ? MENU_FOCUS_POS : focusNow, { flashlight, headlight: vehicles.headlight, fxLight, worldRefs, isNight: isNightNow, blackoutActive: horrorAtmo.blackout.active });
   vfx.update(dt);
+  if (phase === 'play') {
+    const activeV = vehicles.activeVehicle;
+    const inHomeNow = safeHouse.isInsideSafeZone(focusNow.x, focusNow.z);
+    gtaAction.update(dt, elapsed, {
+      focusPos: focusNow,
+      activeVehicle: activeV,
+      vehState: activeV ? state._lastVehState : null,
+      inSafeHouse: inHomeNow,
+      addCashFn: addCash,
+      addXpFn: (xp) => activities.addXp(xp),
+      onPatrolNudge: (stars) => {
+        if (!psCheats.flags.godMode) {
+          applyLocalPlayerDamage(activeV ? (4 + stars * 1.5) : (8 + stars * 2), false);
+        }
+        state.shake = 0.045;
+      }
+    });
+    combatOverhaul.update(dt, elapsed, {
+      laserEnabled: !!(state.attachments && state.attachments.laser),
+      laserOriginObj: getLaserEmitter(currentWpn.id),
+      showLaser: !activeV && !state.thirdPerson && !state.reloading && weaponRig.visible,
+      monsters,
+      worldHitMeshes: worldRefs.worldHitMeshes
+    });
+    bossOverhaul.update(dt, elapsed, {
+      monsters,
+      playerPos: focusNow,
+      playerOnGround: state.onGround,
+      inVehicle: !!activeV,
+      safeHouse,
+      weather,
+      onPlayerDamaged: (dmg, isHeavy, attackerPos) => {
+        if (attackerPos) combatOverhaul.showDirectionalDamage(state.pos, state.yaw, attackerPos);
+        applyLocalPlayerDamage(dmg, isHeavy);
+      },
+      onBossPhaseChange: (boss, phaseNum) => {
+        if (phaseNum === 3) {
+          state.shake = 0.11;
+          gamepad.rumble(420, 0.85, 1.0);
+          showSub('🔥 المرحلة النهائية 3/3', 'انفجر غضب ملِك الصدع! احذر الاندفاع الوحشي السريع وقذائف الصدع الخماسية!', 5400, true);
+        }
+      },
+      onSub: (sp, tx, dur) => showSub(sp, tx, dur, true)
+    });
+    safeHouseDefense.update(dt, elapsed, {
+      monsters,
+      playerPos: focusNow,
+      addCashFn: addCash,
+      combatOverhaul,
+      onDamageMonster: (m, dmg, hitPt, fromPos, knock) => {
+        const res = monsters.damage(m, dmg, false, hitPt, fromPos, knock);
+        handleMonsterDamageUI(m, res.killed, false, res.enragedNow);
+      },
+      onSub: (sp, tx, dur) => showSub(sp, tx, dur, true),
+      onToast: (t, c) => showToast(t, c)
+    });
+  }
   gfx.updateShadowsAndGrade(dt, elapsed, phase === 'menu' ? MENU_FOCUS_POS : focusNow, weather, timeShift.blend);
   safeHouse.update(dt);
   if (phase === 'play' && coop.connected) {
@@ -5013,7 +5566,7 @@ function animate() {
     vehicles.updateRemoteVehicles(dt);
 
     const focusPos = vehicles.activeVehicle ? vehicles.activeVehicle.mesh.position : state.pos;
-    weather.update(dt, elapsed, focusPos, true);
+    weather.update(dt, elapsed, focusPos, true, { sheltered: !!(vehicles.cockpitMode || safeHouse.isInsideSafeZone(focusPos.x, focusPos.z)) });
 
     // Nightfall Alert Transition (Citizens shelter + flashlight auto-on!)
     if (isNightNow && !state.wasNight) {
@@ -5161,7 +5714,7 @@ function animate() {
 
       monsters.update(
         dt, elapsed, targetList, camera,
-        (dmg, isBoss, targetIdx) => {
+        (dmg, isBoss, targetIdx, attackerPos) => {
           if (targetIdx === 1 && splitScreen) {
             player2.takeDamage(dmg, isBoss);
             return;
@@ -5171,6 +5724,7 @@ function animate() {
             broadcastStoryEvent({ type: 'hit_guest', dmg, isBoss, toSid });
             return;
           }
+          if (attackerPos) combatOverhaul.showDirectionalDamage(state.pos, state.yaw, attackerPos);
           applyLocalPlayerDamage(dmg, isBoss);
         },
         (speaker, whisper) => showSub(speaker, whisper, 3200),
@@ -5271,7 +5825,7 @@ function animate() {
       weaponRig.visible = false;
       if (vehicles.activeVehicle) playerAvatar.root.visible = false;
     }
-    gfx.render();
+    if (!modalBlocking3D) gfx.render();
   }
   if (!bootHidden) {
     bootHidden = true;

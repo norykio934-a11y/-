@@ -93,11 +93,11 @@ export class CombatVFX {
   }
 
   // Khartoum Road / Sand Tire Dust Clouds kicked up behind Hilux & Raksha!
-  spawnTireDust(worldPos, intensity = 0.6) {
+  spawnTireDust(worldPos, intensity = 0.6, wet = false) {
     if (this.puffs.length >= 30 || Math.random() > 0.45) return;
     const mat = new THREE.SpriteMaterial({
       map: this.smokeTex,
-      color: 0xc2a378,
+      color: wet ? 0xcbe3f5 : 0xc2a378,
       transparent: true,
       opacity: Math.min(0.45, 0.22 + intensity * 0.25),
       depthWrite: false

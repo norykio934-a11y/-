@@ -594,8 +594,8 @@ export class VehicleManager {
       beamMeta = { x: 0.74, y: 0.56, z: 2.38 };
 
       const floor = new THREE.Mesh(vBox(1.92, 0.11, 4.46), darkMat); floor.position.set(0, 0.27, 0);
-      const hood = new THREE.Mesh(sg.gtHood, paint);
-      const rearDeck = new THREE.Mesh(sg.gtRear, paint);
+      const hood = new THREE.Mesh(sg.gtHood, paint); hood.castShadow = true;
+      const rearDeck = new THREE.Mesh(sg.gtRear, paint); rearDeck.castShadow = true;
       const rearBulk = new THREE.Mesh(vBox(1.84, 0.44, 0.10), darkMat); rearBulk.position.set(0, 0.86, -0.88);
       const roof = new THREE.Mesh(sg.gtRoof, paint);
       const headliner = new THREE.Mesh(vPlane(1.42, 1.16), dashMat); headliner.rotation.x = Math.PI / 2; headliner.position.set(0, 1.195, -0.22);
@@ -672,8 +672,8 @@ export class VehicleManager {
       beamMeta = { x: 0.76, y: 0.96, z: 2.50 };
 
       const floor = new THREE.Mesh(vBox(1.94, 0.14, 4.66), darkMat); floor.position.set(0, 0.44, 0);
-      const hood = new THREE.Mesh(sg.crHood, paint);
-      const rearLower = new THREE.Mesh(sg.crRear, paint);
+      const hood = new THREE.Mesh(sg.crHood, paint); hood.castShadow = true;
+      const rearLower = new THREE.Mesh(sg.crRear, paint); rearLower.castShadow = true;
       const roof = new THREE.Mesh(sg.crRoof, paint);
       const headliner = new THREE.Mesh(vPlane(1.76, 2.90), dashMat); headliner.rotation.x = Math.PI / 2; headliner.position.set(0, 1.89, -0.58);
       bodyGroup.add(floor, hood, rearLower, roof, headliner);
@@ -751,9 +751,9 @@ export class VehicleManager {
       beamMeta = { x: 0.74, y: 0.90, z: 2.54 };
 
       const floor = new THREE.Mesh(vBox(1.90, 0.14, 4.78), darkMat); floor.position.set(0, 0.42, 0);
-      const hood = new THREE.Mesh(sg.hiHood, paint);
+      const hood = new THREE.Mesh(sg.hiHood, paint); hood.castShadow = true;
       const cabinBack = new THREE.Mesh(vBox(1.90, 0.70, 0.12), paint); cabinBack.position.set(0, 0.82, -0.52);
-      const roof = new THREE.Mesh(sg.hiRoof, paint);
+      const roof = new THREE.Mesh(sg.hiRoof, paint); roof.castShadow = true;
       const headliner = new THREE.Mesh(vPlane(1.72, 1.26), dashMat); headliner.rotation.x = Math.PI / 2; headliner.position.set(0, 1.815, 0.16);
       // Sculpted Beveled Cargo Bed Side Walls + Tailgate
       const bedL = new THREE.Mesh(sg.hiBedSide, paint); bedL.position.x = 0.89;
@@ -832,7 +832,7 @@ export class VehicleManager {
       beamMeta = { x: 0.0, y: 0.88, z: 1.48 };
 
       const floor = new THREE.Mesh(vBox(1.22, 0.10, 2.34), darkMat); floor.position.set(0, 0.34, 0.04);
-      const frontCowl = new THREE.Mesh(sg.rkNose, paint);
+      const frontCowl = new THREE.Mesh(sg.rkNose, paint); frontCowl.castShadow = true;
       const rearBox = new THREE.Mesh(sg.rkRear, paint);
       const canopy = new THREE.Mesh(new THREE.CylinderGeometry(0.68, 0.72, 1.98, 12, 1, false, 0, Math.PI), new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.78 }));
       canopy.rotation.z = Math.PI / 2; canopy.rotation.y = Math.PI / 2; canopy.scale.set(1.0, 0.52, 1.0);
@@ -929,6 +929,11 @@ export class VehicleManager {
       camDist: isGT ? 6.8 : (isCruiser ? 8.0 : (isHilux ? 7.6 : 5.6)),
       camHeight: isGT ? 2.55 : (isCruiser ? 3.4 : (isHilux ? 3.2 : 2.5)),
       ramCooldown: 0,
+      nitro: 100,
+      nitroActive: false,
+      vy: 0,
+      airTime: 0,
+      isAirborne: false,
       netTarget: null
     };
     this.vehicles.push(v);
@@ -1184,9 +1189,9 @@ export class VehicleManager {
 
   updateVisibility(focusPos, tierOrMobile = false) {
     const tier = typeof tierOrMobile === 'string' ? tierOrMobile : (tierOrMobile ? 'mobile' : 'laptop_igpu');
-    const maxD = tier === 'mobile' ? 68 : (tier === 'laptop_igpu' ? 162 : 285);
+    const maxD = tier === 'mobile' ? 150 : (tier === 'laptop_igpu' ? 185 : 290);
     const maxSq = maxD * maxD;
-    const intSq = (tier === 'mobile' ? 18 : 34) ** 2;
+    const intSq = (tier === 'mobile' ? 32 : 44) ** 2;
     for (let i = 0; i < this.vehicles.length; i++) {
       const v = this.vehicles[i];
       if (v === this.activeVehicle || v === this.gunnerVehicle || v.netTarget) {
@@ -1372,7 +1377,7 @@ export class VehicleManager {
     if (v.ramCooldown > 0) v.ramCooldown -= dt;
     this._animateVehicleDoors(v, dt);
 
-    const { throttle = 0, brake = 0, steer = 0, handbrake = false, camYawOffset = 0 } = controls;
+    const { throttle = 0, brake = 0, steer = 0, handbrake = false, nitro = false, camYawOffset = 0 } = controls;
     v.prevSpeed = v.speed;
 
     if (throttle > 0.05) v.speed += v.accel * throttle * dt;
@@ -1492,26 +1497,37 @@ export class VehicleManager {
 
     const isNight = !!(envState && envState.isNight);
     const weatherMode = (envState && envState.weatherMode) || 'clear';
+    const wetness = (envState && typeof envState.wetness === 'number') ? envState.wetness : 0;
     this._beamGroup.visible = isNight || weatherMode === 'storm' || weatherMode === 'apocalypse';
 
-    const { throttle = 0, brake = 0, steer = 0, handbrake = false, camYawOffset = 0 } = controls;
+    const { throttle = 0, brake = 0, steer = 0, handbrake = false, nitro = false, camYawOffset = 0 } = controls;
     v.prevSpeed = v.speed;
 
-    if (throttle > 0.05) v.speed += v.accel * throttle * dt;
-    else if (brake > 0.05) {
-      if (v.speed > 0.8) v.speed -= v.accel * 2.2 * brake * dt;
+    const canNitro = !!(nitro && v.nitro > 3 && (throttle > 0.05 || v.speed > 2.5));
+    v.nitroActive = canNitro;
+    const effAccel = canNitro ? v.accel * 1.88 : v.accel;
+    const effMaxSpd = canNitro ? v.maxSpeed * 1.38 : v.maxSpeed;
+
+    if (canNitro) {
+      v.nitro = Math.max(0, v.nitro - 30 * dt);
+      v.speed += effAccel * dt;
+    } else if (throttle > 0.05) {
+      v.speed += v.accel * throttle * dt;
+    } else if (brake > 0.05) {
+      const wetGrip = 1.0 - wetness * 0.24;
+      if (v.speed > 0.8) v.speed -= v.accel * 2.2 * wetGrip * brake * dt;
       else v.speed -= v.accel * 0.85 * brake * dt;
     } else {
       v.speed *= Math.pow(0.28, dt);
       if (Math.abs(v.speed) < 0.08) v.speed = 0;
     }
 
-    if (handbrake) v.speed *= Math.pow(0.06, dt);
-    v.speed = Math.max(v.maxReverse, Math.min(v.maxSpeed, v.speed));
+    if (handbrake && !v.isAirborne) v.speed *= Math.pow(0.14, dt);
+    v.speed = Math.max(v.maxReverse, Math.min(effMaxSpd, v.speed));
 
     const speedFactor = Math.min(1, Math.abs(v.speed) / 4.2);
     const revSign = v.speed >= 0 ? 1 : -1;
-    const driftBoost = handbrake ? 1.45 : 1.0;
+    const driftBoost = (handbrake ? 1.45 : 1.0) * (1.0 + wetness * 0.18);
     if (Math.abs(steer) > 0.04 && speedFactor > 0.04) {
       v.mesh.rotation.y -= steer * v.turnRate * speedFactor * revSign * driftBoost * dt;
     }
@@ -1567,6 +1583,25 @@ export class VehicleManager {
     const safeFinal = this.physics.resolveHorizontal(finalX, finalZ, v.radius);
     v.mesh.position.x = safeFinal.x;
     v.mesh.position.z = safeFinal.z;
+
+    // 3D Stunt Ramp Jump Arc & Landing Physics
+    if (v.isAirborne || v.mesh.position.y > 0.01) {
+      v.airTime += dt;
+      v.vy -= 22.5 * dt;
+      v.mesh.position.y += v.vy * dt;
+      v.bodyGroup.rotation.x = THREE.MathUtils.clamp(-v.vy * 0.022, -0.32, 0.28);
+      if (v.mesh.position.y <= 0) {
+        v.mesh.position.y = 0;
+        const landedAir = v.airTime;
+        v.vy = 0;
+        v.airTime = 0;
+        v.isAirborne = false;
+        this.audio.play('crash', { volume: 0.45, rate: 0.72 });
+        if (envState && envState.onStuntLand && landedAir >= 0.45) {
+          envState.onStuntLand(landedAir);
+        }
+      }
+    }
     v.mesh.updateMatrixWorld(true);
 
     for (const w of v.wheels) w.rotation.x += v.speed * dt * 2.15;
@@ -1586,10 +1621,13 @@ export class VehicleManager {
       this._renderDashCanvas(kmh, Math.min(1, gearRpm + throttle * 0.12), gearStr, !!v.tuning.turbo || v.kind === 'gt');
     }
 
-    const driftAmt = (handbrake && spdRatio > 0.22)
-      ? Math.min(1, spdRatio * 1.15)
-      : (Math.abs(steer) > 0.65 && spdRatio > 0.62 ? (spdRatio - 0.55) * 1.1 : 0);
-    this.audio.setEngineState(true, spdRatio, v.kind, throttle, driftAmt, !!v.tuning.turbo);
+    const driftAmt = v.isAirborne ? 0 : ((handbrake && spdRatio > 0.18)
+      ? Math.min(1, spdRatio * 1.2)
+      : (Math.abs(steer) > 0.60 && spdRatio > 0.55 ? (spdRatio - 0.48) * 1.15 : 0));
+    if (!canNitro) {
+      v.nitro = Math.min(100, v.nitro + (driftAmt > 0.25 ? 24 : 9.5) * dt);
+    }
+    this.audio.setEngineState(true, Math.min(1.25, spdRatio * (canNitro ? 1.2 : 1.0)), v.kind, canNitro ? 1 : throttle, driftAmt, !!v.tuning.turbo || canNitro);
 
     if (Math.abs(v.speed) > 4.2 && v.ramCooldown <= 0) {
       for (const m of monsters.monsters) {
@@ -1652,7 +1690,11 @@ export class VehicleManager {
       speed: v.speed,
       steer,
       kmh,
-      id: v.id
+      id: v.id,
+      nitro: Math.round(v.nitro),
+      nitroActive: !!v.nitroActive,
+      driftAmt,
+      isAirborne: !!v.isAirborne
     };
   }
 }

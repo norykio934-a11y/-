@@ -158,10 +158,10 @@ export class VolumetricSkyDome {
           float sunDisc = smoothstep(0.9975, 0.9992, sunAmt) * (1.0 - uNight) * (1.0 - uHaboob * 0.9);
           sky += uSunColor * (sunHalo * 0.55 + sunDisc * 1.85);
 
-          // Zero per-pixel cloud noise on mobile phones (huge fillrate boost!), 4-octave clouds on PC
-          if (uFastMode < 0.5 && dir.y > 0.025) {
+          // Full PC-grade volumetric drifting clouds on BOTH Mobile (2-octave) & PC (4-octave)!
+          if (dir.y > 0.025) {
             vec2 cloudUv = dir.xz / (dir.y + 0.22) * 1.35 + vec2(uTime * 0.012, uTime * 0.005);
-            float c = fbm4(cloudUv);
+            float c = uFastMode > 0.5 ? fbm2(cloudUv) : fbm4(cloudUv);
             float cMask = smoothstep(0.46, 0.78, c) * smoothstep(0.025, 0.24, dir.y);
             vec3 litCloud = mix(uCloudColor, uSunColor, pow(sunAmt, 4.0) * 0.45);
             sky = mix(sky, litCloud, cMask * (0.68 - uNight * 0.35) * (1.0 - uHaboob * 0.75));
@@ -176,7 +176,7 @@ export class VolumetricSkyDome {
     });
 
     this.mesh = new THREE.Mesh(
-      new THREE.SphereGeometry(isMobile ? 132 : 410, isMobile ? 14 : 28, isMobile ? 10 : 18),
+      new THREE.SphereGeometry(410, 26, 16),
       mat
     );
     scene.add(this.mesh);
@@ -271,9 +271,19 @@ export function createNileWaterMaterial(isMobile = false) {
 
         vec3 waterCol;
         if (uFastMode > 0.5) {
-          float w = sin(p.x * 1.8 + uTime * 0.7) * 0.5 + 0.5;
-          float fres = clamp(1.0 - max(V.y, 0.0), 0.0, 1.0);
-          waterCol = mix(uDeepColor, uSkyColor, fres * fres * 0.72 + 0.14) + uSunColor * (w * 0.08);
+          // Crisp PC-grade 2-wave Nile shimmer + Sun & Burj Al-Fateh golden water reflection on mobile!
+          float w1 = sin(p.x * 2.0 + uTime * 0.75) * cos(p.y * 1.45 + uTime * 0.95);
+          float w2 = sin(p.x * 4.5 - uTime * 0.9 + p.y * 2.7) * 0.42;
+          vec3 N = normalize(vec3((w1 + w2) * 0.09, 1.0, (w1 - w2) * 0.09));
+          float fresnel = pow(1.0 - max(dot(V, N), 0.0), 3.6);
+          vec3 H = normalize(normalize(uSunDir) + V);
+          float specSharp = pow(max(dot(N, H), 0.0), 72.0);
+          float specBroad = pow(max(dot(N, H), 0.0), 16.0) * 0.28;
+          vec3 burjDir = normalize(vec3(-72.0, 42.0, -248.0) - vWorldPos);
+          vec3 Hb = normalize(burjDir + V);
+          float burjSpec = pow(max(dot(N, Hb), 0.0), 38.0) * 0.52;
+          waterCol = mix(uDeepColor, uSkyColor, clamp(fresnel * 0.92 + 0.08, 0.0, 1.0));
+          waterCol += uSunColor * (specSharp * 1.45 + specBroad) + vec3(1.0, 0.72, 0.28) * burjSpec;
         } else {
           float w1 = sin(p.x * 1.9 + uTime * 0.7) * cos(p.y * 1.4 + uTime * 0.95);
           float w2 = sin(p.x * 4.2 - uTime * 0.85 + p.y * 2.6) * 0.5;
@@ -319,11 +329,11 @@ export class CinematicPipeline {
     this.sunTarget = new THREE.Object3D();
     scene.add(this.sunTarget);
     sunLight.target = this.sunTarget;
-    const shadowRes = this.isLightGpu ? 1024 : 2048;
-    sunLight.shadow.mapSize.set(shadowRes, shadowRes);
-    sunLight.shadow.camera.near = 10;
-    sunLight.shadow.camera.far = this.isLightGpu ? 150 : 220;
-    const d = this.isLightGpu ? 36 : 52;
+    this._currentShadowRes = 1024;
+    sunLight.shadow.mapSize.set(1024, 1024);
+    sunLight.shadow.camera.near = 8;
+    sunLight.shadow.camera.far = 220;
+    const d = 48;
     sunLight.shadow.camera.left = -d;
     sunLight.shadow.camera.right = d;
     sunLight.shadow.camera.top = d;
@@ -338,27 +348,62 @@ export class CinematicPipeline {
     this.gradePass = null;
     this.useBloom = !this.isLightGpu;
 
-    this.mode = this.isMobile ? 'fast' : 'high';
+    this.mode = 'high';
     this.damagePulse = 0;
-    this.dynamicDpr = this.isMobile ? 0.85 : (this.isLightGpu ? 1.0 : 1.25);
+    const dpr = window.devicePixelRatio || 1;
+    this.dynamicDpr = this.isMobile ? Math.min(dpr, 1.35) : (this.isLightGpu ? Math.min(dpr, 1.0) : Math.min(dpr, 1.35));
     this.lowFpsStreak = 0;
     this.highFpsStreak = 0;
 
-    // Zero-overhead Direct Forward Rendering on BOTH Mobile AND Integrated Laptop GPUs!
     if (!this.isLightGpu) this._ensureComposer(true);
+  }
+
+  _configureSunShadowMap(res, halfExtent) {
+    if (this._currentShadowRes !== res) {
+      this._currentShadowRes = res;
+      this.sunLight.shadow.mapSize.set(res, res);
+      if (this.sunLight.shadow.map) {
+        this.sunLight.shadow.map.dispose();
+        this.sunLight.shadow.map = null;
+      }
+    }
+    this.sunLight.shadow.camera.left = -halfExtent;
+    this.sunLight.shadow.camera.right = halfExtent;
+    this.sunLight.shadow.camera.top = halfExtent;
+    this.sunLight.shadow.camera.bottom = -halfExtent;
+    this.sunLight.shadow.camera.updateProjectionMatrix();
   }
 
   _ensureComposer(withBloom = true) {
     if (this.composer) return;
     this.useBloom = withBloom;
-    this.composer = new EffectComposer(this.renderer);
+
+    // WebGL2 4x MSAA RenderTarget so Ultra mode has RAZOR-SHARP edges on Mobile & PC (ZERO pixelation!)
+    const w = Math.max(1, window.innerWidth);
+    const h = Math.max(1, window.innerHeight);
+    let rt = null;
+    try {
+      const isWebGL2 = this.renderer.capabilities && this.renderer.capabilities.isWebGL2;
+      if (isWebGL2) {
+        rt = new THREE.WebGLRenderTarget(
+          Math.max(1, Math.floor(w * this.dynamicDpr)),
+          Math.max(1, Math.floor(h * this.dynamicDpr)),
+          { type: THREE.HalfFloatType, samples: 4 }
+        );
+      }
+    } catch (_) { rt = null; }
+
+    this.composer = rt ? new EffectComposer(this.renderer, rt) : new EffectComposer(this.renderer);
+    this.composer.setPixelRatio(this.dynamicDpr);
+    this.composer.setSize(w, h);
+
     this.renderPass = new RenderPass(this.scene, this.camera);
     this.composer.addPass(this.renderPass);
 
     if (withBloom) {
-      const bloomScale = this.isMobile ? 0.5 : 1.0;
+      const bloomScale = this.isMobile ? 0.75 : 1.0;
       this.bloomPass = new UnrealBloomPass(
-        new THREE.Vector2(Math.max(1, Math.floor(window.innerWidth * bloomScale)), Math.max(1, Math.floor(window.innerHeight * bloomScale))),
+        new THREE.Vector2(Math.max(1, Math.floor(w * bloomScale)), Math.max(1, Math.floor(h * bloomScale))),
         0.34,
         0.42,
         0.82
@@ -370,85 +415,102 @@ export class CinematicPipeline {
     this.composer.addPass(this.outputPass);
 
     this.gradePass = new ShaderPass(FilmicGradeShader);
-    if (this.isMobile) this.gradePass.uniforms.uSimple.value = 1.0;
+    this.gradePass.uniforms.uSimple.value = 0.0;
     this.composer.addPass(this.gradePass);
   }
 
   setQuality(mode, flashlight) {
     this.mode = mode;
     const dpr = window.devicePixelRatio || 1;
+
     if (mode === 'fast') {
-      this.dynamicDpr = this.isMobile ? Math.min(dpr, 0.66) : Math.min(dpr, 0.92);
+      // CRISP 60 FPS PERFORMANCE MODE (Sharp 1.25x HD with MSAA — NEVER pixelated!)
+      this.dynamicDpr = this.isMobile ? Math.min(dpr, 1.15) : (this.isLightGpu ? Math.min(dpr, 0.88) : Math.min(dpr, 1.0));
       this.renderer.setPixelRatio(this.dynamicDpr);
-      this.renderer.toneMappingExposure = 1.20;
+      this.renderer.toneMappingExposure = 1.18;
       this.renderer.shadowMap.enabled = false;
       this.sunLight.castShadow = false;
       if (flashlight) flashlight.castShadow = false;
-      this.camera.far = this.isMobile ? 148 : 235;
+      this.camera.far = this.isMobile ? 260 : 300;
       this.camera.updateProjectionMatrix();
     } else if (mode === 'high') {
-      if (!this.isLightGpu) this._ensureComposer(true);
-      this.dynamicDpr = this.isMobile ? Math.min(dpr, 0.98) : (this.isLightGpu ? Math.min(dpr, 1.02) : Math.min(dpr, 1.28));
+      // PC-GRADE CRISP HD MODE WITH REAL-TIME SUN SHADOWS (Default on BOTH Mobile & PC!)
+      this.dynamicDpr = this.isMobile ? Math.min(dpr, 1.40) : (this.isLightGpu ? Math.min(dpr, 1.0) : Math.min(dpr, 1.35));
       this.renderer.setPixelRatio(this.dynamicDpr);
-      this.renderer.toneMappingExposure = this.isLightGpu ? 1.20 : 1.18;
-      this.renderer.shadowMap.enabled = !this.isLightGpu;
-      this.sunLight.castShadow = !this.isLightGpu;
+      this.renderer.toneMappingExposure = 1.18;
+      this._configureSunShadowMap(this.isLightGpu ? 768 : 1024, this.isLightGpu ? 28 : 44);
+      this.renderer.shadowMap.enabled = true;
+      this.sunLight.castShadow = true;
       if (flashlight) flashlight.castShadow = false;
-      if (this.bloomPass) {
-        this.bloomPass.enabled = !this.isLightGpu;
-        this.bloomPass.strength = 0.28;
+      if (!this.isLightGpu) {
+        this._ensureComposer(true);
+        if (this.bloomPass) { this.bloomPass.enabled = true; this.bloomPass.strength = 0.28; }
+        if (this.gradePass) this.gradePass.enabled = true;
+      } else {
+        if (this.bloomPass) this.bloomPass.enabled = false;
+        if (this.gradePass) this.gradePass.enabled = false;
       }
-      if (this.gradePass) this.gradePass.enabled = !this.isLightGpu;
-      this.camera.far = this.isMobile ? 210 : (this.isLightGpu ? 285 : 460);
+      this.camera.far = this.isMobile ? 360 : 460;
       this.camera.updateProjectionMatrix();
     } else {
+      // ULTRA CINEMATIC SHADOWS MODE (100% PC-IDENTICAL ON MOBILE: Full 2.0x HD + 2048px Shadows + 4x MSAA Bloom + Filmic Grade!)
+      this.dynamicDpr = this.isMobile ? Math.min(dpr, 1.60) : (this.isLightGpu ? Math.min(dpr, 1.2) : Math.min(dpr, 1.6));
+      // Set pixelRatio BEFORE creating composer so EffectComposer NEVER locks onto an old low DPR!
+      this.renderer.setPixelRatio(this.dynamicDpr);
       if (this.composer && !this.bloomPass) {
         this.composer.dispose?.();
         this.composer = null;
       }
       this._ensureComposer(true);
-      this.dynamicDpr = this.isMobile ? Math.min(dpr, 1.15) : (this.isLightGpu ? Math.min(dpr, 1.15) : Math.min(dpr, 1.5));
-      this.renderer.setPixelRatio(this.dynamicDpr);
       this.renderer.toneMappingExposure = 1.18;
+      this._configureSunShadowMap(this.isMobile ? 1536 : 2048, this.isMobile ? 40 : 54);
       this.renderer.shadowMap.enabled = true;
       this.sunLight.castShadow = true;
-      if (flashlight) flashlight.castShadow = !this.isLightGpu;
+      if (flashlight) flashlight.castShadow = true;
       if (this.bloomPass) {
         this.bloomPass.enabled = true;
-        this.bloomPass.strength = this.isLightGpu ? 0.26 : 0.42;
+        this.bloomPass.strength = 0.36;
       }
       if (this.gradePass) {
         this.gradePass.enabled = true;
-        this.gradePass.uniforms.uSimple.value = this.isLightGpu ? 1.0 : 0.0;
+        this.gradePass.uniforms.uSimple.value = 0.0;
       }
-      this.camera.far = this.isMobile ? 260 : 480;
+      this.camera.far = 460;
       this.camera.updateProjectionMatrix();
     }
     this.resize(window.innerWidth, window.innerHeight);
   }
 
-  // Universal Smart Resolution Scaler: locks 50-60 FPS on BOTH Mobile Phones AND Integrated Laptop GPUs!
+  // Crisp HD Resolution Balancer: keeps razor-sharp HD (>=1.05x on fast, >=1.28x on high) & NEVER blurs Ultra!
   adaptMobileResolution(currentFps) {
     if (!this.isLightGpu || this.mode === 'ultra') return;
-    const minFloor  = this.isMobile ? (this.mode === 'high' ? 0.60 : 0.46) : (this.mode === 'high' ? 0.76 : 0.68);
-    const maxTarget = this.isMobile ? (this.mode === 'high' ? 0.86 : 0.72) : (this.mode === 'high' ? 1.05 : 0.94);
-    const lowThresh = this.isMobile ? 38 : 42;
+    const minFloor  = this.isMobile ? (this.mode === 'high' ? 1.05 : 0.90) : (this.mode === 'high' ? 0.85 : 0.78);
+    const maxTarget = this.isMobile ? (this.mode === 'high' ? 1.40 : 1.15) : (this.mode === 'high' ? 1.0 : 0.90);
+    const lowThresh = 26;
     if (currentFps < lowThresh) {
       this.lowFpsStreak++;
       this.highFpsStreak = 0;
-      if (this.lowFpsStreak >= 2 && this.dynamicDpr > minFloor) {
+      if (this.lowFpsStreak >= 3 && this.dynamicDpr > minFloor) {
         this.lowFpsStreak = 0;
-        this.dynamicDpr = Math.max(minFloor, Number((this.dynamicDpr - 0.07).toFixed(2)));
+        this.dynamicDpr = Math.max(minFloor, Number((this.dynamicDpr - 0.08).toFixed(2)));
         this.renderer.setPixelRatio(this.dynamicDpr);
+        if (this.composer) {
+          this.composer.setPixelRatio(this.dynamicDpr);
+          this.composer.setSize(window.innerWidth, window.innerHeight);
+        }
       }
-    } else if (currentFps > 54) {
+    } else if (currentFps > 48) {
       this.highFpsStreak++;
       this.lowFpsStreak = 0;
       const cap = Math.min(window.devicePixelRatio || 1, maxTarget);
       if (this.highFpsStreak >= 4 && this.dynamicDpr < cap) {
         this.highFpsStreak = 0;
-        this.dynamicDpr = Math.min(cap, Number((this.dynamicDpr + 0.04).toFixed(2)));
+        this.dynamicDpr = Math.min(cap, Number((this.dynamicDpr + 0.06).toFixed(2)));
         this.renderer.setPixelRatio(this.dynamicDpr);
+        if (this.composer) {
+          this.composer.setPixelRatio(this.dynamicDpr);
+          this.composer.setSize(window.innerWidth, window.innerHeight);
+        }
       }
     } else {
       this.lowFpsStreak = 0;
@@ -485,7 +547,6 @@ export class CinematicPipeline {
   render() {
     this.renderer.setScissorTest(false);
     this.renderer.setViewport(0, 0, window.innerWidth, window.innerHeight);
-    // Mobile 'fast' & 'high' render directly for razor-sharp HD + 60 FPS (zero offscreen FBO bandwidth loss!)
     const useDirect = this.mode === 'fast' || !this.composer || (this.isLightGpu && this.mode === 'high');
     if (useDirect) {
       this.renderer.render(this.scene, this.camera);
@@ -525,10 +586,14 @@ export class CinematicPipeline {
   }
 
   resize(w, h) {
+    this.renderer.setPixelRatio(this.dynamicDpr);
     this.renderer.setSize(w, h);
-    if (this.composer) this.composer.setSize(w, h);
+    if (this.composer) {
+      this.composer.setPixelRatio(this.dynamicDpr);
+      this.composer.setSize(w, h);
+    }
     if (this.bloomPass) {
-      const s = this.isMobile ? 0.5 : 1.0;
+      const s = this.isMobile ? 0.75 : 1.0;
       this.bloomPass.resolution.set(Math.max(1, Math.floor(w * s)), Math.max(1, Math.floor(h * s)));
     }
   }

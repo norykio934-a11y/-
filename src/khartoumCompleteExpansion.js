@@ -435,7 +435,7 @@ export class KhartoumCompleteExpansion {
     }
     if (elapsed - this._lastTick < 0.28) return;
     this._lastTick = elapsed;
-    const scale = this.isMobile ? 0.9 : 1.5;
+    const scale = this.isMobile ? 1.25 : 1.5;
     for (let i = 0; i < this.detailGroups.length; i++) {
       const dg = this.detailGroups[i];
       const maxR = dg.radius * scale;

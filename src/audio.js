@@ -57,6 +57,8 @@ export class AudioManager {
     this.engineGain = null;
     this.haboobSrc = null;
     this.haboobGain = null;
+    this.rainGain = null;
+    this.rainFilter = null;
 
     // Multi-Layer Realistic Vehicle Synth Nodes
     this.vSynth = null;
@@ -313,6 +315,39 @@ export class AudioManager {
         this.haboobGain = g;
       } catch (_) {}
     }
+
+    // Procedural Filtered Rain Patter Loop (zero extra WAV download, silky rain ambience!)
+    if (!this.rainGain && this.ctx) {
+      try {
+        const sr = this.ctx.sampleRate;
+        const len = sr * 2;
+        const nBuf = this.ctx.createBuffer(1, len, sr);
+        const ch = nBuf.getChannelData(0);
+        let b0 = 0, b1 = 0, b2 = 0;
+        for (let i = 0; i < len; i++) {
+          const w = Math.random() * 2 - 1;
+          b0 = 0.997 * b0 + w * 0.029;
+          b1 = 0.985 * b1 + w * 0.032;
+          b2 = 0.950 * b2 + w * 0.048;
+          ch[i] = (b0 + b1 + b2 + w * 0.18) * 0.55;
+        }
+        const rSrc = this.ctx.createBufferSource();
+        rSrc.buffer = nBuf;
+        rSrc.loop = true;
+        const rLp = this.ctx.createBiquadFilter();
+        rLp.type = 'bandpass';
+        rLp.frequency.value = 1850;
+        rLp.Q.value = 0.55;
+        const rGain = this.ctx.createGain();
+        rGain.gain.value = 0.0001;
+        rSrc.connect(rLp);
+        rLp.connect(rGain);
+        rGain.connect(this.master);
+        rSrc.start(0);
+        this.rainFilter = rLp;
+        this.rainGain = rGain;
+      } catch (_) {}
+    }
   }
 
   // Authentic Car Door Slam + Starter Crank + Engine Ignition Fire-Up!
@@ -529,26 +564,53 @@ export class AudioManager {
     this.haboobGain.gain.setTargetAtTime(target, this.ctx.currentTime, 0.25);
   }
 
+  setRainVolume(intensity, muffled = false) {
+    if (!this.ctx || !this.rainGain) return;
+    const t = this.ctx.currentTime;
+    const vol = Math.max(0.0001, Math.min(0.36, intensity * (muffled ? 0.14 : 0.30)));
+    this.rainGain.gain.setTargetAtTime(vol, t, 0.25);
+    if (this.rainFilter) {
+      this.rainFilter.frequency.setTargetAtTime(muffled ? 720 : 1950, t, 0.25);
+    }
+  }
+
   // Enhanced Weapon Fire Layer (adds low-end punch + crisp mechanical snap on top of WAV!)
-  playWeaponShot(wpnId, volume = 0.92, pitchVar = 0.035) {
-    if (wpnId === 'mp5') this.play('akm', { volume: volume * 0.78, rate: 1.38, pitchVar });
-    else if (wpnId === 'pkm') this.play('akm', { volume: Math.min(1.0, volume * 1.05), rate: 0.76, pitchVar });
-    else this.play(wpnId === 'shotgun' || wpnId === 'sniper' ? wpnId : 'akm', { volume, pitchVar });
+  playWeaponShot(wpnId, volume = 0.92, pitchVar = 0.035, suppressed = false) {
+    if (wpnId === 'rpg') {
+      this.play('dash', { volume: Math.min(1.0, volume * 1.1), rate: 0.52, pitchVar: 0.05 });
+      this.play('shotgun', { volume: volume * 0.55, rate: 0.62, pitchVar });
+    } else if (suppressed) {
+      const r = wpnId === 'mp5' ? 1.95 : (wpnId === 'deagle' ? 1.35 : (wpnId === 'sniper' ? 1.25 : 1.65));
+      this.play('akm', { volume: volume * 0.32, rate: r, pitchVar: 0.04 });
+    } else if (wpnId === 'deagle') {
+      this.play('sniper', { volume: volume * 0.85, rate: 1.28, pitchVar });
+    } else if (wpnId === 'mp5') {
+      this.play('akm', { volume: volume * 0.78, rate: 1.38, pitchVar });
+    } else if (wpnId === 'pkm') {
+      this.play('akm', { volume: Math.min(1.0, volume * 1.05), rate: 0.76, pitchVar });
+    } else {
+      this.play(wpnId === 'shotgun' || wpnId === 'sniper' ? wpnId : 'akm', { volume, pitchVar });
+    }
 
     if (!this.ctx || !this.master) return;
     try {
       const t = this.ctx.currentTime;
       const punch = this.ctx.createOscillator();
       const pg = this.ctx.createGain();
-      punch.type = 'sine';
-      const startHz = wpnId === 'sniper' ? 190 : (wpnId === 'shotgun' ? 160 : (wpnId === 'pkm' ? 140 : 125));
+      punch.type = suppressed ? 'triangle' : 'sine';
+      const startHz = suppressed ? 260 : (wpnId === 'rpg' ? 110 : (wpnId === 'sniper' ? 190 : (wpnId === 'deagle' ? 175 : (wpnId === 'shotgun' ? 160 : 130))));
+      const dur = suppressed ? 0.055 : (wpnId === 'rpg' ? 0.28 : (wpnId === 'sniper' ? 0.18 : 0.095));
       punch.frequency.setValueAtTime(startHz, t);
-      punch.frequency.exponentialRampToValueAtTime(34, t + (wpnId === 'sniper' ? 0.18 : 0.09));
-      pg.gain.setValueAtTime((wpnId === 'sniper' || wpnId === 'shotgun' ? 0.32 : 0.18) * volume, t);
-      pg.gain.exponentialRampToValueAtTime(0.001, t + (wpnId === 'sniper' ? 0.2 : 0.1));
+      punch.frequency.exponentialRampToValueAtTime(suppressed ? 85 : 32, t + dur);
+      pg.gain.setValueAtTime((suppressed ? 0.14 : (wpnId === 'sniper' || wpnId === 'shotgun' || wpnId === 'rpg' ? 0.34 : 0.20)) * volume, t);
+      pg.gain.exponentialRampToValueAtTime(0.001, t + dur + 0.015);
       punch.connect(pg); pg.connect(this.master);
-      punch.start(t); punch.stop(t + 0.21);
+      punch.start(t); punch.stop(t + dur + 0.02);
     } catch (_) {}
+  }
+
+  playMeleeSlash() {
+    this.play('dash', { volume: 0.65, rate: 1.65, pitchVar: 0.08 });
   }
 
   play(key, { volume = 0.8, pitchVar = 0.04, rate = 1.0 } = {}) {

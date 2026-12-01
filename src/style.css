@@ -2479,3 +2479,298 @@ body.is-mobile *::after {
     -webkit-backdrop-filter: none !important;
   }
 }
+
+/* ==================== V43 GTA ACTION OVERHAUL: WANTED STARS, NITRO BAR, DRIFT & KILLSTREAKS ==================== */
+#wanted-stars {
+  position: fixed;
+  top: 78px;
+  right: max(14px, env(safe-area-inset-right));
+  z-index: 26;
+  display: flex;
+  gap: 5px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: rgba(8, 11, 20, 0.86);
+  border: 1.5px solid rgba(239, 68, 68, 0.72);
+  box-shadow: 0 0 18px rgba(239, 68, 68, 0.35);
+  pointer-events: none;
+}
+#wanted-stars .w-star {
+  font-size: 1.05rem;
+  color: rgba(148, 163, 184, 0.28);
+  transition: transform 0.2s, color 0.2s;
+}
+#wanted-stars .w-star.lit {
+  color: #facc15;
+  text-shadow: 0 0 10px rgba(250, 204, 21, 0.85);
+  animation: wantedPulse 0.8s infinite alternate;
+}
+#wanted-stars.cooling .w-star.lit {
+  color: #38bdf8;
+  animation: wantedCool 0.55s infinite alternate;
+}
+@keyframes wantedPulse { from { color: #f87171; } to { color: #38bdf8; } }
+@keyframes wantedCool  { from { opacity: 0.25; } to { opacity: 1; } }
+
+#action-banner {
+  position: fixed;
+  top: 108px;
+  left: 50%;
+  transform: translateX(-50%) scale(0.92);
+  z-index: 28;
+  text-align: center;
+  padding: 8px 20px;
+  border-radius: 14px;
+  background: rgba(6, 9, 18, 0.88);
+  border: 1.5px solid rgba(250, 204, 21, 0.55);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.22s ease, transform 0.22s ease;
+}
+#action-banner.show {
+  opacity: 1;
+  transform: translateX(-50%) scale(1);
+}
+#action-banner-title { font-size: 1.08rem; font-weight: 900; letter-spacing: 0.3px; }
+#action-banner-sub   { font-size: 0.78rem; color: #e2e8f0; margin-top: 2px; font-weight: 700; }
+
+#drift-combo-pill {
+  position: fixed;
+  bottom: 148px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 27;
+  padding: 6px 16px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, rgba(234, 88, 12, 0.92), rgba(245, 158, 11, 0.92));
+  color: #fffbeb;
+  font-size: 0.86rem;
+  font-weight: 900;
+  border: 1px solid rgba(254, 240, 138, 0.8);
+  box-shadow: 0 4px 16px rgba(234, 88, 12, 0.45);
+  pointer-events: none;
+}
+
+.veh-nitro-wrap {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin: 4px auto 6px;
+  width: 210px;
+}
+.veh-nitro-wrap span {
+  font-size: 0.68rem;
+  font-weight: 900;
+  color: #38bdf8;
+  letter-spacing: 1px;
+}
+.veh-nitro-track {
+  flex: 1;
+  height: 7px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.9);
+  border: 1px solid rgba(56, 189, 248, 0.45);
+  overflow: hidden;
+}
+#veh-nitro-fill {
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(90deg, #0284c7, #38bdf8, #fde047);
+  transition: width 0.08s linear;
+}
+
+.dt-nitro {
+  background: linear-gradient(135deg, rgba(2, 132, 199, 0.9), rgba(56, 189, 248, 0.88)) !important;
+  border-color: rgba(186, 230, 253, 0.85) !important;
+  color: #ffffff !important;
+}
+.dt-drift {
+  background: rgba(217, 119, 6, 0.86) !important;
+  border-color: rgba(253, 224, 71, 0.78) !important;
+  color: #fffbeb !important;
+}
+@media (max-height: 480px) {
+  .drive-right { grid-template-columns: repeat(2, 58px); gap: 7px; }
+  .dt-btn { width: 58px; height: 54px; font-size: 0.74rem; border-radius: 13px; }
+}
+
+/* ==================== V44 AAA GUNPLAY: FLOATING DAMAGE NUMBERS, DIRECTIONAL ARC & MELEE ==================== */
+#dmg-numbers-layer {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 25;
+  overflow: hidden;
+}
+.dmg-num {
+  position: fixed;
+  top: 0;
+  left: 0;
+  font-size: 0.96rem;
+  font-weight: 900;
+  color: #f8fafc;
+  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.92), 0 0 8px rgba(0, 0, 0, 0.7);
+  will-change: transform, opacity;
+  pointer-events: none;
+  white-space: nowrap;
+}
+.dmg-num.crit {
+  font-size: 1.24rem;
+  color: #facc15;
+  text-shadow: 0 0 12px rgba(239, 68, 68, 0.92), 0 2px 6px rgba(0, 0, 0, 0.95);
+}
+.dmg-num.heavy {
+  font-size: 1.18rem;
+  color: #38bdf8;
+  text-shadow: 0 0 12px rgba(56, 189, 248, 0.9), 0 2px 6px rgba(0, 0, 0, 0.95);
+}
+.dmg-num.melee {
+  font-size: 1.16rem;
+  color: #4ade80;
+  text-shadow: 0 0 10px rgba(34, 197, 94, 0.9), 0 2px 6px rgba(0, 0, 0, 0.95);
+}
+
+#dmg-dir-arc {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  width: 158px;
+  height: 158px;
+  border-radius: 50%;
+  border: 6px solid transparent;
+  border-top-color: rgba(239, 68, 68, 0.92);
+  box-shadow: inset 0 10px 16px -10px rgba(239, 68, 68, 0.85);
+  transform: translate(-50%, -50%) rotate(0deg);
+  opacity: 0;
+  pointer-events: none;
+  z-index: 24;
+}
+
+.u-btn.u-melee {
+  border-color: rgba(74, 222, 128, 0.55);
+  color: #86efac;
+}
+#wpn-name {
+  cursor: pointer;
+}
+
+/* ==================== V45 AAA BOSS HUD (PHASE BADGE, TRAIL BAR, NOTCHES & TELEGRAPH ALERT) ==================== */
+#boss-wrap {
+  width: min(56vw, 370px) !important;
+  padding: 6px 12px 7px !important;
+  box-shadow: 0 4px 20px rgba(220, 38, 38, 0.32);
+}
+.boss-hdr-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 5px;
+}
+.boss-phase-badge {
+  font-size: 0.64rem;
+  font-weight: 900;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(239, 68, 68, 0.22);
+  border: 1px solid rgba(248, 113, 113, 0.55);
+  color: #fecaca;
+  white-space: nowrap;
+}
+.boss-phase-badge.shield {
+  background: rgba(245, 158, 11, 0.28);
+  border-color: #facc15;
+  color: #fef08a;
+}
+.boss-phase-badge.stagger {
+  background: rgba(56, 189, 248, 0.28);
+  border-color: #38bdf8;
+  color: #e0f2fe;
+}
+.boss-phase-badge.p3 {
+  background: rgba(220, 38, 38, 0.45);
+  border-color: #ef4444;
+  color: #ffffff;
+}
+.boss-track {
+  position: relative;
+  height: 11px !important;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+}
+#boss-trail {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  background: linear-gradient(90deg, #f59e0b, #fde047);
+  transition: width 0.08s linear;
+}
+#boss-fill {
+  position: relative;
+  z-index: 2;
+}
+#boss-fill.shielded {
+  background: linear-gradient(90deg, #b45309, #facc15) !important;
+}
+#boss-fill.staggered {
+  background: linear-gradient(90deg, #0284c7, #38bdf8) !important;
+}
+.boss-notch {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: rgba(9, 11, 18, 0.85);
+  z-index: 3;
+}
+.boss-alert-pill {
+  margin-top: 5px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 900;
+  background: rgba(220, 38, 38, 0.9);
+  color: #fff;
+  border: 1px solid rgba(254, 202, 202, 0.7);
+}
+.boss-alert-pill.shield {
+  background: rgba(180, 83, 9, 0.92);
+  color: #fef08a;
+  border-color: #facc15;
+}
+.boss-alert-pill.stagger {
+  background: rgba(2, 132, 199, 0.92);
+  color: #e0f2fe;
+  border-color: #7dd3fc;
+}
+
+/* ==================== V46 SAFE HOUSE TACTICAL DEFENSE BASE & SIEGE PILL ==================== */
+#base-siege-pill {
+  padding: 5px 14px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, rgba(15, 23, 42, 0.94), rgba(153, 27, 27, 0.92));
+  border: 1.5px solid rgba(56, 189, 248, 0.78);
+  color: #f8fafc;
+  font-size: 0.78rem;
+  font-weight: 800;
+  box-shadow: 0 4px 18px rgba(56, 189, 248, 0.28);
+}
+#base-siege-pill b {
+  color: #fde047;
+}
+.base-siege-cta-row {
+  display: flex;
+  gap: 8px;
+  margin-top: 6px;
+  flex-wrap: wrap;
+}
+
+/* ==================== V47 INTERACTIVE WEATHER ATMOSPHERIC LENS OVERLAY ==================== */
+#weather-lens-fx {
+  position: fixed;
+  inset: 0;
+  z-index: 12;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.28s ease;
+}

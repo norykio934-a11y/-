@@ -78,7 +78,10 @@ export class MonsterManager {
     this.hitboxes = [];
     for (let i = 0; i < this.monsters.length; i++) {
       const m = this.monsters[i];
-      if (!m.dead) this.hitboxes.push(m.bodyHit, m.headHit);
+      if (!m.dead) {
+        if (m.coreHit) this.hitboxes.push(m.coreHit);
+        this.hitboxes.push(m.headHit, m.bodyHit);
+      }
     }
   }
 
@@ -311,12 +314,58 @@ export class MonsterManager {
       }
     }
 
-    if (isBoss) {
-      const core = new THREE.Mesh(new THREE.OctahedronGeometry(0.24 * s, 0), new THREE.MeshBasicMaterial({ color: 0xff7b00 }));
-      core.position.set(0, 0.46 * s, 0.22 * s);
+    let haloRing = null;
+    let shieldMesh = null;
+    let coreHit = null;
+    if (isBoss || isWarden) {
+      const core = new THREE.Mesh(
+        new THREE.OctahedronGeometry((isBoss ? 0.28 : 0.20) * s, 0),
+        new THREE.MeshBasicMaterial({ color: isBoss ? 0xff7b00 : 0x38bdf8 })
+      );
+      core.position.set(0, 0.46 * s, 0.26 * s);
       bodyPivot.add(core);
-      addGlowSprite(bodyPivot, this.tex.glowGold, 2.8, 0, 0.46 * s, 0.26 * s);
+      addGlowSprite(bodyPivot, isBoss ? this.tex.glowGold : this.tex.glowCyan, isBoss ? 3.2 : 2.1, 0, 0.46 * s, 0.30 * s);
       root.userData.core = core;
+
+      const pauldronMat = new THREE.MeshStandardMaterial({
+        color: isBoss ? 0x2a090d : 0x0b1f33,
+        emissive: isBoss ? 0x991b1b : 0x0284c7,
+        emissiveIntensity: 0.75,
+        metalness: 0.75,
+        roughness: 0.28
+      });
+      [-1, 1].forEach((side) => {
+        const pld = new THREE.Mesh(new THREE.ConeGeometry(0.26 * s, 0.42 * s, 6), pauldronMat);
+        pld.position.set(side * 0.48 * s, 0.86 * s, 0.04 * s);
+        pld.rotation.z = -side * 0.55;
+        bodyPivot.add(pld);
+      });
+
+      haloRing = new THREE.Mesh(
+        new THREE.TorusGeometry((isBoss ? 0.92 : 0.68) * s, 0.045 * s, 6, 20),
+        new THREE.MeshBasicMaterial({ color: isBoss ? 0xf59e0b : 0x38bdf8 })
+      );
+      haloRing.position.set(0, 1.05 * s, -0.34 * s);
+      bodyPivot.add(haloRing);
+
+      if (isBoss) {
+        shieldMesh = new THREE.Mesh(
+          new THREE.IcosahedronGeometry(1.55 * s, 1),
+          new THREE.MeshBasicMaterial({
+            color: 0xfacc15,
+            wireframe: true,
+            transparent: true,
+            opacity: 0.46
+          })
+        );
+        shieldMesh.position.set(0, 1.35 * s, 0);
+        shieldMesh.visible = false;
+        root.add(shieldMesh);
+      }
+
+      coreHit = new THREE.Mesh(new THREE.BoxGeometry(0.54 * s, 0.54 * s, 0.56 * s), this.hitboxMat);
+      coreHit.position.set(0, 1.38 * s, 0.34 * s);
+      root.add(coreHit);
     }
 
     // Head
@@ -415,11 +464,11 @@ export class MonsterManager {
 
     this.scene.add(root);
 
-    const maxHp = isBoss ? 1050 : (isWarden ? 520 : (isImpostor ? 175 : (isMimic ? 125 : 90)));
+    const maxHp = isBoss ? 1550 : (isWarden ? 680 : (isImpostor ? 175 : (isMimic ? 125 : 90)));
     const mId = forcedId !== null ? forcedId : this.nextId++;
     const monster = {
       id: mId, kind, mesh: root, netTarget: null, netMoving: false, bodyPivot, headGroup, armL, armR, legL, legR,
-      hpBg, hpBar, bodyHit, headHit, scale: s,
+      hpBg, hpBar, bodyHit, headHit, coreHit, haloRing, shieldMesh, specialLock: false, isArenaBoss: false, scale: s,
       hp: maxHp, maxHp,
       speed: isBoss ? 4.85 : (isWarden ? 5.55 : (isImpostor ? 5.85 : (isMimic ? 5.6 : 5.0))),
       dmg: isBoss ? 25 : (isWarden ? 21 : (isImpostor ? 18 : (isMimic ? 15 : 12))),
@@ -428,8 +477,9 @@ export class MonsterManager {
       atkCd: 0, atkAnim: 0, blinkCd: 3.6, growlCd: 3 + Math.random() * 5,
       flinch: 0, enraged: false, dead: false, deathTimer: 0
     };
-    bodyHit.userData = { monster, isHead: false };
-    headHit.userData = { monster, isHead: true };
+    bodyHit.userData = { monster, isHead: false, isWeakpoint: false };
+    headHit.userData = { monster, isHead: true, isWeakpoint: false };
+    if (coreHit) coreHit.userData = { monster, isHead: false, isWeakpoint: true };
 
     // Attach optional Mixamo/GLB skeletal monster model if dropped into public/models/
     const customSlot = isBoss ? this.customAssets.boss : this.customAssets.monster;
@@ -552,6 +602,7 @@ export class MonsterManager {
 
       m.headGroup.rotation.z = Math.sin(elapsed * (m.kind === 'mimic' || m.kind === 'impostor' ? 16 : 7.5) + m.walkPhase) * 0.14;
 
+      if (m.specialLock) continue;
       const aggro = (m.kind === 'boss' || m.kind === 'warden' || m.kind === 'impostor') ? 175 : 48;
       if (dist < aggro) {
         m.growlCd -= mdt;
@@ -583,9 +634,33 @@ export class MonsterManager {
           }
         }
 
-        // Monsters respect your Safe House sanctuary and cannot enter!
+        // Normal monsters respect your Safe House sanctuary; Base Siegers charge up to the West Gate!
         if (safeHouse && safeHouse.isInsideSafeZone(targetPos.x, targetPos.z)) {
-          if (pos.x > safeHouse.bounds.minX - 1.8 && pos.x < safeHouse.bounds.maxX + 1.5 && pos.z > safeHouse.bounds.minZ - 2 && pos.z < safeHouse.bounds.maxZ + 2) {
+          if (m.isBaseSieger) {
+            const gx = safeHouse.bounds.minX - 1.35;
+            const gz = 10.0 + (safeHouse.oz || 0);
+            const gdx = gx - pos.x;
+            const gdz = gz - pos.z;
+            const gdist = Math.hypot(gdx, gdz);
+            if (gdist > 2.2) {
+              const stepX = (gdx / gdist) * m.speed * mdt;
+              const stepZ = (gdz / gdist) * m.speed * mdt;
+              const resolved = this.physics.resolveHorizontal(Math.min(gx, pos.x + stepX), pos.z + stepZ, 0.55);
+              pos.x = resolved.x;
+              pos.z = resolved.z;
+              m.mesh.lookAt(gx + 2.0, 0, gz);
+              m.walkPhase += mdt * m.speed * 2.35;
+              const sw = Math.sin(m.walkPhase);
+              m.legL.rotation.x = sw * 0.74;
+              m.legR.rotation.x = -sw * 0.74;
+              m.armL.rotation.x = -0.68 - sw * 0.45;
+              m.armR.rotation.x = -0.68 + sw * 0.45;
+              m.bodyPivot.position.y = (0.94 + Math.abs(sw) * 0.08) * m.scale;
+            } else {
+              m.atkAnim = 0.34;
+              m.mesh.lookAt(gx + 3.0, 0, gz);
+            }
+          } else if (pos.x > safeHouse.bounds.minX - 1.8 && pos.x < safeHouse.bounds.maxX + 1.5 && pos.z > safeHouse.bounds.minZ - 2 && pos.z < safeHouse.bounds.maxZ + 2) {
             pos.x -= 3.5 * mdt;
           }
           continue;
@@ -616,7 +691,7 @@ export class MonsterManager {
           if (m.atkCd <= 0) {
             m.atkCd = m.kind === 'boss' ? (m.enraged ? 0.82 : 1.05) : 0.92;
             m.atkAnim = 0.34;
-            onPlayerHit(m.dmg, m.kind === 'boss', targetIdx);
+            onPlayerHit(m.dmg, m.kind === 'boss', targetIdx, pos);
           }
         }
       }
