@@ -1,0 +1,120 @@
+name: Build V48 Android APK (Capacitor)
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build-android-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Locate Android SDK & Build Tools
+        run: |
+          SDK_DIR="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          BT_DIR=$(ls -d "${SDK_DIR}"/build-tools/* 2>/dev/null | sort -V | tail -n 1)
+          echo "ANDROID_HOME=${SDK_DIR}" >> "$GITHUB_ENV"
+          if [ -n "$BT_DIR" ]; then
+            echo "BT_DIR=${BT_DIR}" >> "$GITHUB_ENV"
+          fi
+
+      - name: Install Dependencies & Build Vite Web App
+        run: |
+          npm ci || npm install
+          npm run build
+          ls -lh dist
+
+      - name: Setup Capacitor Android Project
+        run: |
+          npm install --no-save @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6
+          if [ ! -d "android" ]; then
+            npx cap add android
+          fi
+          npx cap sync android
+
+      - name: Prepare Keystore (GitHub Secrets or Fallback Key)
+        env:
+          SECRET_KS: ${{ secrets.KEYSTORE_BASE64 }}
+          SECRET_ALIAS: ${{ secrets.KEY_ALIAS }}
+          SECRET_KS_PASS: ${{ secrets.KEYSTORE_PASS }}
+          SECRET_KEY_PASS: ${{ secrets.KEY_PASS }}
+        run: |
+          rm -f android/app/echoes-release.keystore
+          if [ -n "$SECRET_KS" ]; then
+            echo "Using permanent keystore from GitHub Secrets"
+            echo "$SECRET_KS" | base64 --decode > android/app/echoes-release.keystore
+            R_ALIAS="${SECRET_ALIAS:-echoeskey}"
+            R_KS_PASS="${SECRET_KS_PASS}"
+            R_KEY_PASS="${SECRET_KEY_PASS:-$SECRET_KS_PASS}"
+          else
+            echo "Generating fallback release keystore"
+            R_ALIAS="echoeskey"
+            R_KS_PASS="echoes2026"
+            R_KEY_PASS="echoes2026"
+            keytool -genkeypair -noprompt \
+              -keystore android/app/echoes-release.keystore \
+              -storepass "$R_KS_PASS" \
+              -alias "$R_ALIAS" \
+              -keypass "$R_KEY_PASS" \
+              -keyalg RSA -keysize 2048 -validity 10000 \
+              -dname "CN=Echoes Khartoum,O=SudanDev,C=SD"
+          fi
+          echo "R_ALIAS=${R_ALIAS}" >> "$GITHUB_ENV"
+          echo "R_KS_PASS=${R_KS_PASS}" >> "$GITHUB_ENV"
+          echo "R_KEY_PASS=${R_KEY_PASS}" >> "$GITHUB_ENV"
+
+      - name: Assemble Release APK with Gradle
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleRelease --no-daemon
+
+      - name: Align, Sign (V1+V2+V3) & Verify Final APK
+        run: |
+          mkdir -p build-output
+          RAW_APK=$(find android/app/build/outputs/apk/release -name "*.apk" | head -n 1)
+          test -n "$RAW_APK"
+          FINAL_APK="build-output/Echoes-Khartoum-0000-V48.apk"
+
+          if [ -n "${BT_DIR:-}" ] && [ -x "${BT_DIR}/zipalign" ] && [ -x "${BT_DIR}/apksigner" ]; then
+            ALIGNED_APK="build-output/aligned.apk"
+            "${BT_DIR}/zipalign" -p -f 4 "$RAW_APK" "$ALIGNED_APK"
+            "${BT_DIR}/apksigner" sign \
+              --ks android/app/echoes-release.keystore \
+              --ks-key-alias "${R_ALIAS}" \
+              --ks-pass "pass:${R_KS_PASS}" \
+              --key-pass "pass:${R_KEY_PASS}" \
+              --v1-signing-enabled true \
+              --v2-signing-enabled true \
+              --v3-signing-enabled true \
+              --out "$FINAL_APK" \
+              "$ALIGNED_APK"
+            rm -f "$ALIGNED_APK"
+            "${BT_DIR}/apksigner" verify --verbose "$FINAL_APK"
+          else
+            cp "$RAW_APK" "$FINAL_APK"
+          fi
+
+          rm -f android/app/echoes-release.keystore
+          ls -lh "$FINAL_APK"
+
+      - name: Upload V48 Android APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Echoes-Khartoum-0000-V48-APK
+          path: build-output/Echoes-Khartoum-0000-V48.apk
