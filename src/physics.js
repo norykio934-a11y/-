@@ -12,70 +12,16 @@ export class PhysicsWorld {
     this.tracers = [];
     this.grenades = [];
     this.shockwaves = [];
+    this.speedBumps = [];
 
     this.mugranUnlocked = false;    // Unlocks Mission 5 (Al-Mugran, Burj Al-Fateh & Mak Nimr Bridge)
     this.bridgeUnlocked = false;    // Unlocks Mission 6 (Tuti Suspension Bridge & Tuti Island)
     this.omdurmanUnlocked = false;  // Unlocks Mission 7 (Old Omdurman, Shambat Bridge & Omdurman North)
     this.safeGateClosed = false;
 
-    // 20 Connected Greater Khartoum Districts + 5 Driveable Bridges (~3.5x larger map!)
+    // V58 Revolution: Real Al-Nasr Block 26 (East Nile) — Clean Planned Sector 01!
     this.zones = {
-      nile:            { minX: -12.0,  maxX: 12.0,   minZ: -206.0, maxZ: 96.0 },
-      university:      { minX: 4.0,    maxX: 56.0,   minZ: 30.0,   maxZ: 92.0 },
-      souq:            { minX: 4.0,    maxX: 52.5,   minZ: -122.0, maxZ: -50.0 },
-      museum:          { minX: 4.0,    maxX: 48.0,   minZ: -196.0, maxZ: -142.0 },
-      mugran:          { minX: -56.0,  maxX: 16.0,   minZ: -268.0, maxZ: -194.0 },
-      downtown_qasr:   { minX: 4.0,    maxX: 56.0,   minZ: -54.0,  maxZ: 22.0 },
-      downtown_gumh:   { minX: 24.0,   maxX: 44.0,   minZ: -146.0, maxZ: -116.0 },
-
-      // South Khartoum Expansion (Open from Start)
-      africa_st:       { minX: -14.0,  maxX: 14.0,   minZ: 84.0,   maxZ: 238.0 },
-      airport:         { minX: 6.0,    maxX: 166.0,  minZ: 146.0,  maxZ: 256.0 },
-      riyadh:          { minX: -126.0, maxX: -4.0,   minZ: 118.0,  maxZ: 238.0 },
-      saha_khadra:     { minX: -78.0,  maxX: 78.0,   minZ: 226.0,  maxZ: 336.0 },
-
-      // East Nile + Soba East Expansion (Open from Start)
-      manshiya_road:   { minX: 4.0,    maxX: 68.0,   minZ: -1.0,   maxZ: 19.0 },
-      manshiya_bridge: { minX: 58.0,   maxX: 142.0,  minZ: 1.0,    maxZ: 17.0 },
-      fayhaa:          { minX: 132.0,  maxX: 198.0,  minZ: -26.0,  maxZ: 44.0 },
-      alnasr:          { minX: 186.0,  maxX: 274.0,  minZ: -34.0,  maxZ: 56.0 },
-      souq6:           { minX: 192.0,  maxX: 268.0,  minZ: -116.0, maxZ: -24.0 },
-      umdom:           { minX: 182.0,  maxX: 266.0,  minZ: 46.0,   maxZ: 126.0 },
-      soba_road:       { minX: 256.0,  maxX: 312.0,  minZ: 46.0,   maxZ: 68.0 },
-      soba_east:       { minX: 300.0,  maxX: 436.0,  minZ: -48.0,  maxZ: 140.0 },
-
-      // Khartoum North / Bahri & Shambat (Open from Start via Souq 6)
-      bahri:           { minX: 128.0,  maxX: 276.0,  minZ: -266.0, maxZ: -104.0 },
-      bahri_north:     { minX: 128.0,  maxX: 276.0,  minZ: -396.0, maxZ: -254.0 },
-      mak_nimr_bridge: { minX: 6.0,    maxX: 140.0,  minZ: -228.0, maxZ: -210.0 },
-
-      // Tuti Island & Greater Omdurman
-      bridge:          { minX: -116.0, maxX: -4.0,   minZ: -158.0, maxZ: -142.0 },
-      tuti:            { minX: -162.0, maxX: -102.0, minZ: -184.0, maxZ: -116.0 },
-      omd_bridge:      { minX: -234.0, maxX: -152.0, minZ: -158.0, maxZ: -142.0 },
-      omdurman:        { minX: -286.0, maxX: -222.0, minZ: -188.0, maxZ: -114.0 },
-      shambat_bridge:  { minX: -242.0, maxX: 140.0,  minZ: -348.0, maxZ: -330.0 },
-      omdurman_north:  { minX: -396.0, maxX: -222.0, minZ: -396.0, maxZ: -176.0 },
-
-      // V22 Phase 2 Expansion: 7 Beloved Greater Khartoum Districts + Southern Ring Highway!
-      burri:           { minX: 10.0,   maxX: 162.0,  minZ: 102.0,  maxZ: 158.0 },
-      sitteen:         { minX: 152.0,  maxX: 216.0,  minZ: 146.0,  maxZ: 376.0 },
-      obeid_khatim:    { minX: -136.0, maxX: 164.0,  minZ: 230.0,  maxZ: 264.0 },
-      mamoura:         { minX: 204.0,  maxX: 348.0,  minZ: 230.0,  maxZ: 376.0 },
-      soba_link:       { minX: 300.0,  maxX: 348.0,  minZ: 128.0,  maxZ: 244.0 },
-      safia_kafouri:   { minX: 264.0,  maxX: 424.0,  minZ: -396.0, maxZ: -218.0 },
-      mohandeseen:     { minX: -392.0, maxX: -222.0, minZ: -124.0, maxZ: 36.0 },
-
-      // V27 Complete Khartoum GTA-Scale Expansion (8 More Districts & 3 New Bridges = 35 Districts + 8 Bridges!)
-      amarat_sahafa:   { minX: -176.0, maxX: -66.0,  minZ: 248.0,  maxZ: 386.0 },
-      kalakla:         { minX: -130.0, maxX: 112.0,  minZ: 326.0,  maxZ: 480.0 },
-      inqaz_bridge:    { minX: -242.0, maxX: -124.0, minZ: 238.0,  maxZ: 256.0 },
-      fitaihab:        { minX: -392.0, maxX: -222.0, minZ: 24.0,   maxZ: 276.0 },
-      ombada_merrikh:  { minX: -520.0, maxX: -384.0, minZ: -380.0, maxZ: -176.0 },
-      halfaya_bahri:   { minX: 128.0,  maxX: 290.0,  minZ: -510.0, maxZ: -384.0 },
-      halfaya_bridge:  { minX: -242.0, maxX: 140.0,  minZ: -474.0, maxZ: -456.0 },
-      karari_omdurman: { minX: -396.0, maxX: -222.0, minZ: -510.0, maxZ: -384.0 },
-      bluenile_bridge: { minX: 8.0,    maxX: 140.0,  minZ: -269.0, maxZ: -253.0 }
+      alnasr_block26: { minX: -190.0, maxX: 190.0, minZ: -170.0, maxZ: 170.0 }
     };
 
     this.safeGateBox = { minX: 245.75, maxX: 246.65, minZ: 5.6, maxZ: 14.4 };
@@ -95,6 +41,7 @@ export class PhysicsWorld {
   setOmdurmanUnlocked(open) { this.omdurmanUnlocked = !!open; }
   setSafeGateClosed(closed) { this.safeGateClosed = !!closed; }
   setSafeGateBox(box) { this.safeGateBox = box; }
+  setSpeedBumps(list) { this.speedBumps = Array.isArray(list) ? list : []; }
 
   addBox(cx, cz, w, d) {
     const b = {
@@ -143,45 +90,7 @@ export class PhysicsWorld {
   }
 
   _getActiveZones() {
-    const list = [
-      this.zones.nile,
-      this.zones.africa_st,
-      this.zones.airport,
-      this.zones.riyadh,
-      this.zones.saha_khadra,
-      this.zones.manshiya_road,
-      this.zones.manshiya_bridge,
-      this.zones.fayhaa,
-      this.zones.alnasr,
-      this.zones.souq6,
-      this.zones.umdom,
-      this.zones.soba_road,
-      this.zones.soba_east,
-      this.zones.bahri,
-      this.zones.bahri_north,
-      this.zones.university,
-      this.zones.souq,
-      this.zones.museum,
-      this.zones.downtown_qasr,
-      this.zones.downtown_gumh,
-      this.zones.burri,
-      this.zones.sitteen,
-      this.zones.obeid_khatim,
-      this.zones.mamoura,
-      this.zones.soba_link,
-      this.zones.safia_kafouri,
-      this.zones.amarat_sahafa,
-      this.zones.kalakla,
-      this.zones.halfaya_bahri
-    ];
-    if (this.mugranUnlocked) list.push(this.zones.mugran, this.zones.mak_nimr_bridge, this.zones.bluenile_bridge);
-    if (this.bridgeUnlocked) list.push(this.zones.bridge, this.zones.tuti);
-    if (this.omdurmanUnlocked) list.push(
-      this.zones.omd_bridge, this.zones.omdurman, this.zones.shambat_bridge,
-      this.zones.omdurman_north, this.zones.mohandeseen, this.zones.inqaz_bridge,
-      this.zones.fitaihab, this.zones.ombada_merrikh, this.zones.halfaya_bridge, this.zones.karari_omdurman
-    );
-    return list;
+    return [this.zones.alnasr_block26];
   }
 
   _pushOutOfBox(rx, rz, b, radius) {
@@ -275,51 +184,17 @@ export class PhysicsWorld {
   }
 
   getDistrictName(x, z) {
-    if (x >= 245.8 && x <= 274 && z >= -2 && z <= 22) return 'المنزل الآمن • حي النصر مربع 26';
-    if (x <= -386 && z <= -176) return 'أمبدة • إستاد المريخ (القلعة الحمراء) وسوق ليبيا';
-    if (x <= -222 && z <= -388) return 'كرري والثورات • شمال أم درمان';
-    if (x >= 128 && z <= -388) return 'حلفاية الملوك • شمال بحري';
-    if (x >= -236 && x <= 134 && z <= -452 && z >= -478) return 'كبري الحلفايا الكبير • النيل الرئيسي';
-    if (x >= 14 && x <= 134 && z <= -251 && z >= -271) return 'كبري النيل الأزرق الحديدي';
-    if (x >= -238 && x <= -126 && z >= 236 && z <= 258) return 'كبري الإنقاذ (الفتيحاب) • النيل الأبيض';
-    if (x <= -222 && z >= 28) return 'حي الفتيحاب وأبوسعد • جنوب أم درمان';
-    if (z >= 334 && x >= -130 && x <= 112) return 'الكلاكلة اللفة وجنوب الخرطوم';
-    if (x <= -72 && x >= -176 && z >= 256) return 'حي العمارات (شارع 15) والصحافة';
-    if (x >= 274 && z <= -218) return 'الصافية وكافوري • الخرطوم بحري';
-    if (x <= -222 && z >= -116) return 'حي المهندسين وبرج الإذاعة • أم درمان';
-    if (x >= 210 && z >= 230) return 'حي المعمورة وأركويت • الخرطوم جنوب شرق';
-    if (x >= 300 && z >= 134 && z < 236) return 'طريق المعمورة – سوبا الدائري';
-    if (x >= 154 && x <= 216 && z >= 146) return 'شارع الستين والمنشية • الخرطوم';
-    if (x >= 14 && x <= 160 && z >= 102 && z <= 152) return 'حي بري وشارع المعرض الدولي';
-    if (x >= -136 && x <= 158 && z >= 232 && z <= 262) return 'شارع عبيد ختم • الخرطوم';
-    if (x >= 300) return 'سوبا شرق • محطة الكهرباء ومضمار الصحراء';
-    if (x >= 258 && z >= 46 && z <= 68) return 'طريق سوبا السريع • شرق النيل';
-    if (x >= 128 && z <= -256) return 'شمبات وحلفاية الملوك • بحري';
-    if (x >= 128 && z <= -108) return 'الخرطوم بحري • كوبر والمنطقة الصناعية';
-    if (x >= 14 && x <= 134 && z >= -230 && z <= -208) return 'كبري المك نمر • النيل الأزرق';
-    if (x >= -236 && x <= 134 && z >= -350 && z <= -328) return 'كبري شمبات • النيل الرئيسي';
-    if (x <= -222 && z <= -184) return 'أم درمان الثورة • الإستاد وسوق ليبيا';
-    if (z >= 228) return 'الساحة الخضراء • الخرطوم 2';
-    if (x >= 14 && z >= 146) return 'مطار الخرطوم الدولي • المدرج والبرج';
-    if (x <= -10 && z >= 118) return 'حي الرياض • عفراء مول وشارع المشتل';
-    if (x >= -14 && x <= 14 && z >= 92) return 'شارع أفريقيا السريع • الخرطوم جنوب';
-    if (x >= 186 && z <= -30) return 'سوق ستة الحاج يوسف • شرق النيل';
-    if (x >= 182 && z >= 52) return 'أم دوم • حي الهدى • الجريف شرق';
-    if (x >= 190) return 'حي النصر مربع 26 • شرق النيل';
-    if (x >= 134) return 'شارع الفيحاء • مستشفى شرق النيل';
-    if (x >= 60 && z >= -2 && z <= 20) return 'كبري المنشية • النيل الأزرق';
-    if (x >= 12 && z >= -2 && z <= 20) return 'شارع المنشية الشرقي';
-    if (x < -224) return 'أم درمان القديمة • السوق والبوابة';
-    if (x < -160) return 'كبري أم درمان القديم';
-    if (x < -108) return 'جزيرة توتي • محطة الإرسال';
-    if (x < -12 && z > -162 && z < -138) return 'كبري توتي المعلّق';
-    if (z < -196) return 'ساحة المقرن • برج الفاتح';
-    if (x > 11 && z >= 28) return 'جامعة الخرطوم • كلية العلوم';
-    if (x > 11 && z < -138) return 'ساحة المتحف القومي السوداني';
-    if (x > 22 && z >= -142 && z <= -122) return 'شارع الجمهورية وبنك السودان • وسط الخرطوم';
-    if (x > 20 && z >= -48 && z <= -2) return 'ساحة القصر ومول الواحة • وسط الخرطوم';
-    if (x > 11 && z > -126 && z < -46) return 'السوق العربي والجامع الكبير • وسط الخرطوم';
-    return 'شارع النيل • الخرطوم';
+    if (x >= 74 && x <= 104 && z >= -13 && z <= 13) return 'المنزل الآمن • حي النصر مربع 26';
+    if (x <= -162 && z >= 60 && z <= 96) return 'محطة وقود بشائر • حي النصر مربع 26';
+    if (x <= -138 && x >= -162) return 'شارع 105 الرئيسي • حي النصر';
+    if (x <= -162) return 'السوق التجاري • شارع 105 حي النصر';
+    if (z >= 128) return 'شارع الفيحاء – النصر • مدخل مربع 26';
+    if (z <= -130) return 'الشارع الشمالي • حدود مربع 25 و 26';
+    if (x >= -64 && x <= -4 && z >= -60 && z <= -4) return 'مسجد حي النصر الكبير • مربع 26';
+    if (x >= -64 && x <= -4 && z >= 4 && z <= 62) return 'مدرسة حي النصر الأساسية • مربع 26';
+    if (x >= 4 && x <= 64 && z >= 4 && z <= 62) return 'ميدان الدافوري • حي النصر مربع 26';
+    if (x >= 4 && x <= 64 && z >= -60 && z <= -4) return 'بقالة النصر وست الشاي • مربع 26';
+    return 'حي النصر مربع 26 • شرق النيل';
   }
 
   isBlockedPoint(x, z, r = 0.25) {

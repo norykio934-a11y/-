@@ -34,7 +34,7 @@ export class MugranSectorBuilder {
 
   _buildCurvedMugranRoads() {
     // 1. Grand Al-Mugran Roundabout at the Nile Street / Burj Al-Fateh / Tuti Approach junction (-12, -206)
-    this.roadBuilder.addRoundabout(-12, -206, { innerRadius: 9.5, outerRadius: 19.5, yOffset: 0.04 });
+    this.roadBuilder.addRoundabout(-12, -206, { innerRadius: 5.5, outerRadius: 12.2, yOffset: 0.032 });
 
     // 2. Curved Nile Corniche Sweeping North-West into Al-Mugran Plaza
     this.roadBuilder.addCurvedAvenue([
@@ -42,7 +42,7 @@ export class MugranSectorBuilder {
       [-2, 0, -168],
       [-6, 0, -186],
       [-12, 0, -196]
-    ], { width: 15.5, segments: 24, yOffset: 0.038 });
+    ], { width: 15.5, segments: 24, yOffset: 0.032 });
 
     // 3. Curved Boulevard sweeping from Al-Mugran Roundabout around Burj Al-Fateh Peninsula
     this.roadBuilder.addCurvedAvenue([
@@ -52,7 +52,7 @@ export class MugranSectorBuilder {
       [-68, 0, -262],
       [-52, 0, -284],
       [-24, 0, -286]
-    ], { width: 13.5, segments: 34, yOffset: 0.042 });
+    ], { width: 13.5, segments: 34, yOffset: 0.034 });
 
     // 4. Curved Ramp Approach from Nile Corniche onto Tuti Suspension Bridge
     this.roadBuilder.addCurvedAvenue([
@@ -60,7 +60,7 @@ export class MugranSectorBuilder {
       [-8, 0, -144],
       [-18, 0, -150],
       [-36, 0, -150]
-    ], { width: 14.5, segments: 22, yOffset: 0.042 });
+    ], { width: 14.5, segments: 22, yOffset: 0.034 });
   }
 
   _buildArchitecturalBurjAlFateh() {

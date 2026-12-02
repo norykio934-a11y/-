@@ -418,12 +418,13 @@ const audio = new AudioManager(isTouch);
 const textures = loadAllTextures(isLightGpu);
 const physics = new PhysicsWorld(scene, textures.glowRed);
 const worldRefs = buildKhartoumWorld(scene, physics, textures, isLightGpu);
-const realism = new KhartoumRealismManager(scene, physics, textures, isLightGpu);
-const interiors = new InteriorsAndDistrictsManager(scene, physics, textures, isLightGpu);
-const completeExp = new KhartoumCompleteExpansion(scene, physics, textures, isLightGpu);
-const downtown = new DowntownKhartoumManager(scene, physics, textures, isLightGpu);
-interiors.interiors.push(...completeExp.interiors, ...downtown.interiors);
-const safeHouse = new SafeHouseManager(scene, physics, textures, audio);
+// V58 Revolution: Old Greater Khartoum map deleted — Pure Real Al-Nasr Block 26 (Sector 01)!
+const _noop = () => {};
+const realism = { update: _noop };
+const interiors = { interiors: [], update: _noop, findNearbyAction: () => null };
+const completeExp = { interiors: [], update: _noop, setGatesUnlocked: _noop };
+const downtown = { interiors: [], speedBumps: [], update: _noop };
+const safeHouse = new SafeHouseManager(scene, physics, textures, audio, 63.0, -10.0);
 const citizens = new CitizenManager(scene, physics, audio);
 const perks = new SudanesePerksManager(scene, physics, textures);
 const playerAvatar = new PlayerAvatar(scene, textures);
@@ -435,9 +436,9 @@ const gtaAction = new KhartoumActionOverhaul(scene, physics, textures, audio, is
 const combatOverhaul = new CombatOverhaulManager(scene, camera, physics, vfx, audio, textures, isTouch);
 const bossOverhaul = new BossOverhaulManager(scene, physics, textures, audio, vfx, isTouch);
 const safeHouseDefense = new SafeHouseDefenseManager(scene, safeHouse, physics, textures, audio, isTouch);
-const microDetails = new KhartoumMicroDetails(scene, textures, isTouch);
-const mugranSector = new MugranSectorBuilder(scene, physics, textures, isTouch);
-const souqSector = new DowntownSouqSectorBuilder(scene, physics, textures, isTouch);
+const microDetails = { update: _noop };
+const mugranSector = { update: _noop };
+const souqSector = { update: _noop };
 
 // Restore saved Safe House level
 safeHouse.setHouseLevel(loadCareer().houseLevel || 1);
@@ -1217,101 +1218,7 @@ const livingCity = new LivingCityManager(scene, physics, textures, monsters, aud
   onMonstersChanged: () => { if (coop.connected && coop.isHost) coop.sendMonstersSnapshot(monsters.serializeSnapshot()); }
 });
 
-const cityDensity = new CityDensityAndNightManager(scene, physics, textures, monsters, audio, vehicles, isTouch, {
-  addCash: (amt, reason) => addCash(amt, reason),
-  addXp: (amt) => activities.addXp(amt),
-  showToast: (txt, col) => showToast(txt, col),
-  showSub: (sp, tx, dur, radio) => showSub(sp, tx, dur, radio),
-  isAuthHost: () => (!coop.connected || coop.isHost),
-  onMonstersChanged: () => { if (coop.connected && coop.isHost) coop.sendMonstersSnapshot(monsters.serializeSnapshot()); },
-  onTimeBoost: () => { timeShift.energy = 100; updateHUD(); },
-  onSupplyDrop: () => {
-    weapons.akm.reserve += 60; weapons.mp5.reserve += 80; weapons.shotgun.reserve += 16; weapons.pkm.reserve += 75; weapons.sniper.reserve += 10;
-    state.nades += 2; state.meds += 1;
-    updateHUD();
-  }
-});
-
-const horrorAtmo = new HorrorAtmosphereManager(scene, physics, textures, monsters, audio, isTouch, {
-  addCash: (amt, reason) => addCash(amt, reason),
-  addXp: (amt) => activities.addXp(amt),
-  showToast: (txt, col) => showToast(txt, col),
-  showSub: (sp, tx, dur, radio) => showSub(sp, tx, dur, radio),
-  flashScreen: (rgba) => flashScreen(rgba),
-  isAuthHost: () => (!coop.connected || coop.isHost),
-  onMonstersChanged: () => { if (coop.connected && coop.isHost) coop.sendMonstersSnapshot(monsters.serializeSnapshot()); },
-  onTimeBoost: () => { timeShift.energy = 100; updateHUD(); },
-  onSupplyDrop: () => {
-    weapons.akm.reserve += 60; weapons.mp5.reserve += 80; weapons.shotgun.reserve += 16; weapons.pkm.reserve += 75; weapons.sniper.reserve += 10;
-    state.nades += 2; state.meds += 1;
-    updateHUD();
-  }
-});
-
-const storyDrama = new StoryDramaManager(scene, physics, textures, safeHouse, audio, carRadio, isTouch, {
-  addCash: (amt, reason) => addCash(amt, reason),
-  addXp: (amt) => activities.addXp(amt),
-  showToast: (txt, col) => showToast(txt, col),
-  showSub: (sp, tx, dur, radio) => showSub(sp, tx, dur, radio),
-  onModalToggle: (opened) => {
-    if (opened) {
-      mouseDown = false; mouseAds = false; touchAds = false; touchFiring = false; state.ads = false;
-      document.exitPointerLock?.();
-    } else if (!isTouch && !gamepad.connected && phase === 'play' && !gtaPauseOpen) {
-      canvas.requestPointerLock?.();
-    }
-  },
-  onCampHeal: () => {
-    state.hp = state.maxHp;
-    state.meds = Math.min(9, state.meds + 1);
-    audio.play('perk_drink', { volume: 0.8 });
-    showToast('د. سلمى: تم علاجك 100% + حقيبة إسعاف مجانية!', '#86efac');
-    updateHUD();
-  },
-  onCampAmmo: () => {
-    state.armor = state.maxArmor;
-    weapons.akm.reserve += 60; weapons.mp5.reserve += 60; weapons.shotgun.reserve += 12; weapons.pkm.reserve += 50; weapons.sniper.reserve += 8;
-    state.nades = Math.min(6, state.nades + 1);
-    audio.play('reload', { volume: 0.85 });
-    showToast('المهندس سالم: تم ترميم درعك 100% وتعبئة الذخيرة مجاناً!', '#7dd3fc');
-    updateHUD();
-  },
-  onCampJabana: () => {
-    state.hp = Math.min(state.maxHp, state.hp + 35);
-    timeShift.energy = Math.min(100, timeShift.energy + 45);
-    audio.play('perk_drink', { volume: 0.78 });
-    showToast('العم محجوب: فنجان جبنة الحوش أعاد نشاطك وطاقة الزمن!', '#fde047');
-    updateHUD();
-  },
-  onDecisionEffect: (decId, opt) => {
-    if (decId === 'radar_signal') {
-      if (opt.key === 'civilians') {
-        addCash(250, 'قرار مصيري: إنقاذ المدنيين وإنذار الأحياء');
-        state.maxHp += 30; state.hp = state.maxHp;
-      } else {
-        state.dmgMult += 0.30;
-        showToast('تم تركيز الموجة: +30% ضرر دائم لجميع الأسلحة!', '#fca5a5');
-      }
-    } else if (decId === 'soba_power') {
-      if (opt.key === 'homes') {
-        state.hp = state.maxHp; state.armor = state.maxArmor;
-        showToast('أنرت مستشفى شرق النيل ومنزلك الآمن — انخفضت القطوعات الليلية!', '#86efac');
-      } else {
-        timeShift.energy = 100;
-        addCash(400, 'قرار مصيري: توجيه طاقة سوبا لبوابة كوش');
-      }
-    } else if (decId === 'mugran_fate') {
-      if (opt.key === 'sacrifice') {
-        state.armor = state.maxArmor;
-        weapons.akm.reserve += 120; weapons.pkm.reserve += 120; weapons.sniper.reserve += 15;
-      } else if (opt.key === 'kush_secret') {
-        timeShift.energy = 100;
-      }
-    }
-    saveStoryProgress();
-    updateHUD();
-  }
-});
+const cityDensity = { update: _noop, getActiveEventPos: () => null, setBlackout: _noop };
 
 const activities = new ActivitiesManager(scene, textures, physics, monsters, audio, {
   addCash: (amt, reason) => addCash(amt, reason),
@@ -1473,6 +1380,8 @@ modelLib.loadAllConfiguredAssets({
   timeShift,
   glowGoldTex: textures.glowGold,
   vehicles,
+  traffic,
+  livingCity,
   weapons: { applyCustomWeaponModel },
   playerAvatar,
   monsters,
@@ -1559,7 +1468,7 @@ function showMissionPassedBanner(title, rewardCp) {
 let activeGpsRoute = { points: [], distance: 0 };
 let lastGpsCalcTime = -10;
 const gpsLineGeo = new THREE.BufferGeometry();
-const gpsLineMat = new THREE.LineBasicMaterial({ color: 0xe879f9, transparent: true, opacity: 0.92 });
+const gpsLineMat = new THREE.LineBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.42 });
 const gpsLine3D = new THREE.Line(gpsLineGeo, gpsLineMat);
 gpsLine3D.visible = false;
 gpsLine3D.frustumCulled = false;
@@ -1583,7 +1492,7 @@ function refreshGpsRoute(force = false) {
     const arr = new Float32Array(activeGpsRoute.points.length * 3);
     for (let i = 0; i < activeGpsRoute.points.length; i++) {
       arr[i * 3] = activeGpsRoute.points[i].x;
-      arr[i * 3 + 1] = 0.28;
+      arr[i * 3 + 1] = 0.09;
       arr[i * 3 + 2] = activeGpsRoute.points[i].z;
     }
     gpsLineGeo.setAttribute('position', new THREE.BufferAttribute(arr, 3));
@@ -5275,7 +5184,7 @@ initWorldEntities();
 const mobPerf = new MobilePerformanceEngine(scene, hwInfo, { safeHouse, vehicles, skyDome, weaponRig, playerAvatar, monsters, coop, weather });
 mobPerf.bakeScene({ traffic, citizens, livingCity, cityDensity, downtown, interiors, completeExp, horrorAtmo, storyDrama, pickups, worldRefs, gtaAction, combatOverhaul, bossOverhaul, safeHouseDefense, activities, microDetails, mugranSector, souqSector });
 const clock = new THREE.Clock();
-const MENU_FOCUS_POS = new THREE.Vector3(-12, 0, -210);
+const MENU_FOCUS_POS = new THREE.Vector3(0, 0, 0);
 let fpsF = 0;
 let fpsT = performance.now();
 let lastHudUiTick = 0;
@@ -5840,10 +5749,9 @@ function animate(nowMs = performance.now()) {
     playerAvatar.root.visible = false;
     flashlight.intensity = 0;
     // Haunting Midnight Horror Camera slowly stalking down dark foggy Nile Street toward Burj Al-Fateh & the Blood Rift!
-    const sway = Math.sin(elapsed * 0.22) * 3.8;
-    const driftZ = -172 + Math.sin(elapsed * 0.11) * 14;
-    camera.position.set(-2.5 + sway, 5.4 + Math.sin(elapsed * 0.45) * 0.35, driftZ);
-    camera.lookAt(-24, 24, -252);
+    const ang = elapsed * 0.14;
+    camera.position.set(Math.cos(ang) * 62, 18.5 + Math.sin(elapsed * 0.35) * 1.2, Math.sin(ang) * 62);
+    camera.lookAt(-18, 6.5, -18);
     // Subtle eerie crimson lightning flicker across the midnight sky
     const flicker = Math.sin(elapsed * 1.9) * Math.sin(elapsed * 7.3) * Math.sin(elapsed * 13.7);
     if (flicker > 0.88) {

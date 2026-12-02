@@ -52,7 +52,7 @@ export class DowntownKhartoumManager {
       cyan:        new THREE.MeshBasicMaterial({ color: 0x38bdf8 }),
       warmBulb:    new THREE.MeshBasicMaterial({ color: 0xfff3c4 }),
       lineWhite:   new THREE.MeshBasicMaterial({ color: 0xf8fafc }),
-      bumpYellow:  new THREE.MeshBasicMaterial({ color: 0xfacc15 }),
+      bumpYellow:  new THREE.MeshStandardMaterial({ map: textures.curbAlbedo, color: 0xfacc15, roughness: 0.72 }),
       shadow:      new THREE.MeshBasicMaterial({ map: createContactShadowTexture(), transparent: true, opacity: 0.6, depthWrite: false })
     };
 
@@ -427,10 +427,14 @@ export class DowntownKhartoumManager {
     this.scene.add(zInst);
 
     // B) Sudanese Yellow-Black Speed Bumps (مطبات وسط الخرطوم)
-    const bumps = [[0, 26, 0], [0, -56, 0], [0, -135, 0], [34, -118, 0]];
-    const bInst = new THREE.InstancedMesh(new THREE.BoxGeometry(13.5, 0.09, 0.72), this.mats.bumpYellow, bumps.length);
+    const bumps = [
+      [0, 32, 0], [0, -76, 0], [0, -162, 0],
+      [0, 122, 0], [228, -38, 0], [184, 218, 0]
+    ];
+    this.speedBumps = bumps;
+    const bInst = new THREE.InstancedMesh(new THREE.BoxGeometry(13.2, 0.055, 0.52), this.mats.bumpYellow, bumps.length);
     bumps.forEach(([bx, bz, ry], i) => {
-      dummy.position.set(bx, 0.04, bz); dummy.rotation.set(0, ry, 0); dummy.scale.set(1, 1, 1); dummy.updateMatrix();
+      dummy.position.set(bx, 0.055, bz); dummy.rotation.set(0, ry, 0); dummy.scale.set(1, 1, 1); dummy.updateMatrix();
       bInst.setMatrixAt(i, dummy.matrix);
     });
     bInst.instanceMatrix.needsUpdate = true;

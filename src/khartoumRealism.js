@@ -539,7 +539,7 @@ export class KhartoumRealismManager {
       const glow = addGlowSprite(g, this.tex.glowGold, 7.0, 0, 3.4, 0);
       this.nightGlows.push(glow);
       this.scene.add(g);
-      this.physics.addBox(rb.x, rb.z, rb.r * 1.55, rb.r * 1.55);
+      this.physics.addBox(rb.x, rb.z, rb.r * 1.15, rb.r * 1.15);
     });
   }
 

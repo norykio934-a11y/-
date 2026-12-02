@@ -69,7 +69,7 @@ export class DowntownSouqSectorBuilder {
       [0,   0,  30],
       [2,   0,  85],
       [6,   0,  128]
-    ], { width: 15.6, segments: 56, yOffset: 0.036, withCurbs: true, withDashes: true });
+    ], { width: 15.6, segments: 56, yOffset: 0.032, withCurbs: true, withDashes: true });
 
     // 2. Parallel Qasr & Gumhuriya Commercial Boulevard (x ≈ 34, z = -196 .. +22)
     this.roadBuilder.addCurvedAvenue([
@@ -79,7 +79,7 @@ export class DowntownSouqSectorBuilder {
       [34, 0, -56],
       [34, 0, -12],
       [28, 0,  16]
-    ], { width: 13.5, segments: 42, yOffset: 0.036, withCurbs: true, withDashes: true });
+    ], { width: 13.5, segments: 42, yOffset: 0.032, withCurbs: true, withDashes: true });
 
     // 3. Three East-West Cross Streets linking Nile Street (x=0) <-> Qasr/Souq Boulevard (x=34) <-> East Arcade (x=54)
     // Cross Street A: Gumhuriya / Museum Cross Avenue (z = -140)
@@ -88,7 +88,7 @@ export class DowntownSouqSectorBuilder {
       [18, 0, -140],
       [36, 0, -140],
       [52, 0, -140]
-    ], { width: 11.5, segments: 16, yOffset: 0.038, withCurbs: true, withDashes: false });
+    ], { width: 11.5, segments: 16, yOffset: 0.034, withCurbs: true, withDashes: false });
 
     // Cross Street B: Souq Al-Arabi Central Market Cross Street (z = -50)
     this.roadBuilder.addCurvedAvenue([
@@ -96,7 +96,7 @@ export class DowntownSouqSectorBuilder {
       [18, 0, -50],
       [36, 0, -50],
       [52, 0, -50]
-    ], { width: 11.5, segments: 16, yOffset: 0.038, withCurbs: true, withDashes: false });
+    ], { width: 11.5, segments: 16, yOffset: 0.034, withCurbs: true, withDashes: false });
 
     // Cross Street C: University North Gate Avenue (z = +24)
     this.roadBuilder.addCurvedAvenue([
@@ -104,7 +104,7 @@ export class DowntownSouqSectorBuilder {
       [20, 0, 24],
       [42, 0, 24],
       [64, 0, 24]
-    ], { width: 12.0, segments: 18, yOffset: 0.038, withCurbs: true, withDashes: true });
+    ], { width: 12.0, segments: 18, yOffset: 0.034, withCurbs: true, withDashes: true });
   }
 
   /**

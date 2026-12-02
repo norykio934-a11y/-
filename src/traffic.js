@@ -158,55 +158,26 @@ export class TrafficManager {
     );
     tShad.rotation.x = -Math.PI / 2;
     tShad.position.y = 0.04;
+    tShad.name = 'trafficContactShadow';
     g.add(tShad);
 
     this.scene.add(g);
-    return { mesh: g, wheels, lights };
+    return { mesh: g, wheels, lights, shadow: tShad };
   }
 
   _spawnCityRoutes() {
+    // V58 Real Al-Nasr Block 26 Traffic (Share'a 105, Share'a Al-Fayhaa-Al-Nasr & Collector Avenues)
     const specs = [
-      // East Nile: Share'a 105 (4 cars) & Al-Manshiya Bridge / Al-Fayhaa (4 cars)
-      { kind: 'minibus', color: 0xe6e8ec, laneX: 232.2, axis: 'z', min: -96,  max: 112, dir: -1, speed: 9.4,  nightActive: true  },
-      { kind: 'pickup',  color: 0xf1f5f9, laneX: 232.2, axis: 'z', min: -96,  max: 112, dir: -1, speed: 10.6, nightActive: true  },
-      { kind: 'amjad',   color: 0xf4f4f6, laneX: 223.8, axis: 'z', min: -96,  max: 112, dir: 1,  speed: 10.2, nightActive: true  },
-      { kind: 'sedan',   color: 0x1e3a5f, laneX: 223.8, axis: 'z', min: -96,  max: 112, dir: 1,  speed: 11.4, nightActive: false },
-      { kind: 'sedan',   color: 0x3b4d66, laneZ: 12.6,  axis: 'x', min: 14,   max: 218, dir: 1,  speed: 11.4, nightActive: true  },
-      { kind: 'pickup',  color: 0xd9d4c7, laneZ: 12.6,  axis: 'x', min: 14,   max: 218, dir: 1,  speed: 10.6, nightActive: true  },
-      { kind: 'minibus', color: 0xdedbd2, laneZ: 5.4,   axis: 'x', min: 14,   max: 218, dir: -1, speed: 9.2,  nightActive: true  },
-      { kind: 'amjad',   color: 0xffffff, laneZ: 5.4,   axis: 'x', min: 14,   max: 218, dir: -1, speed: 10.8, nightActive: false },
-
-      // Central Khartoum: Nile Street (4 cars) + Qasr/Gumhuriya Blvd (1 car) + Africa Street (3 cars)
-      { kind: 'amjad',   color: 0xeceef2, laneX: 3.4,   axis: 'z', min: -186, max: 82,  dir: -1, speed: 10.6, nightActive: true  },
-      { kind: 'sedan',   color: 0x0f172a, laneX: 3.4,   axis: 'z', min: -186, max: 82,  dir: -1, speed: 11.8, nightActive: true  },
-      { kind: 'sedan',   color: 0x7c2d12, laneX: -3.4,  axis: 'z', min: -186, max: 82,  dir: 1,  speed: 9.8,  nightActive: true  },
-      { kind: 'pickup',  color: 0xe2e8f0, laneX: -3.4,  axis: 'z', min: -186, max: 82,  dir: 1,  speed: 10.8, nightActive: false },
-      { kind: 'amjad',   color: 0xf8fafc, laneX: 36.2,  axis: 'z', min: -140, max: -34, dir: -1, speed: 8.6,  nightActive: true  },
-      { kind: 'amjad',   color: 0xf1f5f9, laneX: 4.5,   axis: 'z', min: 92,   max: 230, dir: 1,  speed: 11.4, nightActive: true  },
-      { kind: 'sedan',   color: 0x1e3a5f, laneX: -4.5,  axis: 'z', min: 92,   max: 230, dir: -1, speed: 12.2, nightActive: true  },
-      { kind: 'pickup',  color: 0xb45309, laneX: 4.5,   axis: 'z', min: 92,   max: 230, dir: 1,  speed: 10.5, nightActive: false },
-
-      // Khartoum South & East: Burri, Riyadh, Obeid Khatim, Share'a Al-Sitteen, Mamoura, Soba, Amarat & Kalakla
-      { kind: 'sedan',   color: 0xb45309, laneZ: 56.5,  axis: 'x', min: 244,  max: 410, dir: 1,  speed: 11.0, nightActive: true  },
-      { kind: 'pickup',  color: 0xe2e8f0, laneZ: 56.5,  axis: 'x', min: 244,  max: 410, dir: -1, speed: 10.2, nightActive: false },
-      { kind: 'amjad',   color: 0xffffff, laneZ: 135.0, axis: 'x', min: 18,   max: 168, dir: 1,  speed: 10.4, nightActive: true  },
-      { kind: 'sedan',   color: 0x0f172a, laneX: 184.0, axis: 'z', min: 158,  max: 274, dir: 1,  speed: 12.6, nightActive: true  },
-      { kind: 'pickup',  color: 0x334155, laneX: 180.5, axis: 'z', min: 158,  max: 274, dir: -1, speed: 11.4, nightActive: true  },
-      { kind: 'amjad',   color: 0xf8fafc, laneZ: 247.0, axis: 'x', min: -116, max: 162, dir: 1,  speed: 11.4, nightActive: true  },
-      { kind: 'sedan',   color: 0x991b1b, laneZ: 243.5, axis: 'x', min: -116, max: 162, dir: -1, speed: 12.0, nightActive: true  },
-      { kind: 'minibus', color: 0xe2e8f0, laneX: 324.0, axis: 'z', min: 74,   max: 282, dir: -1, speed: 10.6, nightActive: true  },
-      { kind: 'pickup',  color: 0xd6d3d1, laneZ: 294.0, axis: 'x', min: 196,  max: 316, dir: 1,  speed: 10.8, nightActive: false },
-      { kind: 'sedan',   color: 0x0284c7, laneX: -58.0, axis: 'z', min: 132,  max: 234, dir: 1,  speed: 10.6, nightActive: true  },
-      { kind: 'amjad',   color: 0xf8fafc, laneZ: 406.0, axis: 'x', min: -108, max: 96,  dir: 1,  speed: 10.8, nightActive: true  },
-      { kind: 'minibus', color: 0xe6e8ec, laneX: 4.0,   axis: 'z', min: 334,  max: 468, dir: 1,  speed: 9.8,  nightActive: true  },
-
-      // Khartoum North (Bahri, Safia, Halfaya) & Greater Omdurman (Mohandeseen, Fitaihab, Halfaya Bridge)
-      { kind: 'minibus', color: 0xe5e7eb, laneX: 206.0, axis: 'z', min: -380, max: -118, dir: -1, speed: 10.2, nightActive: true  },
-      { kind: 'pickup',  color: 0xf8fafc, laneX: 198.0, axis: 'z', min: -380, max: -118, dir: 1,  speed: 11.2, nightActive: true  },
-      { kind: 'sedan',   color: 0x166534, laneZ: -308.0,axis: 'x', min: 214,  max: 404, dir: 1,  speed: 11.4, nightActive: true  },
-      { kind: 'sedan',   color: 0x1e3a5f, laneZ: -465.0,axis: 'x', min: -230, max: 184, dir: 1,  speed: 12.8, nightActive: true  },
-      { kind: 'minibus', color: 0xe6e8ec, laneX: -254.0,axis: 'z', min: 40,   max: 228, dir: -1, speed: 10.4, nightActive: true  },
-      { kind: 'pickup',  color: 0xcbd5e1, laneX: -250.5,axis: 'z', min: -368, max: -196,dir: -1, speed: 10.6, nightActive: false }
+      { kind: 'minibus', color: 0xe6e8ec, laneX: -144.8, axis: 'z', min: -162, max: 122, dir: -1, speed: 9.4,  nightActive: true  },
+      { kind: 'pickup',  color: 0xf1f5f9, laneX: -144.8, axis: 'z', min: -162, max: 122, dir: -1, speed: 10.6, nightActive: true  },
+      { kind: 'amjad',   color: 0xf8fafc, laneX: -155.2, axis: 'z', min: -162, max: 122, dir:  1, speed: 10.2, nightActive: true  },
+      { kind: 'sedan',   color: 0x1e3a5f, laneX: -155.2, axis: 'z', min: -162, max: 122, dir:  1, speed: 11.4, nightActive: false },
+      { kind: 'minibus', color: 0xdedbd2, laneZ:  144.5, axis: 'x', min: -125, max: 165, dir:  1, speed: 9.2,  nightActive: true  },
+      { kind: 'sedan',   color: 0x3b4d66, laneZ:  144.5, axis: 'x', min: -125, max: 165, dir:  1, speed: 11.2, nightActive: true  },
+      { kind: 'pickup',  color: 0xd9d4c7, laneZ:  135.5, axis: 'x', min: -125, max: 165, dir: -1, speed: 10.6, nightActive: true  },
+      { kind: 'amjad',   color: 0xffffff, laneZ: -137.0, axis: 'x', min: -135, max: 142, dir:  1, speed: 9.8,  nightActive: true  },
+      { kind: 'sedan',   color: 0x7c2d12, laneZ: -143.0, axis: 'x', min: -135, max: 142, dir: -1, speed: 10.4, nightActive: false },
+      { kind: 'minibus', color: 0xe5e7eb, laneX:  150.0, axis: 'z', min: -132, max: 128, dir:  1, speed: 9.0,  nightActive: true  }
     ];
 
     specs.forEach((sp, idx) => {
@@ -227,6 +198,49 @@ export class TrafficManager {
         honkCd: 0
       });
     });
+  }
+
+
+  // Replace all moving AI commuter minibuses with 1 shared optimized GLB mesh (0 extra VRAM, 1 draw call per visible bus!)
+  applyCustomBusModel(glbScene, modelLib) {
+    if (!glbScene || !modelLib) return;
+    const proto = modelLib.fitModelToSize(glbScene.clone(true), 2.45, true, Math.PI / 2);
+    proto.traverse((obj) => {
+      if (!obj.isMesh) return;
+      // Disable dynamic shadow-casting on AI traffic buses (contact shadow plane handles grounding at 0 FPS cost!)
+      obj.castShadow = false;
+      obj.receiveShadow = true;
+      if (obj.material) {
+        const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+        for (const m of mats) {
+          m.depthWrite = true;
+          m.depthTest = true;
+          m.needsUpdate = true;
+        }
+      }
+    });
+
+    for (let i = 0; i < this.cars.length; i++) {
+      const c = this.cars[i];
+      if (c.kind !== 'minibus') continue;
+      // Hide procedural box/wheels while keeping headlight/taillight glow sprites & contact shadow
+      for (let k = 0; k < c.mesh.children.length; k++) {
+        const ch = c.mesh.children[k];
+        if (ch.isSprite) {
+          // Reposition headlight/taillight glow sprites to match the longer 8.5m city bus bumpers
+          ch.position.z = ch.position.z > 0 ? 4.32 : -4.32;
+          ch.position.y = 0.82;
+        } else if (ch.name === 'trafficContactShadow') {
+          ch.scale.set(1.06, 1.48, 1);
+        } else {
+          ch.visible = false;
+        }
+      }
+      c.wheels = []; // Built-in GLB wheels -> skip per-frame wheel rotation loop!
+      // Shallow clone shares the exact same GPU BufferGeometry & Material across all buses
+      const busClone = proto.clone(true);
+      c.mesh.add(busClone);
+    }
   }
 
   update(dt, playerPos, playerVehicles, isNight, tierOrMobile = false) {

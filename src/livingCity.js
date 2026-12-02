@@ -30,6 +30,7 @@ export class LivingCityManager {
     this.peds = [];
     this.checkpoints = [];
     this.busStationGroups = [];
+    this.parkedBuses = [];
 
     // Dynamic Night Pursuit / Chase State (0..3 Stars)
     this.pursuitLevel = 0;
@@ -53,7 +54,7 @@ export class LivingCityManager {
       shadow:    new THREE.MeshBasicMaterial({ map: createContactShadowTexture(), transparent: true, opacity: 0.65, depthWrite: false })
     };
 
-    this._buildOrganizedRoadMarkings();
+    // Road markings handled by Al-Nasr Block 26 world.js
     this._buildThreeSudaneseBusStations();
     this._buildExtraSidewalkPedestrians();
     this._buildNightCurfewCheckpoints();
@@ -118,16 +119,51 @@ export class LivingCityManager {
     wind.position.set(0, h * 0.68 + 0.3, l * 0.5 + 0.02);
     const shad = new THREE.Mesh(new THREE.PlaneGeometry(w + 1.0, l + 1.0), this.mats.shadow);
     shad.rotation.x = -Math.PI / 2; shad.position.y = 0.04;
+    shad.name = 'parkedBusShadow';
     g.add(body, stripe, wind, shad);
     parent.add(g);
+    if (!isAmjad) {
+      this.parkedBuses.push({ group: g, shadow: shad });
+    }
+  }
+
+  // Upgrade all parked commuter buses at Khartoum bus stations to the shared optimized City Bus GLB (0 extra VRAM!)
+  applyCustomBusModel(glbScene, modelLib) {
+    if (!glbScene || !modelLib || !this.parkedBuses.length) return;
+    const proto = modelLib.fitModelToSize(glbScene.clone(true), 2.35, true, Math.PI / 2);
+    proto.traverse((obj) => {
+      if (!obj.isMesh) return;
+      obj.castShadow = false;
+      obj.receiveShadow = true;
+      if (obj.material) {
+        const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+        for (const m of mats) {
+          m.depthWrite = true;
+          m.depthTest = true;
+          m.needsUpdate = true;
+        }
+      }
+    });
+
+    for (let i = 0; i < this.parkedBuses.length; i++) {
+      const pb = this.parkedBuses[i];
+      pb.group.position.x = -4.5; // Extra breathing room from parked Amjad van (zero overlap!)
+      for (let k = 0; k < pb.group.children.length; k++) {
+        const ch = pb.group.children[k];
+        if (ch.name === 'parkedBusShadow') {
+          ch.scale.set(1.08, 1.45, 1);
+        } else {
+          ch.visible = false;
+        }
+      }
+      pb.group.add(proto.clone(true));
+    }
   }
 
   _buildThreeSudaneseBusStations() {
     // Carefully positioned strictly on wide plazas/sidewalks (ZERO road blockage!)
     const stations = [
-      { x: 24,  z: -56,  rotY: 0,            title: 'موقف جاكسون • السوق العربي', sub: 'حافلات: شرق النيل • بحري • أم درمان • الرياض', bg: '#0c3b6e' },
-      { x: 178, z: -158, rotY: Math.PI / 2,  title: 'موقف كوبر • الخرطوم بحري',   sub: 'حافلات: شمبات • الصافية • كافوري • المقرن',   bg: '#0b4a2b' },
-      { x: 211, z: 22,   rotY: Math.PI / 2,  title: 'موقف حي النصر • شارع 105',    sub: 'حافلات: سوق ستة • المنشية • سوبا • أم دوم',   bg: '#7c2d12' }
+      { x: -132, z: -24, rotY: -Math.PI / 2, title: 'موقف حي النصر • مربع 26', sub: 'حافلات: شارع 105 • الفيحاء • المنشية • سوق ستة', bg: '#7c2d12' }
     ];
 
     stations.forEach((st) => {
@@ -164,17 +200,14 @@ export class LivingCityManager {
   // ==================== 3. EXTRA DAYTIME SUDANESE SIDEWALK PEDESTRIANS ====================
   _buildExtraSidewalkPedestrians() {
     const routes = [
-      // Safe sidewalk patrols strictly off all asphalt road corridors
-      { x1: 215, z1: -26, x2: 215, z2: 12,  col: 0xf4f1ea }, // Al-Nasr West Sidewalk
-      { x1: 240, z1: -26, x2: 240, z2: 24,  col: 0x2563eb }, // Al-Nasr East Sidewalk
-      { x1: 28,  z1: 122, x2: 72,  z2: 122, col: 0x059669 }, // Burri Sidewalk
-      { x1: -44, z1: 148, x2: -44, z2: 204, col: 0xf5f5f4 }, // Al-Riyadh Sidewalk
-      { x1: -26, z1: 274, x2: 26,  z2: 274, col: 0xd97706 }, // Green Square Park
-      { x1: -24, z1: 298, x2: 24,  z2: 298, col: 0x7c3aed }, // Green Square Arch Walk
-      { x1: 196, z1: 174, x2: 196, z2: 226, col: 0xf4f1ea }, // Share'a Al-Sitteen East Sidewalk
-      { x1: 244, z1: 278, x2: 298, z2: 278, col: 0x0ea5e9 }, // Al-Mamoura Sidewalk
-      { x1: 326, z1: -294,x2: 364, z2: -294,col: 0x10b981 }, // Kafouri Park
-      { x1: 186, z1: -148,x2: 186, z2: -206,col: 0xf5f5f4 }  // Bahri Sidewalk
+      { x1: -136, z1: -62, x2: -136, z2: 45,  col: 0xf4f1ea },
+      { x1: -163, z1: -85, x2: -163, z2: 45,  col: 0x2563eb },
+      { x1: -12,  z1: -55, x2: -12,  z2: 55,  col: 0x059669 },
+      { x1:  12,  z1: -55, x2:  12,  z2: 55,  col: 0xf5f5f4 },
+      { x1: -58,  z1: -8,  x2:  58,  z2: -8,  col: 0xd97706 },
+      { x1: -58,  z1:  8,  x2:  58,  z2:  8,  col: 0x7c3aed },
+      { x1:  66,  z1: -58, x2:  66,  z2: 58,  col: 0xf4f1ea },
+      { x1: -66,  z1: 128, x2:  66,  z2: 128, col: 0x0ea5e9 }
     ];
 
     const skinMat = new THREE.MeshLambertMaterial({ color: 0x784824 });
@@ -207,9 +240,8 @@ export class LivingCityManager {
   _buildNightCurfewCheckpoints() {
     // Placed with a wide 10m central drive-through slalom gap so vehicles NEVER snag!
     const spots = [
-      { id: 'cp_manshiya', name: 'حاجز كبري المنشية الليلي', x: 144, z: 9,    rotY: Math.PI / 2 },
-      { id: 'cp_africa',   name: 'حاجز شارع أفريقيا الليلي', x: 0,   z: 124,  rotY: 0 },
-      { id: 'cp_bahri',    name: 'حاجز كوبر — بحري الليلي',   x: 202, z: -162, rotY: 0 }
+      { id: 'cp_s105',   name: 'حاجز شارع 105 الليلي',     x: -150, z: 24,  rotY: 0 },
+      { id: 'cp_fayhaa', name: 'حاجز شارع الفيحاء الليلي', x: -35,  z: 140, rotY: Math.PI / 2 }
     ];
 
     spots.forEach((sp) => {

@@ -112,7 +112,7 @@ export class ModelLibrary {
   }
 
   // Loads bundled kush_relic.glb + any user-dropped custom Draco/Mixamo .GLB slots seamlessly!
-  async loadAllConfiguredAssets({ renderer, scene, timeShift, glowGoldTex, vehicles, weapons, playerAvatar, monsters, coop }) {
+  async loadAllConfiguredAssets({ renderer, scene, timeShift, glowGoldTex, vehicles, traffic, livingCity, weapons, playerAvatar, monsters, coop }) {
     const cfg = await this.loadManifest();
 
     // 1. Always load bundled Kushite Relic .GLB
@@ -147,11 +147,19 @@ export class ModelLibrary {
         this.loadedCustomSlots.push('Corolla Taxi GLB');
       } catch (_) {}
     }
-    if (cfg.slots.bus && vehicles?.applyCustomModel) {
+    if (cfg.slots.bus) {
       try {
         const gltf = await this.loadGLTF(cfg.slots.bus);
-        vehicles.applyCustomModel('bus', gltf.scene, this);
-        this.loadedCustomSlots.push('Hiace Bus GLB');
+        if (vehicles?.applyCustomModel) {
+          vehicles.applyCustomModel('bus', gltf.scene, this, { hasBuiltInWheels: true, rotY: Math.PI / 2 });
+        }
+        if (traffic?.applyCustomBusModel) {
+          traffic.applyCustomBusModel(gltf.scene, this);
+        }
+        if (livingCity?.applyCustomBusModel) {
+          livingCity.applyCustomBusModel(gltf.scene, this);
+        }
+        this.loadedCustomSlots.push('Nagoya City Bus GLB');
       } catch (_) {}
     }
 

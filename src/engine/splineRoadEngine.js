@@ -48,7 +48,7 @@ export class SplineRoadBuilder {
   addCurvedAvenue(points, {
     width = 14.0,
     segments = 44,
-    yOffset = 0.035,
+    yOffset = 0.032,
     withCurbs = true,
     withDashes = true,
     medianWidth = 0.0
@@ -169,7 +169,7 @@ export class SplineRoadBuilder {
         const u = (i + 0.5) / dashCount;
         curve.getPointAt(u, pt);
         curve.getTangentAt(u, tan).normalize();
-        dummy.position.set(pt.x, pt.y + 0.02, pt.z);
+        dummy.position.set(pt.x, pt.y + 0.016, pt.z);
         dummy.rotation.set(0, Math.atan2(tan.x, tan.z), 0);
         dummy.scale.set(1, 1, 1);
         dummy.updateMatrix();
@@ -187,7 +187,7 @@ export class SplineRoadBuilder {
   /**
    * Builds a sculpted Roundabout / Intersection Ring with a landscaped Khartoum central island
    */
-  addRoundabout(cx, cz, { innerRadius = 11.5, outerRadius = 21.5, yOffset = 0.04 } = {}) {
+  addRoundabout(cx, cz, { innerRadius = 11.5, outerRadius = 21.5, yOffset = 0.032 } = {}) {
     const segs = this.isMobile ? 28 : 40;
     const ringGeo = new THREE.RingGeometry(innerRadius, outerRadius, segs);
     ringGeo.rotateX(-Math.PI / 2);
@@ -201,7 +201,7 @@ export class SplineRoadBuilder {
     const outerCurb = new THREE.RingGeometry(outerRadius, outerRadius + 0.55, segs);
     outerCurb.rotateX(-Math.PI / 2);
     const ocMesh = new THREE.Mesh(outerCurb, this.curbMat);
-    ocMesh.position.set(cx, yOffset + 0.14, cz);
+    ocMesh.position.set(cx, yOffset + 0.06, cz);
     ocMesh.matrixAutoUpdate = false;
     ocMesh.updateMatrix();
     this.root.add(ocMesh);
@@ -209,7 +209,7 @@ export class SplineRoadBuilder {
     const innerCurb = new THREE.RingGeometry(innerRadius - 0.55, innerRadius, segs);
     innerCurb.rotateX(-Math.PI / 2);
     const icMesh = new THREE.Mesh(innerCurb, this.curbMat);
-    icMesh.position.set(cx, yOffset + 0.18, cz);
+    icMesh.position.set(cx, yOffset + 0.08, cz);
     icMesh.matrixAutoUpdate = false;
     icMesh.updateMatrix();
     this.root.add(icMesh);
@@ -217,7 +217,7 @@ export class SplineRoadBuilder {
     const islandGeo = new THREE.CircleGeometry(innerRadius - 0.5, segs);
     islandGeo.rotateX(-Math.PI / 2);
     const islandMesh = new THREE.Mesh(islandGeo, this.medianGrassMat);
-    islandMesh.position.set(cx, yOffset + 0.16, cz);
+    islandMesh.position.set(cx, yOffset + 0.05, cz);
     islandMesh.matrixAutoUpdate = false;
     islandMesh.updateMatrix();
     this.root.add(islandMesh);

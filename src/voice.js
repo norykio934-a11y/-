@@ -24,8 +24,11 @@ export class VoiceManager {
     this.onSendVoiceClip = null;
     this.walkieStreamRec = null;
 
-    // PC + Phone Arabic Radio Voiceover Queue & Cache
+    // PC + Phone Arabic Radio Voiceover Queue & Cache + Pre-recorded Human/ElevenLabs Clips
     this.ttsCache = new Map();
+    this.voiceManifest = new Map(); // normalized text -> audio url
+    this.manifestLoaded = false;
+    this._loadVoiceManifest();
     this.ttsPlayToken = 0;
     this.currentTtsSrc = null;
     this.currentHtmlAudio = null;
@@ -303,6 +306,96 @@ export class VoiceManager {
     } catch (_) { return false; }
   }
 
+  _normalizeVoiceText(text) {
+    return (text || '')
+      .replace(/[\u{1F300}-\u{1FAFF}\u2600-\u27BF«»"'`]/gu, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
+
+  async _loadVoiceManifest() {
+    if (this.manifestLoaded || typeof fetch === 'undefined') return;
+    this.manifestLoaded = true;
+    try {
+      const resp = await fetch('/audio/voice/voice_manifest.json', { cache: 'no-cache' });
+      if (!resp.ok) return;
+      const list = await resp.json();
+      if (Array.isArray(list)) {
+        for (const item of list) {
+          if (item && item.text && item.file) {
+            this.voiceManifest.set(this._normalizeVoiceText(item.text), item.file);
+          }
+        }
+      }
+    } catch (_) {}
+  }
+
+  async _playPreRecordedClip(url, token) {
+    if (!url || token !== this.ttsPlayToken || !this.voiceOverEnabled) return false;
+    try {
+      let arrayBuf = this.ttsCache.get(url);
+      if (!arrayBuf) {
+        const resp = await fetch(url);
+        if (!resp.ok) return false;
+        const ctype = (resp.headers.get('content-type') || '').toLowerCase();
+        if (ctype.includes('text/html')) return false;
+        arrayBuf = await resp.arrayBuffer();
+        if (arrayBuf.byteLength < 512) return false;
+        this.ttsCache.set(url, arrayBuf);
+      }
+      if (token !== this.ttsPlayToken) return true;
+
+      if (this.audio.ctx) {
+        if (this.audio.ctx.state === 'suspended') {
+          try { await this.audio.ctx.resume(); } catch (_) {}
+        }
+        const decoded = await this.audio.ctx.decodeAudioData(arrayBuf.slice(0));
+        if (token !== this.ttsPlayToken) return true;
+        await new Promise((resolve) => {
+          const ctx = this.audio.ctx;
+          const src = ctx.createBufferSource();
+          src.buffer = decoded;
+          src.playbackRate.value = 1.0;
+
+          // Natural warm walkie-talkie presence (preserves full human vocal warmth without robotic harshness!)
+          const hp = ctx.createBiquadFilter();
+          hp.type = 'highpass';
+          hp.frequency.value = 160;
+          const lp = ctx.createBiquadFilter();
+          lp.type = 'lowpass';
+          lp.frequency.value = 5400;
+
+          const gain = ctx.createGain();
+          gain.gain.value = 1.08;
+
+          src.connect(hp);
+          hp.connect(lp);
+          lp.connect(gain);
+          gain.connect(ctx.destination);
+          this.currentTtsSrc = src;
+          src.onended = () => {
+            if (this.currentTtsSrc === src) this.currentTtsSrc = null;
+            resolve();
+          };
+          src.start(0);
+        });
+        return true;
+      } else {
+        const blobUrl = URL.createObjectURL(new Blob([arrayBuf], { type: 'audio/mpeg' }));
+        return await new Promise((resolve) => {
+          const a = new Audio(blobUrl);
+          a.volume = 0.95;
+          this.currentHtmlAudio = a;
+          a.onended = () => { URL.revokeObjectURL(blobUrl); resolve(true); };
+          a.onerror = () => { URL.revokeObjectURL(blobUrl); resolve(false); };
+          a.play().catch(() => resolve(false));
+        });
+      }
+    } catch (_) {
+      return false;
+    }
+  }
+
   // ==================== PC + PHONE GUARANTEED ARABIC RADIO VOICEOVER ====================
   stopRadioVoice() {
     this.ttsPlayToken++;
@@ -434,18 +527,19 @@ export class VoiceManager {
 
     this.stopRadioVoice();
     const token = this.ttsPlayToken;
+
+    if (!this.manifestLoaded) await this._loadVoiceManifest();
+
+    // 1) Priority 1: Local pre-recorded Human / ElevenLabs clip in /audio/voice/
+    const norm = this._normalizeVoiceText(clean);
+    const clipUrl = this.voiceManifest.get(norm);
+    if (clipUrl) {
+      const playedLocal = await this._playPreRecordedClip(clipUrl, token);
+      if (playedLocal) return;
+    }
+
+    // 2) Priority 2: Server TTS fallback (/api/tts) only if clip file not uploaded yet
     const chunks = this._splitArabicChunks(clean, 155);
-
-    if (!this.cachedArabicVoice && window.speechSynthesis) {
-      const list = window.speechSynthesis.getVoices() || [];
-      this.cachedArabicVoice = list.find((v) => v.lang && v.lang.toLowerCase().startsWith('ar')) || null;
-    }
-
-    // 1) Primary: Vercel Serverless Arabic Radio TTS (/api/tts) -> 100% works on PC & Phone!
-    // 2) Fallback: Native browser Arabic SpeechSynthesis (for offline PWA mode)
-    const ok = await this._playServerTTS(chunks, token);
-    if (!ok && token === this.ttsPlayToken) {
-      this._speakNativeBrowserArabic(clean, token);
-    }
+    await this._playServerTTS(chunks, token);
   }
 }

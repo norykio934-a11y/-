@@ -278,7 +278,18 @@ function buildVehicleInterior({ kind, dashZ, dashY, seatY, seatZ, driverX, eyeY,
   const visorL = new THREE.Mesh(vBox(0.36, 0.022, 0.14), darkMat);
   visorL.position.set(driverX, dashY + (isSport ? 0.43 : 0.61), dashZ - 0.11);
   const visorR = visorL.clone(); visorR.position.x = -driverX;
-  grp.add(rvmStem, rvmBox, visorL, visorR);
+  // Mirror reflective glass face + Interior A-Pillar Trim & Side Door Mirrors for true cockpit depth!
+  const rvmMirror = new THREE.Mesh(vPlane(0.21, 0.050), new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.08, metalness: 0.95 }));
+  rvmMirror.position.set(0, dashY + (isSport ? 0.38 : 0.56), dashZ - 0.108);
+  rvmMirror.rotation.y = Math.PI;
+  const sideMirL = new THREE.Mesh(vBox(0.14, 0.09, 0.06), darkMat);
+  sideMirL.position.set(cabinW * 0.55, dashY + 0.16, dashZ - 0.12);
+  const sideMirR = sideMirL.clone(); sideMirR.position.x = -cabinW * 0.55;
+  const pillarTrimL = new THREE.Mesh(vCyl(0.026, 0.032, isSport ? 0.56 : 0.68, 6), leatherMat);
+  pillarTrimL.position.set(cabinW * 0.48, dashY + (isSport ? 0.25 : 0.33), dashZ - 0.06);
+  pillarTrimL.rotation.x = isSport ? -0.58 : -0.34;
+  const pillarTrimR = pillarTrimL.clone(); pillarTrimR.position.x = -cabinW * 0.48;
+  grp.add(rvmStem, rvmBox, rvmMirror, visorL, visorR, sideMirL, sideMirR, pillarTrimL, pillarTrimR);
 
   // Enforce clean depthWrite & depthTest on all interior meshes so no part clips/flickers
   grp.traverse((ch) => {
@@ -538,44 +549,14 @@ export class VehicleManager {
   }
 
   _spawnInitialFleet() {
-    this.spawnVehicle('hilux',   'بوكس هايلوكس — حي النصر (4x4)',     239.2, -2.5,   0,            0xe2e6ec);
-    this.spawnVehicle('raksha',  'ركشة سوق ستة الحاج يوسف',            218.5, -56.0,  0,            0xdc2626);
-    this.spawnVehicle('hilux',   'بوكس طوارئ مستشفى شرق النيل',        162.0, 22.0,   -Math.PI / 2, 0xdce4ec);
-    this.spawnVehicle('hilux',   'بوكس شارع النيل',                    7.2,   -16.0,  Math.PI,      0xcbd5e1);
-    this.spawnVehicle('raksha',  'ركشة السوق العربي',                  -7.2,  -46.0,  Math.PI,      0xdc2626);
-    this.spawnVehicle('hilux',   'بوكس طوارئ كبري توتي',               7.2,   -144.0, Math.PI,      0x475569);
-    this.spawnVehicle('hilux',   'بوكس جامعة الخرطوم',                 20.0,  56.0,   -Math.PI / 2, 0x1e3a5f);
-    this.spawnVehicle('hilux',   'بوكس دورية أم درمان',                -240.0,-142.0, Math.PI / 2,  0xb89f78);
-    this.spawnVehicle('gt',      'سيارة سباق GT — حي النصر',           217.5, 20.0,   0,            0xe11d48);
-    this.spawnVehicle('gt',      'سيارة سباق GT — مطار الخرطوم',       26.0,  218.0,  Math.PI / 2,  0xf59e0b);
-    this.spawnVehicle('gt',      'سيارة سباق GT — حي الرياض',          -60.0, 174.0,  0,            0x2563eb);
-    this.spawnVehicle('cruiser', 'لاندكروزر V8 مدرّع — الساحة الخضراء', 18.0, 266.0,  Math.PI,      0x18181b);
-    this.spawnVehicle('cruiser', 'لاندكروزر V8 مدرّع — سوبا شرق',       348.0, 62.0,  0,            0x3f4e3c);
-    this.spawnVehicle('cruiser', 'لاندكروزر V8 — الخرطوم بحري',         202.0,-156.0, Math.PI,      0xe2e8f0);
-    this.spawnVehicle('cruiser', 'لاندكروزر V8 — إستاد أم درمان',      -268.0,-288.0, -Math.PI / 2, 0x7c2d12);
-    this.spawnVehicle('gt',      'سيارة سباق GT — شارع الستين',         184.0, 224.0,  0,            0x0ea5e9);
-    this.spawnVehicle('cruiser', 'لاندكروزر V8 — حي المعمورة',          258.0, 304.0,  Math.PI / 2,  0xf8fafc);
-    this.spawnVehicle('gt',      'سيارة سباق GT — الصافية وكافوري',     328.0,-268.0,  Math.PI,      0x10b981);
-    if (this.isMobile) return; // Mobile keeps 18 hub vehicles covering every major district cleanly!
-    this.spawnVehicle('hilux',   'بوكس هايلوكس — حي المهندسين',         -266.0,-72.0,  0,            0xe2e6ec);
-    this.spawnVehicle('gt',      'سيارة سباق GT — العمارات ش15',        -120.0, 290.0,  0,            0xf43f5e);
-    this.spawnVehicle('hilux',   'بوكس هايلوكس — الكلاكلة اللفة',        16.0,  406.0,  Math.PI,      0xf8fafc);
-    this.spawnVehicle('cruiser', 'لاندكروزر V8 — حي الفتيحاب',          -254.0, 210.0,  Math.PI,      0x1e293b);
-    this.spawnVehicle('gt',      'سيارة سباق GT — إستاد المريخ',        -434.0,-236.0,  Math.PI / 2,  0xdc2626);
-    this.spawnVehicle('cruiser', 'لاندكروزر V8 — حلفاية الملوك',         202.0,-432.0,  0,            0xe2e8f0);
-    this.spawnVehicle('hilux',   'بوكس هايلوكس — كرري والثورات',        -254.0,-430.0,  0,            0xb89f78);
-    this.spawnVehicle('gt',      'سيارة سباق GT — ساحة القصر والواحة',   36.0,  -26.0,  0,            0xf59e0b);
-    this.spawnVehicle('cruiser', 'لاندكروزر V8 — السوق العربي',          18.0,  -88.0,  Math.PI,      0x0f172a);
-    this.spawnVehicle('raksha',  'ركشة حي النصر مربع 26 (شراشيب 3D)',    240.0, 18.0,   -Math.PI / 2, 0xeab308);
-    this.spawnVehicle('taxi',    'تاكسي كورولا الخرطوم — المقرن (GLB)',  -6.0, -192.0,  0,            0xf59e0b);
-    this.spawnVehicle('taxi',    'تاكسي كورولا الخرطوم — حي النصر (GLB)',223.5, 4.0,    Math.PI,      0xf59e0b);
-    this.spawnVehicle('gt',      'سيارة سباق GT — شارع الفيحاء',         152.0, 2.0,    Math.PI / 2,  0x8b5cf6);
-    this.spawnVehicle('hilux',   'بوكس هايلوكس — حي بري والمعرض',        74.0,  126.0,  Math.PI / 2,  0xdce4ec);
-    this.spawnVehicle('cruiser', 'لاندكروزر V8 — حي أم دوم والهدى',      218.0, 86.0,   0,            0x3f4e3c);
-    this.spawnVehicle('gt',      'سيارة سباق GT — بحري شمبات',           212.0,-326.0,  Math.PI,      0xef4444);
-    this.spawnVehicle('raksha',  'ركشة الكلاكلة اللفة',                  -18.0, 398.0,  Math.PI / 2,  0x22c55e);
-    this.spawnVehicle('cruiser', 'لاندكروزر V8 — كافوري والحديقة',       344.0,-288.0,  -Math.PI / 2, 0xf8fafc);
-    this.spawnVehicle('hilux',   'بوكس هايلوكس — جزيرة توتي',            -134.0,-138.0, Math.PI / 2,  0xe2e6ec);
+    // V58 Real Al-Nasr Block 26 Curated Vehicles (Parked cleanly on Block 26 streets!)
+    this.spawnVehicle('hilux',   'بوكس هايلوكس — أمام منزلك (مربع 26)',     71.5,   -2.0,  0,            0xe2e6ec);
+    this.spawnVehicle('raksha',  'ركشة حي النصر مربع 26 (بقالة الميدان)',   18.0,  -22.0,  Math.PI / 2,  0xeab308);
+    this.spawnVehicle('taxi',    'تاكسي كورولا الخرطوم — شارع 105',       -141.5,   22.0,  0,            0xf59e0b);
+    this.spawnVehicle('bus',     'حافلة مواصلات حي النصر — موقف 105',     -140.5,  -24.0,  0,            0xe2e8f0);
+    this.spawnVehicle('cruiser', 'لاندكروزر V8 — جوار مسجد مربع 26',       -12.0,  -22.0,  Math.PI,      0x18181b);
+    this.spawnVehicle('gt',      'سيارة سباق GT — شارع الفيحاء النصر',     -45.0,  134.0,  Math.PI / 2,  0xe11d48);
+    this.spawnVehicle('hilux',   'بوكس هايلوكس — الشارع الشمالي مربع 26',   22.0, -135.0, -Math.PI / 2,  0x1e3a5f);
   }
 
   spawnVehicle(kind, name, x, z, rotY, colorHex) {
@@ -617,10 +598,11 @@ export class VehicleManager {
     const isCruiser = kind === 'cruiser';
     const isGT = kind === 'gt';
     const isTaxi = kind === 'taxi';
+    const isBus = kind === 'bus';
 
     if (isGT || isTaxi) {
       // ==================== PHOTOREALISTIC SCULPTED GT SUPERCAR ====================
-      cockpitEye.set(0.42, 1.03, -0.26);
+      cockpitEye.set(0.42, 1.08, -0.14);
       beamMeta = { x: 0.74, y: 0.56, z: 2.38 };
 
       const floor = new THREE.Mesh(vBox(1.92, 0.11, 4.46), darkMat); floor.position.set(0, 0.27, 0);
@@ -696,9 +678,9 @@ export class VehicleManager {
         if (isFront) frontSteerPivots.push(steerPivot);
       });
 
-    } else if (isCruiser) {
+    } else if (isCruiser || isBus) {
       // ==================== PHOTOREALISTIC SCULPTED LAND CRUISER 300 V8 ====================
-      cockpitEye.set(0.46, 1.52, -0.02);
+      cockpitEye.set(isBus ? 0.56 : 0.46, isBus ? 1.82 : 1.60, isBus ? 2.65 : 0.12);
       beamMeta = { x: 0.76, y: 0.96, z: 2.50 };
 
       const floor = new THREE.Mesh(vBox(1.94, 0.14, 4.66), darkMat); floor.position.set(0, 0.44, 0);
@@ -777,7 +759,7 @@ export class VehicleManager {
 
     } else if (isHilux) {
       // ==================== PHOTOREALISTIC SCULPTED TOYOTA HILUX REVO 4x4 ====================
-      cockpitEye.set(0.44, 1.47, 0.00);
+      cockpitEye.set(0.44, 1.55, 0.14);
       beamMeta = { x: 0.74, y: 0.90, z: 2.54 };
 
       const floor = new THREE.Mesh(vBox(1.90, 0.14, 4.78), darkMat); floor.position.set(0, 0.42, 0);
@@ -858,7 +840,7 @@ export class VehicleManager {
 
     } else {
       // ==================== PHOTOREALISTIC SCULPTED SUDANESE BAJAJ RE RAKSHA ====================
-      cockpitEye.set(0, 1.32, 0.14);
+      cockpitEye.set(0, 1.38, 0.24);
       beamMeta = { x: 0.0, y: 0.88, z: 1.48 };
 
       const floor = new THREE.Mesh(vBox(1.22, 0.10, 2.34), darkMat); floor.position.set(0, 0.34, 0.04);
@@ -949,15 +931,15 @@ export class VehicleManager {
       baseColorHex: colorHex,
       tuning: { colorHex, turbo: false, armorRam: false },
       armorRamMesh,
-      baseMaxSpeed: isGT ? 32.0 : (isCruiser ? 26.8 : (isTaxi ? 25.0 : (isHilux ? 23.5 : 17.5))),
-      baseAccel: isGT ? 22.5 : (isCruiser ? 17.2 : (isTaxi ? 16.5 : (isHilux ? 14.8 : 13.2))),
-      maxSpeed: isGT ? 32.0 : (isCruiser ? 26.8 : (isTaxi ? 25.0 : (isHilux ? 23.5 : 17.5))),
+      baseMaxSpeed: isGT ? 32.0 : (isCruiser ? 26.8 : (isTaxi ? 25.0 : (isHilux ? 23.5 : (isBus ? 20.5 : 17.5)))),
+      baseAccel: isGT ? 22.5 : (isCruiser ? 17.2 : (isTaxi ? 16.5 : (isHilux ? 14.8 : (isBus ? 11.8 : 13.2)))),
+      maxSpeed: isGT ? 32.0 : (isCruiser ? 26.8 : (isTaxi ? 25.0 : (isHilux ? 23.5 : (isBus ? 20.5 : 17.5)))),
       maxReverse: isGT ? -10.5 : (isCruiser ? -9.5 : (isTaxi ? -9.0 : (isHilux ? -8.5 : -6.5))),
-      accel: isGT ? 22.5 : (isCruiser ? 17.2 : (isTaxi ? 16.5 : (isHilux ? 14.8 : 13.2))),
+      accel: isGT ? 22.5 : (isCruiser ? 17.2 : (isTaxi ? 16.5 : (isHilux ? 14.8 : (isBus ? 11.8 : 13.2)))),
       turnRate: isGT ? 2.25 : (isCruiser ? 1.95 : (isTaxi ? 2.15 : (isHilux ? 1.88 : 2.55))),
-      radius: isGT ? 1.55 : (isCruiser ? 1.72 : (isTaxi ? 1.58 : (isHilux ? 1.65 : 1.15))),
-      camDist: isGT ? 6.8 : (isCruiser ? 8.0 : (isTaxi ? 7.1 : (isHilux ? 7.6 : 5.6))),
-      camHeight: isGT ? 2.55 : (isCruiser ? 3.4 : (isTaxi ? 2.85 : (isHilux ? 3.2 : 2.5))),
+      radius: isGT ? 1.55 : (isCruiser ? 1.72 : (isTaxi ? 1.58 : (isHilux ? 1.65 : (isBus ? 2.15 : 1.15)))),
+      camDist: isGT ? 6.8 : (isCruiser ? 8.0 : (isTaxi ? 7.1 : (isHilux ? 7.6 : (isBus ? 10.6 : 5.6)))),
+      camHeight: isGT ? 2.55 : (isCruiser ? 3.4 : (isTaxi ? 2.85 : (isHilux ? 3.2 : (isBus ? 3.9 : 2.5)))),
       ramCooldown: 0,
       nitro: 100,
       nitroActive: false,
@@ -1066,7 +1048,7 @@ export class VehicleManager {
   applyCustomModel(kind, glbScene, modelLib, options = {}) {
     for (const v of this.vehicles) {
       if (v.kind !== kind) continue;
-      const targetH = kind === 'raksha' ? 1.92 : (kind === 'taxi' ? 1.54 : (kind === 'bus' ? 2.38 : 2.02));
+      const targetH = kind === 'raksha' ? 1.92 : (kind === 'taxi' ? 1.54 : (kind === 'bus' ? 2.45 : 2.02));
       const fitted = modelLib.fitModelToSize(glbScene.clone(true), targetH, true, options.rotY || 0);
       fitted.traverse((obj) => {
         if (!obj.isMesh || !obj.material) return;
@@ -1126,12 +1108,12 @@ export class VehicleManager {
     if (!entry) {
       const { dashMat, leatherMat, trimMat, woodMat, chromeMat, darkMat, skinMat, sleeveMat, watchMat, dashScrMat, infoScrMat, rainMat } = this._getSharedMaterials();
       const cfg = v.kind === 'gt'
-        ? { kind: 'gt', dashZ: 0.66, dashY: 0.68, seatY: 0.36, seatZ: -0.22, driverX: 0.42, eyeY: 1.03, eyeZ: -0.26, cabinW: 1.72, isSport: true }
+        ? { kind: 'gt', dashZ: 0.66, dashY: 0.68, seatY: 0.36, seatZ: -0.22, driverX: 0.42, eyeY: 1.08, eyeZ: -0.14, cabinW: 1.72, isSport: true }
         : (v.kind === 'taxi'
-          ? { kind: 'taxi', dashZ: 0.66, dashY: 0.96, seatY: 0.52, seatZ: -0.05, driverX: 0.42, eyeY: 1.24, eyeZ: -0.10, cabinW: 1.64, isSport: false }
+          ? { kind: 'taxi', dashZ: 0.66, dashY: 0.96, seatY: 0.52, seatZ: -0.05, driverX: 0.42, eyeY: 1.28, eyeZ: 0.02, cabinW: 1.64, isSport: false }
           : (v.kind === 'cruiser'
-            ? { kind: 'cruiser', dashZ: 0.92, dashY: 1.12, seatY: 0.68, seatZ: 0.02, driverX: 0.46, eyeY: 1.52, eyeZ: -0.02, cabinW: 1.78, isSport: false }
-            : { kind: 'hilux', dashZ: 0.92, dashY: 1.08, seatY: 0.64, seatZ: 0.08, driverX: 0.44, eyeY: 1.47, eyeZ: 0.00, cabinW: 1.74, isSport: false }));
+            ? { kind: 'cruiser', dashZ: 0.92, dashY: 1.12, seatY: 0.68, seatZ: 0.02, driverX: 0.46, eyeY: 1.60, eyeZ: 0.12, cabinW: 1.78, isSport: false }
+            : { kind: 'hilux', dashZ: 0.92, dashY: 1.08, seatY: 0.64, seatZ: 0.08, driverX: 0.44, eyeY: 1.55, eyeZ: 0.14, cabinW: 1.74, isSport: false }));
       entry = buildVehicleInterior({ ...cfg, dashMat, leatherMat, trimMat, woodMat, chromeMat, darkMat, skinMat, sleeveMat, watchMat, screenMat: dashScrMat, infoMat: infoScrMat, rainMat });
       if (this.onCockpitBuilt) this.onCockpitBuilt(entry.group);
       this._cockpitPool[v.kind] = entry;
@@ -1588,7 +1570,20 @@ export class VehicleManager {
     const targetRoll = THREE.MathUtils.clamp(-steer * speedFactor * (handbrake ? 0.12 : 0.075) * revSign, -0.14, 0.14);
     v.suspPitch = THREE.MathUtils.lerp(v.suspPitch, targetPitch, dt * 8);
     v.suspRoll = THREE.MathUtils.lerp(v.suspRoll, targetRoll, dt * 8);
-    const roadJitter = Math.sin(performance.now() * 0.028) * (0.004 + speedFactor * 0.012);
+    let bumpLift = 0;
+    if (this.physics && Array.isArray(this.physics.speedBumps) && !v.isAirborne) {
+      for (let bi = 0; bi < this.physics.speedBumps.length; bi++) {
+        const [sbx, sbz] = this.physics.speedBumps[bi];
+        const dBump = Math.hypot(v.mesh.position.x - sbx, v.mesh.position.z - sbz);
+        if (dBump < 1.35 && Math.abs(v.speed) > 2.2) {
+          const factor = 1 - dBump / 1.35;
+          bumpLift = Math.sin(factor * Math.PI) * Math.min(0.11, Math.abs(v.speed) * 0.008);
+          v.suspPitch = THREE.MathUtils.lerp(v.suspPitch, -0.055 * (v.speed >= 0 ? 1 : -1), dt * 14);
+          break;
+        }
+      }
+    }
+    const roadJitter = Math.sin(performance.now() * 0.028) * (0.004 + speedFactor * 0.012) + bumpLift;
     v.bodyGroup.rotation.x = v.suspPitch;
     v.bodyGroup.rotation.z = v.suspRoll;
     v.bodyGroup.position.y = roadJitter;
@@ -1698,27 +1693,59 @@ export class VehicleManager {
 
     if (this.cockpitMode) {
       v.bodyGroup.updateMatrixWorld(true);
-      this._tmpCamPos.copy(v.cockpitEye).applyMatrix4(v.bodyGroup.matrixWorld);
+      // Hide exterior windshield mesh while inside cockpit so dark exterior tint never blocks road visibility!
+      if (!v._cockpitGlassAdjusted) {
+        v._cockpitGlassAdjusted = true;
+        v.bodyGroup.traverse((ch) => {
+          if (ch.isMesh && ch.material && ch.position.z > 0.45 && ch.position.y > 0.7 && ch.geometry?.type === 'PlaneGeometry') {
+            ch.userData.wasVisibleBeforeCockpit = ch.visible;
+            ch.visible = false;
+          }
+        });
+      }
+
+      // Subtle driver head inertia (leans into corners & acceleration for realistic feel)
+      const headShiftX = THREE.MathUtils.clamp(v.suspRoll * 0.22, -0.035, 0.035);
+      const headShiftZ = THREE.MathUtils.clamp(-v.suspPitch * 0.25, -0.03, 0.03);
+      this._tmpCamPos.set(
+        v.cockpitEye.x + headShiftX,
+        v.cockpitEye.y,
+        v.cockpitEye.z + headShiftZ
+      ).applyMatrix4(v.bodyGroup.matrixWorld);
       camera.position.copy(this._tmpCamPos);
 
-      // Keep camera near plane tight inside cabin so roof/pillars never clip view
-      if (camera.near > 0.08) {
-        camera.near = 0.08;
+      // Wider cockpit FOV (68 deg) + tight near plane so dashboard, steering wheel & full road horizon are visible together!
+      if (camera.near > 0.06 || Math.abs(camera.fov - 68) > 0.5) {
+        if (this._savedExteriorFov == null) this._savedExteriorFov = camera.fov;
+        camera.near = 0.06;
+        camera.fov = 68;
         camera.updateProjectionMatrix();
       }
 
-      const lookYaw = THREE.MathUtils.clamp(camYawOffset, -1.35, 1.35);
+      // Natural look-into-turn + balanced horizon pitch (shows both gauges/wheel at bottom and full road ahead)
+      const apexLook = THREE.MathUtils.clamp(v.steerVisual * 0.34, -0.22, 0.22);
+      const lookYaw = THREE.MathUtils.clamp(camYawOffset + apexLook, -1.45, 1.45);
       this._tmpLocalTgt.set(
-        v.cockpitEye.x + Math.sin(lookYaw) * 16,
-        v.cockpitEye.y - 1.15,
-        v.cockpitEye.z + Math.cos(lookYaw) * 16
+        v.cockpitEye.x + Math.sin(lookYaw) * 18,
+        v.cockpitEye.y - 0.58,
+        v.cockpitEye.z + Math.cos(lookYaw) * 18
       );
       this._tmpLookAt.copy(this._tmpLocalTgt).applyMatrix4(v.bodyGroup.matrixWorld);
       camera.lookAt(this._tmpLookAt);
-    } else if (camera.near < 0.15) {
-      camera.near = 0.25;
-      camera.updateProjectionMatrix();
     } else {
+      if (v._cockpitGlassAdjusted) {
+        v._cockpitGlassAdjusted = false;
+        v.bodyGroup.traverse((ch) => {
+          if ('wasVisibleBeforeCockpit' in ch.userData) {
+            ch.visible = ch.userData.wasVisibleBeforeCockpit;
+          }
+        });
+      }
+      if (camera.near < 0.15 || (this._savedExteriorFov != null && Math.abs(camera.fov - this._savedExteriorFov) > 0.5)) {
+        camera.near = 0.25;
+        if (this._savedExteriorFov != null) camera.fov = this._savedExteriorFov;
+        camera.updateProjectionMatrix();
+      }
       const camAngle = v.mesh.rotation.y + camYawOffset;
       const backX = -Math.sin(camAngle);
       const backZ = -Math.cos(camAngle);
