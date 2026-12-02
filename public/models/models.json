@@ -1,11 +1,11 @@
 {
-  "description": "Khartoum V52 — Real 3D .GLB Vehicles (Toyota Hilux 1983 PBR, Corolla Taxi, Sudanese Raksha, Hiace Bus)",
+  "description": "Khartoum V57 — Real 3D .GLB Vehicles (Nagoya City Bus, Toyota Hilux 1983, Corolla Taxi, Sudanese Raksha)",
   "slots": {
     "sky_hdr": "",
     "hilux": "/models/vehicles/toyota_hilux_1983.glb",
     "taxi": "/models/vehicles/corolla_taxi.glb",
     "raksha": "/models/vehicles/sudan_raksha.glb",
-    "bus": "/models/vehicles/hiace_bus.glb",
+    "bus": "/models/vehicles/nagoya_city_bus.glb",
     "akm": "",
     "shotgun": "",
     "sniper": "",
