@@ -108,7 +108,16 @@ function makeDummyTerminal(id, label, x, z) {
   const g = new THREE.Group();
   g.position.set(x, 0, z);
   g.visible = false;
-  return { id, type: id, label, pos: new THREE.Vector3(x, 1.0, z), mesh: g, collected: true };
+  return {
+    id,
+    type: id,
+    label,
+    pos: new THREE.Vector3(x, 1.0, z),
+    mesh: g,
+    orb: { material: { color: new THREE.Color(0x4ade80) } },
+    orbGlow: { material: { map: null, needsUpdate: false } },
+    collected: true
+  };
 }
 
 // ==================== V58 REVOLUTION: REAL AL-NASR BLOCK 26 (حي النصر مربع 26 — شرق النيل) ====================
@@ -129,10 +138,10 @@ export function buildKhartoumWorld(scene, physics, tex, isMobile = false) {
     makNimrGate: null,
     shambatGate: null,
     waypointBeam: null,
-    skyBeam: null,
-    omdSkyBeam: null,
-    sahaSkyBeam: null,
-    stadiumSkyBeam: null,
+    skyBeam: new THREE.Group(),
+    omdSkyBeam: new THREE.Group(),
+    sahaSkyBeam: new THREE.Group(),
+    stadiumSkyBeam: new THREE.Group(),
     beacon: makeDummyTerminal('beacon', 'محطة إرسال', 0, 0),
     omdBeacon: makeDummyTerminal('omdBeacon', 'منارة', 0, 0),
     mugranTerminal: makeDummyTerminal('mugranTerminal', 'محطة', 0, 0),

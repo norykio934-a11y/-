@@ -1218,7 +1218,97 @@ const livingCity = new LivingCityManager(scene, physics, textures, monsters, aud
   onMonstersChanged: () => { if (coop.connected && coop.isHost) coop.sendMonstersSnapshot(monsters.serializeSnapshot()); }
 });
 
-const cityDensity = { update: _noop, getActiveEventPos: () => null, setBlackout: _noop };
+const cityDensity = {
+  update: _noop,
+  getActiveEventPos: () => null,
+  setBlackout: _noop,
+  nightMaterials: [],
+  nightOnlyMeshes: [],
+  pedestrians: [],
+  aviationBeacons: [],
+  _lastNightBlend: -1
+};
+
+const horrorAtmo = new HorrorAtmosphereManager(scene, physics, textures, monsters, audio, isTouch, {
+  addCash: (amt, reason) => addCash(amt, reason),
+  addXp: (amt) => activities.addXp(amt),
+  showToast: (txt, col) => showToast(txt, col),
+  showSub: (sp, tx, dur, radio) => showSub(sp, tx, dur, radio),
+  flashScreen: (rgba) => flashScreen(rgba),
+  isAuthHost: () => (!coop.connected || coop.isHost),
+  onMonstersChanged: () => { if (coop.connected && coop.isHost) coop.sendMonstersSnapshot(monsters.serializeSnapshot()); },
+  onTimeBoost: () => { timeShift.energy = 100; updateHUD(); },
+  onSupplyDrop: () => {
+    weapons.akm.reserve += 60; weapons.mp5.reserve += 80; weapons.shotgun.reserve += 16; weapons.pkm.reserve += 75; weapons.sniper.reserve += 10;
+    state.nades += 2; state.meds += 1;
+    updateHUD();
+  }
+});
+
+const storyDrama = new StoryDramaManager(scene, physics, textures, safeHouse, audio, carRadio, isTouch, {
+  addCash: (amt, reason) => addCash(amt, reason),
+  addXp: (amt) => activities.addXp(amt),
+  showToast: (txt, col) => showToast(txt, col),
+  showSub: (sp, tx, dur, radio) => showSub(sp, tx, dur, radio),
+  onModalToggle: (opened) => {
+    if (opened) {
+      mouseDown = false; mouseAds = false; touchAds = false; touchFiring = false; state.ads = false;
+      document.exitPointerLock?.();
+    } else if (!isTouch && !gamepad.connected && phase === 'play' && !gtaPauseOpen) {
+      canvas.requestPointerLock?.();
+    }
+  },
+  onCampHeal: () => {
+    state.hp = state.maxHp;
+    state.meds = Math.min(9, state.meds + 1);
+    audio.play('perk_drink', { volume: 0.8 });
+    showToast('د. سلمى: تم علاجك 100% + حقيبة إسعاف مجانية!', '#86efac');
+    updateHUD();
+  },
+  onCampAmmo: () => {
+    state.armor = state.maxArmor;
+    weapons.akm.reserve += 60; weapons.mp5.reserve += 60; weapons.shotgun.reserve += 12; weapons.pkm.reserve += 50; weapons.sniper.reserve += 8;
+    state.nades = Math.min(6, state.nades + 1);
+    audio.play('reload', { volume: 0.85 });
+    showToast('المهندس سالم: تم ترميم درعك 100% وتعبئة الذخيرة مجاناً!', '#7dd3fc');
+    updateHUD();
+  },
+  onCampJabana: () => {
+    state.hp = Math.min(state.maxHp, state.hp + 35);
+    timeShift.energy = Math.min(100, timeShift.energy + 45);
+    audio.play('perk_drink', { volume: 0.78 });
+    showToast('العم محجوب: فنجان جبنة الحوش أعاد نشاطك وطاقة الزمن!', '#fde047');
+    updateHUD();
+  },
+  onDecisionEffect: (decId, opt) => {
+    if (decId === 'radar_signal') {
+      if (opt.key === 'civilians') {
+        addCash(250, 'قرار مصيري: إنقاذ المدنيين وإنذار الأحياء');
+        state.maxHp += 30; state.hp = state.maxHp;
+      } else {
+        state.dmgMult += 0.30;
+        showToast('تم تركيز الموجة: +30% ضرر دائم لجميع الأسلحة!', '#fca5a5');
+      }
+    } else if (decId === 'soba_power') {
+      if (opt.key === 'homes') {
+        state.hp = state.maxHp; state.armor = state.maxArmor;
+        showToast('أنرت مستشفى شرق النيل ومنزلك الآمن — انخفضت القطوعات الليلية!', '#86efac');
+      } else {
+        timeShift.energy = 100;
+        addCash(400, 'قرار مصيري: توجيه طاقة سوبا لبوابة كوش');
+      }
+    } else if (decId === 'mugran_fate') {
+      if (opt.key === 'sacrifice') {
+        state.armor = state.maxArmor;
+        weapons.akm.reserve += 120; weapons.pkm.reserve += 120; weapons.sniper.reserve += 15;
+      } else if (opt.key === 'kush_secret') {
+        timeShift.energy = 100;
+      }
+    }
+    saveStoryProgress();
+    updateHUD();
+  }
+});
 
 const activities = new ActivitiesManager(scene, textures, physics, monsters, audio, {
   addCash: (amt, reason) => addCash(amt, reason),
