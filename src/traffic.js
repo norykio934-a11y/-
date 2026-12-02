@@ -166,18 +166,20 @@ export class TrafficManager {
   }
 
   _spawnCityRoutes() {
-    // V58 Real Al-Nasr Block 26 Traffic (Share'a 105, Share'a Al-Fayhaa-Al-Nasr & Collector Avenues)
+    // V59 Clean Greater Khartoum Arteries Traffic (Share'a 105, Manshiya Bridge, Nile St, Africa St, Bahri, Omdurman)
     const specs = [
-      { kind: 'minibus', color: 0xe6e8ec, laneX: -144.8, axis: 'z', min: -162, max: 122, dir: -1, speed: 9.4,  nightActive: true  },
-      { kind: 'pickup',  color: 0xf1f5f9, laneX: -144.8, axis: 'z', min: -162, max: 122, dir: -1, speed: 10.6, nightActive: true  },
-      { kind: 'amjad',   color: 0xf8fafc, laneX: -155.2, axis: 'z', min: -162, max: 122, dir:  1, speed: 10.2, nightActive: true  },
-      { kind: 'sedan',   color: 0x1e3a5f, laneX: -155.2, axis: 'z', min: -162, max: 122, dir:  1, speed: 11.4, nightActive: false },
-      { kind: 'minibus', color: 0xdedbd2, laneZ:  144.5, axis: 'x', min: -125, max: 165, dir:  1, speed: 9.2,  nightActive: true  },
-      { kind: 'sedan',   color: 0x3b4d66, laneZ:  144.5, axis: 'x', min: -125, max: 165, dir:  1, speed: 11.2, nightActive: true  },
-      { kind: 'pickup',  color: 0xd9d4c7, laneZ:  135.5, axis: 'x', min: -125, max: 165, dir: -1, speed: 10.6, nightActive: true  },
-      { kind: 'amjad',   color: 0xffffff, laneZ: -137.0, axis: 'x', min: -135, max: 142, dir:  1, speed: 9.8,  nightActive: true  },
-      { kind: 'sedan',   color: 0x7c2d12, laneZ: -143.0, axis: 'x', min: -135, max: 142, dir: -1, speed: 10.4, nightActive: false },
-      { kind: 'minibus', color: 0xe5e7eb, laneX:  150.0, axis: 'z', min: -132, max: 128, dir:  1, speed: 9.0,  nightActive: true  }
+      { kind: 'minibus', color: 0xe6e8ec, laneX: 232.0, axis: 'z', min: -96,  max: 112, dir: -1, speed: 9.4,  nightActive: true  },
+      { kind: 'pickup',  color: 0xf1f5f9, laneX: 224.0, axis: 'z', min: -96,  max: 112, dir:  1, speed: 10.4, nightActive: true  },
+      { kind: 'minibus', color: 0xdedbd2, laneZ:  12.5, axis: 'x', min:  14,  max: 218, dir:  1, speed: 9.2,  nightActive: true  },
+      { kind: 'sedan',   color: 0x3b4d66, laneZ:   5.5, axis: 'x', min:  14,  max: 218, dir: -1, speed: 11.2, nightActive: true  },
+      { kind: 'amjad',   color: 0xf8fafc, laneX:   3.6, axis: 'z', min: -186, max:  82, dir: -1, speed: 10.6, nightActive: true  },
+      { kind: 'sedan',   color: 0x0f172a, laneX:  -3.6, axis: 'z', min: -186, max:  82, dir:  1, speed: 11.4, nightActive: true  },
+      { kind: 'minibus', color: 0xe6e8ec, laneX:   3.8, axis: 'z', min:  92,  max: 230, dir:  1, speed: 9.6,  nightActive: true  },
+      { kind: 'pickup',  color: 0xb45309, laneX:  -3.8, axis: 'z', min:  92,  max: 230, dir: -1, speed: 10.8, nightActive: false },
+      { kind: 'minibus', color: 0xe5e7eb, laneX: 206.0, axis: 'z', min: -372, max: -120,dir: -1, speed: 9.8,  nightActive: true  },
+      { kind: 'pickup',  color: 0xf8fafc, laneX: 198.0, axis: 'z', min: -372, max: -120,dir:  1, speed: 11.0, nightActive: true  },
+      { kind: 'sedan',   color: 0xb45309, laneZ:  57.0, axis: 'x', min: 242,  max: 344, dir:  1, speed: 10.8, nightActive: true  },
+      { kind: 'minibus', color: 0xe6e8ec, laneX:-250.5, axis: 'z', min: -368, max: -196,dir: -1, speed: 9.8,  nightActive: true  }
     ];
 
     specs.forEach((sp, idx) => {

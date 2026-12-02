@@ -424,7 +424,7 @@ const realism = { update: _noop };
 const interiors = { interiors: [], update: _noop, findNearbyAction: () => null };
 const completeExp = { interiors: [], update: _noop, setGatesUnlocked: _noop };
 const downtown = { interiors: [], speedBumps: [], update: _noop };
-const safeHouse = new SafeHouseManager(scene, physics, textures, audio, 63.0, -10.0);
+const safeHouse = new SafeHouseManager(scene, physics, textures, audio, 234.0, 0.0);
 const citizens = new CitizenManager(scene, physics, audio);
 const perks = new SudanesePerksManager(scene, physics, textures);
 const playerAvatar = new PlayerAvatar(scene, textures);
@@ -5274,7 +5274,7 @@ initWorldEntities();
 const mobPerf = new MobilePerformanceEngine(scene, hwInfo, { safeHouse, vehicles, skyDome, weaponRig, playerAvatar, monsters, coop, weather });
 mobPerf.bakeScene({ traffic, citizens, livingCity, cityDensity, downtown, interiors, completeExp, horrorAtmo, storyDrama, pickups, worldRefs, gtaAction, combatOverhaul, bossOverhaul, safeHouseDefense, activities, microDetails, mugranSector, souqSector });
 const clock = new THREE.Clock();
-const MENU_FOCUS_POS = new THREE.Vector3(0, 0, 0);
+const MENU_FOCUS_POS = new THREE.Vector3(234, 0, 10);
 let fpsF = 0;
 let fpsT = performance.now();
 let lastHudUiTick = 0;
@@ -5839,9 +5839,9 @@ function animate(nowMs = performance.now()) {
     playerAvatar.root.visible = false;
     flashlight.intensity = 0;
     // Haunting Midnight Horror Camera slowly stalking down dark foggy Nile Street toward Burj Al-Fateh & the Blood Rift!
-    const ang = elapsed * 0.14;
-    camera.position.set(Math.cos(ang) * 62, 18.5 + Math.sin(elapsed * 0.35) * 1.2, Math.sin(ang) * 62);
-    camera.lookAt(-18, 6.5, -18);
+    const ang = elapsed * 0.12;
+    camera.position.set(228 + Math.cos(ang) * 58, 19.5 + Math.sin(elapsed * 0.35) * 1.2, 8 + Math.sin(ang) * 58);
+    camera.lookAt(228, 5.5, 4);
     // Subtle eerie crimson lightning flicker across the midnight sky
     const flicker = Math.sin(elapsed * 1.9) * Math.sin(elapsed * 7.3) * Math.sin(elapsed * 13.7);
     if (flicker > 0.88) {

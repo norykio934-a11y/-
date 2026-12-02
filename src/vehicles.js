@@ -549,14 +549,22 @@ export class VehicleManager {
   }
 
   _spawnInitialFleet() {
-    // V58 Real Al-Nasr Block 26 Curated Vehicles (Parked cleanly on Block 26 streets!)
-    this.spawnVehicle('hilux',   'بوكس هايلوكس — أمام منزلك (مربع 26)',     71.5,   -2.0,  0,            0xe2e6ec);
-    this.spawnVehicle('raksha',  'ركشة حي النصر مربع 26 (بقالة الميدان)',   18.0,  -22.0,  Math.PI / 2,  0xeab308);
-    this.spawnVehicle('taxi',    'تاكسي كورولا الخرطوم — شارع 105',       -141.5,   22.0,  0,            0xf59e0b);
-    this.spawnVehicle('bus',     'حافلة مواصلات حي النصر — موقف 105',     -140.5,  -24.0,  0,            0xe2e8f0);
-    this.spawnVehicle('cruiser', 'لاندكروزر V8 — جوار مسجد مربع 26',       -12.0,  -22.0,  Math.PI,      0x18181b);
-    this.spawnVehicle('gt',      'سيارة سباق GT — شارع الفيحاء النصر',     -45.0,  134.0,  Math.PI / 2,  0xe11d48);
-    this.spawnVehicle('hilux',   'بوكس هايلوكس — الشارع الشمالي مربع 26',   22.0, -135.0, -Math.PI / 2,  0x1e3a5f);
+    // V59 Clean Greater Khartoum Mission Vehicles (Al-Nasr Block 26 + All Mission Hubs)
+    this.spawnVehicle('hilux',   'بوكس هايلوكس — حي النصر (مربع 26)',     239.2,  -2.5,  0,            0xe2e6ec);
+    this.spawnVehicle('raksha',  'ركشة حي النصر مربع 26',                 240.0,  18.0, -Math.PI / 2,  0xeab308);
+    this.spawnVehicle('taxi',    'تاكسي كورولا الخرطوم — حي النصر',       223.5,   4.0,  Math.PI,      0xf59e0b);
+    this.spawnVehicle('bus',     'حافلة مواصلات حي النصر — شارع 105',     219.5,  34.0,  0,            0xe2e8f0);
+    this.spawnVehicle('gt',      'سيارة سباق GT — شارع الفيحاء',          152.0,   2.0,  Math.PI / 2,  0xe11d48);
+    this.spawnVehicle('hilux',   'بوكس شارع النيل',                         7.2, -16.0,  Math.PI,      0xcbd5e1);
+    this.spawnVehicle('bus',     'حافلة مواصلات الخرطوم — السوق العربي',   28.5, -62.0,  0,            0xe2e8f0);
+    this.spawnVehicle('taxi',    'تاكسي كورولا الخرطوم — المقرن',          -6.0,-192.0,  0,            0xf59e0b);
+    this.spawnVehicle('cruiser', 'لاندكروزر V8 مدرّع — الساحة الخضراء',    18.0, 266.0,  Math.PI,      0x18181b);
+    this.spawnVehicle('gt',      'سيارة سباق GT — مطار الخرطوم',           26.0, 218.0,  Math.PI / 2,  0xf59e0b);
+    this.spawnVehicle('cruiser', 'لاندكروزر V8 مدرّع — سوبا شرق',         348.0,  62.0,  0,            0x3f4e3c);
+    this.spawnVehicle('cruiser', 'لاندكروزر V8 — الخرطوم بحري',           202.0,-156.0,  Math.PI,      0xe2e8f0);
+    this.spawnVehicle('hilux',   'بوكس هايلوكس — جزيرة توتي',            -134.0,-138.0,  Math.PI / 2,  0xe2e6ec);
+    this.spawnVehicle('hilux',   'بوكس دورية أم درمان',                  -240.0,-142.0,  Math.PI / 2,  0xb89f78);
+    this.spawnVehicle('cruiser', 'لاندكروزر V8 — إستاد أم درمان',        -268.0,-288.0, -Math.PI / 2,  0x7c2d12);
   }
 
   spawnVehicle(kind, name, x, z, rotY, colorHex) {

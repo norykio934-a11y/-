@@ -163,7 +163,9 @@ export class LivingCityManager {
   _buildThreeSudaneseBusStations() {
     // Carefully positioned strictly on wide plazas/sidewalks (ZERO road blockage!)
     const stations = [
-      { x: -132, z: -24, rotY: -Math.PI / 2, title: 'موقف حي النصر • مربع 26', sub: 'حافلات: شارع 105 • الفيحاء • المنشية • سوق ستة', bg: '#7c2d12' }
+      { x: 211, z:  22,  rotY:  Math.PI / 2, title: 'موقف حي النصر • شارع 105',    sub: 'حافلات: سوق ستة • المنشية • سوبا • أم دوم',   bg: '#7c2d12' },
+      { x:  24, z: -56,  rotY:  0,           title: 'موقف جاكسون • السوق العربي', sub: 'حافلات: شرق النيل • بحري • أم درمان • الرياض', bg: '#0c3b6e' },
+      { x: 178, z: -158, rotY:  Math.PI / 2, title: 'موقف كوبر • الخرطوم بحري',   sub: 'حافلات: شمبات • المقرن • سوق ستة',            bg: '#0b4a2b' }
     ];
 
     stations.forEach((st) => {
