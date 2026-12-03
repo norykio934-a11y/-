@@ -21,9 +21,9 @@ export class ModelLibrary {
     this.loadedCustomSlots = [];
   }
 
-  async loadManifest() {
+    async loadManifest() {
     try {
-      const resp = await fetch('/models/models.json');
+      const resp = await fetch('/models/models.json?v=' + Date.now(), { cache: 'no-store' });
       if (resp.ok) this.manifest = await resp.json();
     } catch (_) {
       this.manifest = {};
