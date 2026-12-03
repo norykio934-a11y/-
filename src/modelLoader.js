@@ -196,7 +196,7 @@ export class ModelLibrary {
     }
 
     // 5. Optional Mixamo Skeletal Survivor Model (for 3rd-Person Player + Online Co-op Teammate!)
-    if (cfg.slots.survivor) {
+        if (cfg.slots.survivor) {
       try {
         const gltf = await this.loadGLTF(cfg.slots.survivor);
         if (playerAvatar?.applyMixamoModel) {
@@ -207,7 +207,10 @@ export class ModelLibrary {
           coop.setCustomFriendAsset(gltf2.scene, gltf2.animations, this);
         }
         this.loadedCustomSlots.push('Survivor Mixamo');
-      } catch (_) {}
+        console.log('✅ Loaded survivor model:', cfg.slots.survivor);
+      } catch (err) {
+        console.error('❌ Failed to load survivor model:', cfg.slots.survivor, err);
+      }
     }
 
     // 6. Optional Mixamo Skeletal Monster & Boss Models
