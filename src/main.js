@@ -3162,7 +3162,17 @@ function selectWeapon(id) {
   currentWpn = weapons[id];
   state.reloading = false;
   for (const k of wpnOrder) wpnMeshes[k].visible = (k === id);
+ triggerEquip();
+  function selectWeapon(id) {
+  if (vehicles.activeVehicle || !weapons[id] || !weapons[id].owned) return;
+  currentWpn = weapons[id];
+  state.reloading = false;
+  for (const k of wpnOrder) wpnMeshes[k].visible = (k === id);
+  playerAvatar.setWeapon(id);
   triggerEquip();
+  audio.playClick();
+  updateHUD();
+}
   audio.playClick();
   updateHUD();
 }
@@ -4759,7 +4769,8 @@ function updatePlayer(dt, elapsed, pad) {
     crouch: state.crouch,
     ads: state.ads,
     onGround: state.onGround,
-    elapsed
+    elapsed,
+    weaponId: currentWpn.id
   });
 
   flashlight.intensity = state.flashOn ? 68 : 0;
