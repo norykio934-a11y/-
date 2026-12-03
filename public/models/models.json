@@ -9,7 +9,7 @@
     "akm": "",
     "shotgun": "",
     "sniper": "",
-    "survivor": "",
+        "survivor": "/models/soldier.glb",
     "monster": "",
     "boss": ""
   }
