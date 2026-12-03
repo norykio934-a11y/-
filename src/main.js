@@ -4950,35 +4950,76 @@ document.getElementById('btn-join').onclick = () => {
   });
 };
 
-function toggleFullscreen() {
+let _lastFsToggleMs = 0;
+async function toggleFullscreen(ev) {
+  if (ev) {
+    if (ev.type === 'touchend') ev.preventDefault();
+    ev.stopPropagation?.();
+  }
+  const now = performance.now();
+  if (now - _lastFsToggleMs < 320) return;
+  _lastFsToggleMs = now;
+
   try {
-    const fsEl = document.fullscreenElement || document.webkitFullscreenElement;
-    const root = document.documentElement;
-    if (!fsEl) {
-      const req = root.requestFullscreen || root.webkitRequestFullscreen;
-      if (req) {
-        const res = req.call(root);
-        if (res && typeof res.then === 'function') {
-          res.then(() => { screen.orientation?.lock?.('landscape').catch(() => {}); }).catch(() => {});
-        } else {
-          screen.orientation?.lock?.('landscape').catch(() => {});
+    const fsEl = document.fullscreenElement || document.webkitFullscreenElement || document.mozFullScreenElement || document.msFullscreenElement;
+    const isPseudo = document.body.classList.contains('pseudo-fs');
+
+    if (!fsEl && !isPseudo) {
+      const targets = [document.documentElement, document.body, canvas].filter(Boolean);
+      let entered = false;
+      for (const el of targets) {
+        const req = el.requestFullscreen || el.webkitRequestFullscreen || el.mozRequestFullScreen || el.msRequestFullscreen;
+        if (!req) continue;
+        try {
+          const res = req === el.requestFullscreen
+            ? req.call(el, { navigationUI: 'hide' })
+            : req.call(el);
+          if (res && typeof res.then === 'function') await res;
+          entered = true;
+          break;
+        } catch (_) {
+          // Try next target or fallback
         }
       }
+      if (entered) {
+        screen.orientation?.lock?.('landscape').catch(() => {});
+        setTimeout(handleViewportResize, 120);
+        setTimeout(handleViewportResize, 350);
+      } else {
+        // Fallback for iOS Safari & restricted mobile WebViews where Fullscreen API is disabled
+        document.body.classList.add('pseudo-fs');
+        window.scrollTo(0, 1);
+        screen.orientation?.lock?.('landscape').catch(() => {});
+        handleViewportResize();
+        showToast('تم توسيع الشاشة (لإخفاء شريط المتصفح: أضف اللعبة للشاشة الرئيسية)', '#7dd3fc');
+      }
     } else {
-      const ex = document.exitFullscreen || document.webkitExitFullscreen;
-      if (ex) ex.call(document);
+      document.body.classList.remove('pseudo-fs');
+      const ex = document.exitFullscreen || document.webkitExitFullscreen || document.mozCancelFullScreen || document.msExitFullscreen;
+      if (fsEl && ex) {
+        try {
+          const r = ex.call(document);
+          if (r && typeof r.then === 'function') await r;
+        } catch (_) {}
+      }
+      setTimeout(handleViewportResize, 120);
     }
   } catch (_) {}
+  syncFullscreenBtnState();
 }
 function syncFullscreenBtnState() {
-  const isFs = !!(document.fullscreenElement || document.webkitFullscreenElement);
+  const isFs = !!(document.fullscreenElement || document.webkitFullscreenElement || document.mozFullScreenElement || document.msFullscreenElement || document.body.classList.contains('pseudo-fs'));
   document.getElementById('hud-fs-btn')?.classList.toggle('fs-active', isFs);
   document.getElementById('fs-btn')?.classList.toggle('on-pill', isFs);
 }
-document.addEventListener('fullscreenchange', syncFullscreenBtnState);
-document.addEventListener('webkitfullscreenchange', syncFullscreenBtnState);
-document.getElementById('fs-btn').onclick = toggleFullscreen;
-document.getElementById('hud-fs-btn').onclick = toggleFullscreen;
+document.addEventListener('fullscreenchange', () => { syncFullscreenBtnState(); setTimeout(handleViewportResize, 100); });
+document.addEventListener('webkitfullscreenchange', () => { syncFullscreenBtnState(); setTimeout(handleViewportResize, 100); });
+['fs-btn', 'hud-fs-btn'].forEach((id) => {
+  const btn = document.getElementById(id);
+  if (!btn) return;
+  btn.addEventListener('click', toggleFullscreen);
+  btn.addEventListener('touchend', toggleFullscreen, { passive: false });
+});
 document.getElementById('time-day-btn').onclick = () => {
   weather.setTime(14.0);
   if (coop.connected && coop.isHost) coop.sendTime(14.0);

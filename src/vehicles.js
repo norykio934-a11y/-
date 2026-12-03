@@ -330,13 +330,6 @@ export class VehicleManager {
     this.activeVehicle = null;
     this.lastDrivenVehicle = null;
     this.gunnerVehicle = null;
-    if (v && v._cockpitGlassAdjusted) {
-      v._cockpitGlassAdjusted = false;
-      if (v.customGlbGroup) v.customGlbGroup.visible = true;
-      v.bodyGroup.traverse((ch) => {
-        if ('wasVisibleBeforeCockpit' in ch.userData) ch.visible = ch.userData.wasVisibleBeforeCockpit;
-      });
-    }
     this.cockpitMode = false;
     this.hornCd = 0;
     this.tuning = { colorHex: 0xe2e6ec, turbo: false, armorRam: false };
@@ -1303,6 +1296,14 @@ export class VehicleManager {
   exit(playerPos) {
     const v = this.activeVehicle;
     if (!v) return null;
+    if (v._cockpitGlassAdjusted) {
+      v._cockpitGlassAdjusted = false;
+      if (v.customGlbGroup) v.customGlbGroup.visible = true;
+      v.bodyGroup.traverse((ch) => {
+        if ('wasVisibleBeforeCockpit' in ch.userData) ch.visible = ch.userData.wasVisibleBeforeCockpit;
+      });
+    }
+    this.cockpitMode = false;
     this.activeVehicle = null;
     this.headlight.intensity = 0;
     this._beamGroup.visible = false;

@@ -1406,7 +1406,7 @@ body.split-mode #hud .hud-top {
 /* ==================== V24: CLEAN GTA V HUD & UNIFIED START PAUSE MENU ==================== */
 #hud { padding: 0 !important; }
 .gta-top-alerts { position: fixed; top: max(10px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 5px; pointer-events: none; z-index: 26; }
-.gta-top-right { position: fixed; top: max(12px, env(safe-area-inset-top)); right: max(14px, env(safe-area-inset-right)); display: flex; flex-direction: column; align-items: flex-end; gap: 3px; pointer-events: none; z-index: 26; text-shadow: 0 2px 6px rgba(0, 0, 0, 0.85); }
+.gta-top-right { position: fixed; top: max(12px, env(safe-area-inset-top)); right: max(14px, env(safe-area-inset-right)); display: flex; flex-direction: column; align-items: flex-end; gap: 3px; pointer-events: none; z-index: 35; text-shadow: 0 2px 6px rgba(0, 0, 0, 0.85); }
 .gta-cash-line { display: flex; align-items: center; gap: 10px; }
 .gta-cash-num { font-size: 1.25rem; font-weight: 900; color: #4ade80; letter-spacing: 0.4px; }
 .gta-cash-num small { font-size: 0.72rem; color: #fde047; }
@@ -1481,8 +1481,19 @@ body.split-mode #hud .hud-top {
 
 /* V27.1 Restored Gameplay HUD Fullscreen Button */
 .gta-fs-btn {
-  padding: 5px 8px;
+  padding: 6px 10px;
+  min-width: 34px;
+  min-height: 30px;
   justify-content: center;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+body.pseudo-fs, body.pseudo-fs #game-canvas {
+  position: fixed !important;
+  inset: 0 !important;
+  width: 100vw !important;
+  height: 100dvh !important;
+  overflow: hidden !important;
 }
 .gta-fs-btn.fs-active {
   background: rgba(245, 158, 11, 0.88);
