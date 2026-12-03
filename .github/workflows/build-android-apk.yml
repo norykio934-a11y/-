@@ -1,12 +1,12 @@
-name: Build V48 Android APK (Capacitor)
+name: Build V62 Android APK (Echoes of Khartoum)
 
 on:
+  workflow_dispatch:
   push:
     branches: [ main, master ]
-  workflow_dispatch:
 
 jobs:
-  build-android-apk:
+  build-apk:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout Repository
@@ -24,97 +24,87 @@ jobs:
           java-version: '17'
 
       - name: Locate Android SDK & Build Tools
+        id: sdk
         run: |
-          SDK_DIR="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
-          BT_DIR=$(ls -d "${SDK_DIR}"/build-tools/* 2>/dev/null | sort -V | tail -n 1)
-          echo "ANDROID_HOME=${SDK_DIR}" >> "$GITHUB_ENV"
-          echo "ANDROID_SDK_ROOT=${SDK_DIR}" >> "$GITHUB_ENV"
-          if [ -n "$BT_DIR" ]; then
-            echo "BT_DIR=${BT_DIR}" >> "$GITHUB_ENV"
-          fi
+          SDK_DIR="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-$HOME/Android/Sdk}}"
+          BT_DIR=$(find "$SDK_DIR/build-tools" -mindepth 1 -maxdepth 1 2>/dev/null | sort -V | tail -n 1)
+          echo "sdk=$SDK_DIR" >> "$GITHUB_OUTPUT"
+          echo "bt=$BT_DIR" >> "$GITHUB_OUTPUT"
 
-      - name: Install Dependencies & Build Vite Web App
+      - name: Build Vite Web Bundle
         run: |
           npm install
           npm run build
-          ls -lh dist
 
-      - name: Setup Capacitor Android Project
+      - name: Initialize Capacitor Android & Apply Official Icon
         run: |
-          npm install @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6
-          if [ ! -d "android" ]; then
-            npx cap add android
+          npm install @capacitor/core @capacitor/cli @capacitor/android
+          npx cap add android
+          mkdir -p assets
+          if [ -f "public/icons/icon-1024.png" ]; then
+            cp public/icons/icon-1024.png assets/icon-only.png
+            cp public/icons/icon-1024.png assets/icon-foreground.png
           fi
+          npx --yes @capacitor/assets generate --android --assetPath assets || true
           npx cap sync android
 
-      - name: Prepare Keystore (GitHub Secrets or Fallback Key)
-        env:
-          SECRET_KS: ${{ secrets.KEYSTORE_BASE64 }}
-          SECRET_ALIAS: ${{ secrets.KEY_ALIAS }}
-          SECRET_KS_PASS: ${{ secrets.KEYSTORE_PASS }}
-          SECRET_KEY_PASS: ${{ secrets.KEY_PASS }}
-        run: |
-          rm -f android/app/echoes-release.keystore
-          if [ -n "$SECRET_KS" ]; then
-            echo "Using permanent keystore from GitHub Secrets"
-            echo "$SECRET_KS" | base64 --decode > android/app/echoes-release.keystore
-            R_ALIAS="${SECRET_ALIAS:-echoeskey}"
-            R_KS_PASS="${SECRET_KS_PASS}"
-            R_KEY_PASS="${SECRET_KEY_PASS:-$SECRET_KS_PASS}"
-          else
-            echo "Generating fallback release keystore"
-            R_ALIAS="echoeskey"
-            R_KS_PASS="echoes2026"
-            R_KEY_PASS="echoes2026"
-            keytool -genkeypair -noprompt \
-              -keystore android/app/echoes-release.keystore \
-              -storepass "$R_KS_PASS" \
-              -alias "$R_ALIAS" \
-              -keypass "$R_KEY_PASS" \
-              -keyalg RSA -keysize 2048 -validity 10000 \
-              -dname "CN=Echoes Khartoum,O=SudanDev,C=SD"
-          fi
-          echo "R_ALIAS=${R_ALIAS}" >> "$GITHUB_ENV"
-          echo "R_KS_PASS=${R_KS_PASS}" >> "$GITHUB_ENV"
-          echo "R_KEY_PASS=${R_KEY_PASS}" >> "$GITHUB_ENV"
-
-      - name: Assemble Release APK with Gradle
+      - name: Assemble Android APK
         run: |
           cd android
           chmod +x gradlew
-          ./gradlew assembleRelease --no-daemon
+          ./gradlew assembleRelease
 
       - name: Align, Sign (V1+V2+V3) & Verify Final APK
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          BT_DIR: ${{ steps.sdk.outputs.bt }}
         run: |
+          set -e
           mkdir -p build-output
           RAW_APK=$(find android/app/build/outputs/apk/release -name "*.apk" | head -n 1)
-          test -n "$RAW_APK"
-          FINAL_APK="build-output/Echoes-Khartoum-0000-V48.apk"
+          [ -n "$RAW_APK" ] || RAW_APK=$(find android/app/build/outputs/apk/debug -name "*.apk" | head -n 1)
+          ALIGNED_APK="build-output/aligned.apk"
+          SIGNED_APK="build-output/Echoes-of-Khartoum-V62.apk"
 
-          if [ -n "${BT_DIR:-}" ] && [ -x "${BT_DIR}/zipalign" ] && [ -x "${BT_DIR}/apksigner" ]; then
-            ALIGNED_APK="build-output/aligned.apk"
-            "${BT_DIR}/zipalign" -p -f 4 "$RAW_APK" "$ALIGNED_APK"
-            "${BT_DIR}/apksigner" sign \
-              --ks android/app/echoes-release.keystore \
-              --ks-key-alias "${R_ALIAS}" \
-              --ks-pass "pass:${R_KS_PASS}" \
-              --key-pass "pass:${R_KEY_PASS}" \
-              --v1-signing-enabled true \
-              --v2-signing-enabled true \
-              --v3-signing-enabled true \
-              --out "$FINAL_APK" \
-              "$ALIGNED_APK"
-            rm -f "$ALIGNED_APK"
-            "${BT_DIR}/apksigner" verify --verbose "$FINAL_APK"
+          "$BT_DIR/zipalign" -p -f 4 "$RAW_APK" "$ALIGNED_APK"
+
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            CLEAN_B64=$(printf '%s' "$KEYSTORE_BASE64" | tr -d '[:space:]')
+            printf '%s' "$CLEAN_B64" | base64 -d > build-output/release-key.jks
+            KS_FILE="build-output/release-key.jks"
+            KS_PASS="${KEYSTORE_PASSWORD}"
+            ALIAS_NAME="${KEY_ALIAS:-echoeskey}"
+            KEY_PASS="${KEY_PASSWORD:-$KS_PASS}"
           else
-            cp "$RAW_APK" "$FINAL_APK"
+            KS_FILE="build-output/fallback-key.jks"
+            KS_PASS="KhartoumFallback2026"
+            ALIAS_NAME="echoeskey"
+            KEY_PASS="$KS_PASS"
+            keytool -genkeypair -v -keystore "$KS_FILE" -storetype PKCS12 \
+              -keyalg RSA -keysize 2048 -validity 10000 -alias "$ALIAS_NAME" \
+              -storepass "$KS_PASS" -keypass "$KEY_PASS" \
+              -dname "CN=Khartoum, OU=Game, O=Echoes, L=Khartoum, ST=Khartoum, C=SD"
           fi
 
-          rm -f android/app/echoes-release.keystore
-          ls -lh "$FINAL_APK"
+          "$BT_DIR/apksigner" sign \
+            --ks "$KS_FILE" \
+            --ks-type PKCS12 \
+            --ks-pass "pass:$KS_PASS" \
+            --ks-key-alias "$ALIAS_NAME" \
+            --key-pass "pass:$KEY_PASS" \
+            --v1-signing-enabled true \
+            --v2-signing-enabled true \
+            --v3-signing-enabled true \
+            --out "$SIGNED_APK" \
+            "$ALIGNED_APK"
 
-      - name: Upload V48 Android APK Artifact
+          "$BT_DIR/apksigner" verify --verbose "$SIGNED_APK"
+
+      - name: Upload V62 Android APK
         uses: actions/upload-artifact@v4
         with:
-          name: Echoes-Khartoum-0000-V48-APK
-          path: build-output/Echoes-Khartoum-0000-V48.apk
+          name: Echoes-Khartoum-0000-V62-APK
+          path: build-output/Echoes-of-Khartoum-V62.apk
