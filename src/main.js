@@ -6009,6 +6009,10 @@ function animate(nowMs = performance.now()) {
     if (vehicles.activeVehicle || phase !== 'play') {
       weaponRig.visible = false;
       if (vehicles.activeVehicle) playerAvatar.root.visible = false;
+     pcControls.update(dt);
+    souqSystem.update(dt, state.pos);
+    perfBooster.update(state.pos);
+    echoPhone.setVisible(phase === 'play' && !modalBlocking3D);
     }
     if (!modalBlocking3D) gfx.render();
   }
