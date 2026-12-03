@@ -1,4 +1,4 @@
-const CACHE_NAME = 'echoes-khartoum-v53-pro-cockpit';
+const CACHE_NAME = 'echoes-khartoum-v64-soldier';
 const CORE_ASSETS = [
   '/',
   '/index.html',
@@ -26,8 +26,8 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(event.request.url);
   if (url.origin !== self.location.origin) return;
 
-  // Never intercept serverless API calls (/api/tts)
-  if (url.pathname.startsWith('/api/')) return;
+  // لا تخزّن API أو ملفات JSON في الكاش أولاً أبداً
+  if (url.pathname.startsWith('/api/') || url.pathname.endsWith('.json')) return;
 
   if (
     url.pathname.startsWith('/assets/') ||
