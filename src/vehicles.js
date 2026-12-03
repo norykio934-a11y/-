@@ -330,6 +330,13 @@ export class VehicleManager {
     this.activeVehicle = null;
     this.lastDrivenVehicle = null;
     this.gunnerVehicle = null;
+    if (v && v._cockpitGlassAdjusted) {
+      v._cockpitGlassAdjusted = false;
+      if (v.customGlbGroup) v.customGlbGroup.visible = true;
+      v.bodyGroup.traverse((ch) => {
+        if ('wasVisibleBeforeCockpit' in ch.userData) ch.visible = ch.userData.wasVisibleBeforeCockpit;
+      });
+    }
     this.cockpitMode = false;
     this.hornCd = 0;
     this.tuning = { colorHex: 0xe2e6ec, turbo: false, armorRam: false };
@@ -610,11 +617,11 @@ export class VehicleManager {
 
     if (isGT || isTaxi) {
       // ==================== PHOTOREALISTIC SCULPTED GT SUPERCAR ====================
-      cockpitEye.set(0.42, 1.08, -0.14);
+      cockpitEye.set(0.42, isTaxi ? 1.32 : 1.08, isTaxi ? -0.02 : -0.14);
       beamMeta = { x: 0.74, y: 0.56, z: 2.38 };
 
       const floor = new THREE.Mesh(vBox(1.92, 0.11, 4.46), darkMat); floor.position.set(0, 0.27, 0);
-      const hood = new THREE.Mesh(sg.gtHood, paint); hood.castShadow = true;
+      const hood = new THREE.Mesh(sg.gtHood, paint); hood.castShadow = true; hood.userData.isCockpitHood = true;
       const rearDeck = new THREE.Mesh(sg.gtRear, paint); rearDeck.castShadow = true;
       const rearBulk = new THREE.Mesh(vBox(1.84, 0.44, 0.10), darkMat); rearBulk.position.set(0, 0.86, -0.88);
       const roof = new THREE.Mesh(sg.gtRoof, paint);
@@ -688,11 +695,11 @@ export class VehicleManager {
 
     } else if (isCruiser || isBus) {
       // ==================== PHOTOREALISTIC SCULPTED LAND CRUISER 300 V8 ====================
-      cockpitEye.set(isBus ? 0.56 : 0.46, isBus ? 1.82 : 1.60, isBus ? 2.65 : 0.12);
+      cockpitEye.set(0.46, 1.60, 0.12);
       beamMeta = { x: 0.76, y: 0.96, z: 2.50 };
 
       const floor = new THREE.Mesh(vBox(1.94, 0.14, 4.66), darkMat); floor.position.set(0, 0.44, 0);
-      const hood = new THREE.Mesh(sg.crHood, paint); hood.castShadow = true;
+      const hood = new THREE.Mesh(sg.crHood, paint); hood.castShadow = true; hood.userData.isCockpitHood = true;
       const rearLower = new THREE.Mesh(sg.crRear, paint); rearLower.castShadow = true;
       const roof = new THREE.Mesh(sg.crRoof, paint);
       const headliner = new THREE.Mesh(vPlane(1.76, 2.90), dashMat); headliner.rotation.x = Math.PI / 2; headliner.position.set(0, 1.89, -0.58);
@@ -771,7 +778,7 @@ export class VehicleManager {
       beamMeta = { x: 0.74, y: 0.90, z: 2.54 };
 
       const floor = new THREE.Mesh(vBox(1.90, 0.14, 4.78), darkMat); floor.position.set(0, 0.42, 0);
-      const hood = new THREE.Mesh(sg.hiHood, paint); hood.castShadow = true;
+      const hood = new THREE.Mesh(sg.hiHood, paint); hood.castShadow = true; hood.userData.isCockpitHood = true;
       const cabinBack = new THREE.Mesh(vBox(1.90, 0.70, 0.12), paint); cabinBack.position.set(0, 0.82, -0.52);
       const roof = new THREE.Mesh(sg.hiRoof, paint); roof.castShadow = true;
       const headliner = new THREE.Mesh(vPlane(1.72, 1.26), dashMat); headliner.rotation.x = Math.PI / 2; headliner.position.set(0, 1.815, 0.16);
@@ -1078,6 +1085,8 @@ export class VehicleManager {
           else if (w) w.visible = false;
         });
       }
+      fitted.userData.isCustomGlb = true;
+      v.customGlbGroup = fitted;
       v.bodyGroup.add(fitted);
     }
   }
@@ -1701,11 +1710,17 @@ export class VehicleManager {
 
     if (this.cockpitMode) {
       v.bodyGroup.updateMatrixWorld(true);
-      // Hide exterior windshield mesh while inside cockpit so dark exterior tint never blocks road visibility!
+      // Hide opaque GLB shell (Hilux/Taxi/Bus/Raksha) & exterior dark windshield while inside cockpit!
       if (!v._cockpitGlassAdjusted) {
         v._cockpitGlassAdjusted = true;
+        if (v.customGlbGroup) {
+          v.customGlbGroup.visible = false;
+        }
         v.bodyGroup.traverse((ch) => {
-          if (ch.isMesh && ch.material && ch.position.z > 0.45 && ch.position.y > 0.7 && ch.geometry?.type === 'PlaneGeometry') {
+          if (ch.userData?.isCockpitHood) {
+            ch.userData.wasVisibleBeforeCockpit = ch.visible;
+            ch.visible = true;
+          } else if (ch.isMesh && ch.material && ch.position.z > 0.45 && ch.position.y > 0.7 && ch.geometry?.type === 'PlaneGeometry') {
             ch.userData.wasVisibleBeforeCockpit = ch.visible;
             ch.visible = false;
           }
@@ -1743,6 +1758,9 @@ export class VehicleManager {
     } else {
       if (v._cockpitGlassAdjusted) {
         v._cockpitGlassAdjusted = false;
+        if (v.customGlbGroup) {
+          v.customGlbGroup.visible = true;
+        }
         v.bodyGroup.traverse((ch) => {
           if ('wasVisibleBeforeCockpit' in ch.userData) {
             ch.visible = ch.userData.wasVisibleBeforeCockpit;

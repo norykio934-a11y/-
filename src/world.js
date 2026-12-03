@@ -354,19 +354,19 @@ export function buildKhartoumWorld(scene, physics, tex, isMobile = false) {
   addRoad(184, 9,    96,  16, 0.028, roadMat); // Share'a Al-Fayhaa – Al-Nasr (Manshiya Bridge -> Share'a 105)
   addRoad(36,  9,    58,  16, 0.028, roadMat); // Al-Manshiya Western Approach (Nile St -> Manshiya Bridge)
   addRoad(284, 57,  120,  14, 0.025, roadMat); // Soba East Highway (Share'a 105 -> Soba Power Plant)
-  // Al-Nasr Block 26 Planned Internal Neighborhood Grid (East & West of Share'a 105)
-  addRoad(205, -24,  42,  10, 0.020, innerRoadMat);
-  addRoad(205,  38,  42,  10, 0.020, innerRoadMat);
-  addRoad(254,  40,  46,  10, 0.020, innerRoadMat);
-  addRoad(254, -26,  46,  10, 0.020, innerRoadMat);
+  // Al-Nasr Block 26 Planned Internal Neighborhood Grid (Cleanly aligned between residential blocks!)
+  addRoad(200, -28,  40,  10, 0.020, innerRoadMat);
+  addRoad(200,  36,  40,  10, 0.020, innerRoadMat);
+  addRoad(254, -26,  44,  10, 0.020, innerRoadMat);
+  addRoad(254,  34,  44,  10, 0.020, innerRoadMat);
   // Khartoum North / Bahri Arterial
-  addRoad(202, -250, 16, 290, 0.026, roadMat); // Bahri Maouna Ave -> Kober -> Shambat
-  addRoad(215, -112, 42,  14, 0.027, roadMat); // Souq 6 -> Bahri Link
+  addRoad(202, -250, 16, 290, 0.026, roadMat);
+  addRoad(215, -112, 42,  14, 0.027, roadMat);
   // Central & South Khartoum Arterials
-  addRoad(0,   -55,  16, 315, 0.026, roadMat); // Nile Street (Al-Mugran -> Museum -> Souq -> University)
-  addRoad(0,   168,  16, 170, 0.026, roadMat); // Africa Street (University -> Airport -> Green Square)
-  addRoad(34,  -86,  14, 150, 0.022, innerRoadMat); // Souq Al-Arabi & Museum Inner Street
-  addRoad(32,   61,  48,  14, 0.024, innerRoadMat); // University of Khartoum Access
+  addRoad(0,   -55,  16, 315, 0.026, roadMat);
+  addRoad(0,   168,  16, 170, 0.026, roadMat);
+  addRoad(34,  -86,  12, 146, 0.022, innerRoadMat);
+  addRoad(28,   61,  42,  14, 0.024, innerRoadMat);
   addRoad(78,  206, 150,  16, 0.025, roadMat); // Airport Boulevard
   addRoad(-58, 178,  14, 118, 0.024, roadMat); // Al-Riyadh Street
   addRoad(-24, 240, 140,  14, 0.025, roadMat); // Obeid Khatim / Green Square Link
@@ -418,8 +418,8 @@ export function buildKhartoumWorld(scene, physics, tex, isMobile = false) {
   // A) Al-Nasr Block 26 Mosque (West of Share'a 105: X = 204, Z = -10)
   {
     const mg = new THREE.Group();
-    mg.position.set(204, 0, -10);
-    const hall = new THREE.Mesh(new THREE.BoxGeometry(18, 5.8, 16), creamMat);
+    mg.position.set(200, 0, -10);
+    const hall = new THREE.Mesh(new THREE.BoxGeometry(16, 5.8, 14), creamMat);
     hall.position.y = 2.9; hall.castShadow = true; hall.receiveShadow = true;
     const dome = new THREE.Mesh(new THREE.SphereGeometry(3.8, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.55), greenDomeMat);
     dome.position.y = 6.0;
@@ -430,13 +430,13 @@ export function buildKhartoumWorld(scene, physics, tex, isMobile = false) {
     sign.rotation.y = Math.PI / 2; sign.position.set(9.4, 4.6, 0);
     mg.add(hall, dome, min, minCap, sign);
     scene.add(mg);
-    physics.addBox(204, -10, 18.6, 16.6);
+    physics.addBox(200, -10, 16.6, 14.6);
   }
 
   // B) Al-Nasr Football Pitch (دافوري مربع 26 — X = 254, Z = -48)
   {
     const pg = new THREE.Group();
-    pg.position.set(254, 0, -48);
+    pg.position.set(164, 0, -46);
     const pitch = new THREE.Mesh(new THREE.PlaneGeometry(34, 24), new THREE.MeshLambertMaterial({ color: 0xcba678 }));
     pitch.rotation.x = -Math.PI / 2; pitch.position.y = 0.03;
     pg.add(pitch);
@@ -498,7 +498,7 @@ export function buildKhartoumWorld(scene, physics, tex, isMobile = false) {
   // B) National Museum & Kushite Obelisk (X = 36, Z = -170 — Missions 3 & 4!)
   {
     const mg = new THREE.Group();
-    const hall = new THREE.Mesh(new THREE.BoxGeometry(12, 8.5, 36), creamMat); hall.position.set(47, 4.25, -170);
+    const hall = new THREE.Mesh(new THREE.BoxGeometry(12, 8.5, 36), creamMat); hall.position.set(50, 4.25, -170);
     const obBase = new THREE.Mesh(new THREE.BoxGeometry(3.8, 1.4, 3.8), new THREE.MeshStandardMaterial({ map: tex.kushStone, roughness: 0.78 }));
     obBase.position.set(36, 0.7, -170);
     const obShaft = new THREE.Mesh(new THREE.CylinderGeometry(0.65, 1.25, 12.5, 4), new THREE.MeshStandardMaterial({ map: tex.kushStone, roughness: 0.75 }));
@@ -509,7 +509,7 @@ export function buildKhartoumWorld(scene, physics, tex, isMobile = false) {
     sign.rotation.y = -Math.PI / 2; sign.position.set(14.5, 5.2, -170);
     mg.add(hall, obBase, obShaft, obCap, sign);
     scene.add(mg);
-    physics.addBox(47, -170, 12.5, 36.5);
+    physics.addBox(50, -170, 12.5, 36.5);
     physics.addBox(36, -170, 4.2, 4.2);
   }
 
@@ -658,26 +658,26 @@ export function buildKhartoumWorld(scene, physics, tex, isMobile = false) {
 
   // ==================== 10. INSTANCED SUDANESE HOUSES & BUILDINGS ACROSS DISTRICTS (3 DRAW CALLS TOTAL!) ====================
   const bldgPlots = [
-    // Al-Nasr Block 26 Planned Sudanese Courtyard Houses (around your Safe House!)
-    [254, -84, 20, 18, 4.2, 0xe8d9c5], [254, -18, 18, 14, 7.2, 0xf2ebe1],
-    [254, 58, 22, 18, 4.2, 0xdcc3a1],  [254, 86, 22, 18, 7.2, 0xf7f2ea],
-    [204, -44, 18, 16, 4.2, 0xe4ddd3], [204, 30, 18, 16, 7.2, 0xf2ebe1],
-    [204, 54, 18, 16, 4.2, 0xd8b496],  [248, -104, 18, 16, 4.5, 0xe8d9c5],
-    // Al-Fayhaa Residential & Commercial
-    [164, 28, 22, 14, 7.5, 0xf2ebe1],  [146, 28, 16, 14, 4.5, 0xdcc3a1],
-    // Souq Al-Arabi & Central Khartoum Blocks (East of Nile St, clear of roads!)
-    [22, -68, 14, 14, 11.0, 0xe2e8f0], [46, -68, 14, 14, 13.5, 0xd8d0c5],
-    [22, -104, 14, 14, 10.5, 0xf1f5f9],[46, -104, 14, 14, 14.0, 0xe8d9c5],
-    [22, -14, 14, 16, 12.0, 0xf8fafc], [46, -14, 14, 16, 16.0, 0xcbd5e1],
-    // Al-Riyadh Modern Villas
+    // Al-Nasr Block 26 Planned Sudanese Courtyard Houses (100% clear of Share'a 105, Soba Hwy & Internal Lanes!)
+    [256, -84, 22, 18, 4.2, 0xe8d9c5], [256, -48, 22, 16, 7.2, 0xf2ebe1],
+    [256,  84, 22, 18, 4.2, 0xdcc3a1], [256, 108, 22, 16, 7.2, 0xf7f2ea],
+    [200, -52, 20, 16, 4.2, 0xe4ddd3], [200, -82, 20, 16, 7.2, 0xf2ebe1],
+    [200,  58, 18, 16, 4.2, 0xd8b496], [256, -106, 20, 16, 4.5, 0xe8d9c5],
+    // Al-Fayhaa Residential & Commercial (South of Share'a Al-Fayhaa Z=9)
+    [164,  34, 22, 14, 7.5, 0xf2ebe1], [142,  34, 16, 14, 4.5, 0xdcc3a1],
+    // Souq Al-Arabi & Central Khartoum Blocks (Cleanly flanking West X=18 & East X=50 of Inner St X=34!)
+    [18,  -68, 11, 14, 11.0, 0xe2e8f0], [50,  -68, 12, 14, 13.5, 0xd8d0c5],
+    [18, -104, 11, 14, 10.5, 0xf1f5f9], [50, -104, 12, 14, 14.0, 0xe8d9c5],
+    [18,  -14, 11, 14, 12.0, 0xf8fafc], [50,  -14, 12, 14, 16.0, 0xcbd5e1],
+    // Al-Riyadh Modern Villas (Flanking Riyadh Street X=-58)
     [-34, 152, 18, 16, 7.5, 0xf8fafc], [-86, 152, 18, 16, 7.5, 0xe8d9c5],
     [-34, 196, 18, 16, 7.5, 0xf2ebe1], [-86, 196, 18, 16, 7.5, 0xdcc3a1],
-    // Bahri & Shambat Buildings
-    [172, -268, 20, 18, 8.0, 0xe8d9c5],[234, -268, 20, 18, 8.0, 0xf2ebe1],
-    [172, -312, 20, 18, 7.2, 0xdcc3a1],[234, -312, 20, 18, 9.0, 0xe2e8f0],
-    // Omdurman Al-Thawra Traditional Houses
-    [-286, -214, 18, 16, 4.2, 0xd8b496],[-324, -214, 18, 16, 4.2, 0xdcc3a1],
-    [-286, -356, 18, 16, 4.2, 0xe8d9c5],[-324, -356, 18, 16, 4.2, 0xd8b496]
+    // Bahri & Shambat Buildings (Flanking Bahri Maouna Ave X=202)
+    [170, -268, 20, 18, 8.0, 0xe8d9c5], [234, -268, 20, 18, 8.0, 0xf2ebe1],
+    [170, -312, 20, 18, 7.2, 0xdcc3a1], [234, -312, 20, 18, 9.0, 0xe2e8f0],
+    // Omdurman Al-Thawra Traditional Houses (Flanking Omdurman North Ave X=-254)
+    [-286, -214, 18, 16, 4.2, 0xd8b496], [-324, -214, 18, 16, 4.2, 0xdcc3a1],
+    [-286, -356, 18, 16, 4.2, 0xe8d9c5], [-324, -356, 18, 16, 4.2, 0xd8b496]
   ];
   const bInst = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial({ map: tex.bldg1Albedo, roughness: 0.82 }), bldgPlots.length);
   const tmpCol = new THREE.Color();

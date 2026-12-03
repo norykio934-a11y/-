@@ -264,7 +264,7 @@ export function drawFullCityMap(canvas, {
   if (playerPos) {
     ctx.save();
     ctx.translate(toX(playerPos.x), toY(playerPos.z));
-    ctx.rotate(-playerYaw + Math.PI);
+    ctx.rotate(-playerYaw);
     ctx.fillStyle = '#ffffff'; ctx.strokeStyle = '#090d14'; ctx.lineWidth = 1.6;
     ctx.beginPath(); ctx.moveTo(0, -9); ctx.lineTo(-6, 6.5); ctx.lineTo(0, 3.2); ctx.lineTo(6, 6.5); ctx.closePath();
     ctx.fill(); ctx.stroke();
@@ -302,7 +302,7 @@ export function drawGtaMinimap(canvas, {
   const cos = Math.cos(playerYaw), sin = Math.sin(playerYaw);
   const toMini = (wx, wz) => {
     const dx = wx - playerPos.x, dz = wz - playerPos.z;
-    return { x: cx + (-dx * cos + dz * sin) * scale, y: cy + (dx * sin + dz * cos) * scale };
+    return { x: cx + (dx * cos - dz * sin) * scale, y: cy + (dx * sin + dz * cos) * scale };
   };
 
   ctx.strokeStyle = '#64748b'; ctx.lineCap = 'round';

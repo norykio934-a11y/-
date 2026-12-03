@@ -538,8 +538,16 @@ export class VoiceManager {
       if (playedLocal) return;
     }
 
-    // 2) Priority 2: Server TTS fallback (/api/tts) only if clip file not uploaded yet
+    // 2) Priority 2: Server TTS fallback (/api/tts) if clip file not uploaded yet
     const chunks = this._splitArabicChunks(clean, 155);
-    await this._playServerTTS(chunks, token);
+    const ok = await this._playServerTTS(chunks, token);
+    // 3) Priority 3: Localhost / Offline fallback so warnings never go silent during local dev!
+    if (!ok && token === this.ttsPlayToken) {
+      if (!this.cachedArabicVoice && window.speechSynthesis) {
+        const list = window.speechSynthesis.getVoices() || [];
+        this.cachedArabicVoice = list.find((v) => v.lang && v.lang.toLowerCase().startsWith('ar')) || null;
+      }
+      this._speakNativeBrowserArabic(clean, token);
+    }
   }
 }

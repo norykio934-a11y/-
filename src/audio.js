@@ -57,6 +57,8 @@ export class AudioManager {
     this.engineGain = null;
     this.haboobSrc = null;
     this.haboobGain = null;
+    this.haboobSynthGain = null;
+    this._lastHaboobIntensity = 0;
     this.rainGain = null;
     this.rainFilter = null;
 
@@ -130,16 +132,34 @@ export class AudioManager {
       const arr = await resp.arrayBuffer();
       const buf = await this.ctx.decodeAudioData(arr);
       this.buffers.set(key, buf);
-    } catch (_) {}
+      if (key === 'ambient' || key === 'engine' || key === 'haboob') {
+        this._startLoops();
+        if (key === 'haboob' && this._lastHaboobIntensity > 0) {
+          this.setHaboobVolume(this._lastHaboobIntensity);
+        }
+      }
+    } catch (_) {
+      this._loadingKeys.delete(key);
+    }
   }
 
   async _preloadAll() {
+    const priorityKeys = [
+      'akm', 'hit', 'step', 'horn', 'radio_beep', 'siren', 'haboob',
+      'thunder', 'ambient', 'engine', 'hurt', 'cash', 'wave_horn', 'mission_complete'
+    ];
+    const restKeys = Object.keys(SOUND_FILES).filter((k) => !priorityKeys.includes(k));
     if (this.isMobile) {
-      const coreKeys = ['akm', 'hit', 'step', 'horn', 'radio_beep', 'hurt', 'cash'];
-      for (const k of coreKeys) {
+      for (const k of priorityKeys) {
         await this._loadOne(k);
-        await new Promise((r) => setTimeout(r, 90));
+        await new Promise((r) => setTimeout(r, 40));
       }
+      (async () => {
+        for (const k of restKeys) {
+          await this._loadOne(k);
+          await new Promise((r) => setTimeout(r, 60));
+        }
+      })();
       return;
     }
     await Promise.all(Object.keys(SOUND_FILES).map((k) => this._loadOne(k)));
@@ -300,7 +320,7 @@ export class AudioManager {
       } catch (_) {}
     }
 
-    // Haboob Dust Storm Roar Loop
+    // Haboob Dust Storm Roar Loop (WAV + Procedural Desert Wind Roar Layer!)
     if (!this.haboobSrc && this.buffers.has('haboob')) {
       try {
         const src = this.ctx.createBufferSource();
@@ -313,6 +333,24 @@ export class AudioManager {
         src.start(0);
         this.haboobSrc = src;
         this.haboobGain = g;
+      } catch (_) {}
+    }
+    if (!this.haboobSynthGain && this.noiseBuffer) {
+      try {
+        const hSrc = this.ctx.createBufferSource();
+        hSrc.buffer = this.noiseBuffer;
+        hSrc.loop = true;
+        const hBp = this.ctx.createBiquadFilter();
+        hBp.type = 'bandpass';
+        hBp.frequency.value = 280;
+        hBp.Q.value = 1.4;
+        const hGain = this.ctx.createGain();
+        hGain.gain.value = 0.0001;
+        hSrc.connect(hBp);
+        hBp.connect(hGain);
+        hGain.connect(this.master);
+        hSrc.start(0);
+        this.haboobSynthGain = hGain;
       } catch (_) {}
     }
 
@@ -559,9 +597,18 @@ export class AudioManager {
   }
 
   setHaboobVolume(intensity) {
-    if (!this.ctx || !this.haboobGain) return;
-    const target = Math.max(0.0001, Math.min(0.65, intensity * 0.58));
-    this.haboobGain.gain.setTargetAtTime(target, this.ctx.currentTime, 0.25);
+    this._lastHaboobIntensity = intensity || 0;
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime;
+    const lvl = Math.max(0, Math.min(1, intensity || 0));
+    if (this.haboobGain) {
+      const target = Math.max(0.0001, Math.min(0.75, lvl * 0.68));
+      this.haboobGain.gain.setTargetAtTime(target, t, 0.2);
+    }
+    if (this.haboobSynthGain) {
+      const synthTarget = Math.max(0.0001, lvl * (this.haboobGain ? 0.16 : 0.38));
+      this.haboobSynthGain.gain.setTargetAtTime(synthTarget, t, 0.2);
+    }
   }
 
   setRainVolume(intensity, muffled = false) {
@@ -615,9 +662,16 @@ export class AudioManager {
 
   play(key, { volume = 0.8, pitchVar = 0.04, rate = 1.0 } = {}) {
     if (!this.ctx || !this.master) return;
+    if (this.ctx.state === 'suspended') {
+      try { this.ctx.resume(); } catch (_) {}
+    }
     const buf = this.buffers.get(key);
     if (!buf) {
-      if (this.isMobile && SOUND_FILES[key]) this._loadOne(key);
+      if (SOUND_FILES[key]) {
+        this._loadOne(key).then(() => {
+          if (this.buffers.has(key)) this.play(key, { volume, pitchVar, rate });
+        });
+      }
       return;
     }
     try {
