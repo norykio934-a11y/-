@@ -1,5 +1,5 @@
 {
-  "description": "Khartoum V57 — Real 3D .GLB Vehicles (Nagoya City Bus, Toyota Hilux 1983, Corolla Taxi, Sudanese Raksha)",
+  "description": "Khartoum V64 — Real 3D .GLB Vehicles + Soldier",
   "slots": {
     "sky_hdr": "",
     "hilux": "/models/vehicles/toyota_hilux_1983.glb",
@@ -9,7 +9,7 @@
     "akm": "",
     "shotgun": "",
     "sniper": "",
-        "survivor": "/models/soldier.glb",
+    "survivor": "/models/soldier.glb",
     "monster": "",
     "boss": ""
   }
