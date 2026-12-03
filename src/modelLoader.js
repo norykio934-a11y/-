@@ -63,22 +63,40 @@ export class ModelLibrary {
   }
 
   // Normalize any dropped-in .GLB model to a desired target height/length and rest its feet on y=0!
-  fitModelToSize(root, targetHeight, alignBottom = true, rotY = 0) {
+    fitModelToSize(root, targetHeight, alignBottom = true, rotY = 0) {
     const wrapper = new THREE.Group();
     root.rotation.y = rotY;
     wrapper.add(root);
 
-    const box = new THREE.Box3().setFromObject(root);
+    const computeSafeBox = (obj) => {
+      obj.updateMatrixWorld(true);
+      obj.traverse((c) => {
+        if (c.isSkinnedMesh && c.skeleton) c.skeleton.update();
+      });
+      const b = new THREE.Box3().setFromObject(obj);
+      if (b.isEmpty() || !isFinite(b.min.y) || (b.max.y - b.min.y) < 0.001) {
+        b.makeEmpty();
+        obj.traverse((c) => {
+          if (c.isMesh && c.geometry) {
+            c.geometry.computeBoundingBox();
+            if (c.geometry.boundingBox) {
+              b.union(c.geometry.boundingBox.clone().applyMatrix4(c.matrixWorld));
+            }
+          }
+        });
+      }
+      return b;
+    };
+
+    const box = computeSafeBox(root);
     const size = new THREE.Vector3();
-    const center = new THREE.Vector3();
     box.getSize(size);
-    box.getCenter(center);
 
     const maxDim = Math.max(size.y, 0.001);
     const scale = targetHeight / maxDim;
     root.scale.multiplyScalar(scale);
 
-    const box2 = new THREE.Box3().setFromObject(root);
+    const box2 = computeSafeBox(root);
     const c2 = new THREE.Vector3();
     box2.getCenter(c2);
     root.position.x -= c2.x;
@@ -86,6 +104,7 @@ export class ModelLibrary {
     if (alignBottom) root.position.y -= box2.min.y;
     else root.position.y -= c2.y;
 
+    wrapper.updateMatrixWorld(true);
     return wrapper;
   }
 
