@@ -49,6 +49,10 @@ import { DowntownSouqSectorBuilder } from './districts/downtownSouqSector.js';
 import { HorrorAtmosphereManager } from './horrorAtmosphere.js';
 import { StoryDramaManager } from './storyDrama.js';
 import { PlayStationCheatManager } from './psCheats.js';
+import { PCControlsManager } from './pcControls.js';
+import { SouqRevivalAndSafety } from './souqRevivalAndSafety.js';
+import { PerformanceBooster } from './perfBooster.js';
+import { EchoPhone } from './echoPhone.js';
 
 // ==================== PWA SERVICE WORKER & INSTALL ====================
 let deferredInstallPrompt = null;
@@ -1411,6 +1415,91 @@ const psCheats = new PlayStationCheatManager(gamepad, audio, {
     }
     return null;
   }
+});
+// ==================== V63: ECHO PHONE, PC CONTROLS, SOUQ SAFETY & PERF ====================
+const perfBooster = new PerformanceBooster(renderer, scene);
+
+// إحداثيات السوق العربي الحقيقية (x=26, z=-50) من قطاع وسط الخرطوم
+const souqSystem = new SouqRevivalAndSafety(scene, {
+  souqCenter: new THREE.Vector3(26, 0, -50),
+  groundY: 0
+});
+
+const CHEAT_DIAL_MAP = {
+  '999': 'full_vital',       // صحة ودرع 100% + 2500 CP
+  '777': 'god_mode',         // عدم الموت
+  '555': 'full_arsenal',     // كل الأسلحة الذهبية
+  '111': 'spawn_gt',         // سيارة GT
+  '222': 'spawn_cruiser',    // لاندكروزر V8
+  '333': 'spawn_box_raksha'  // بوكس هايلوكس / ركشة
+};
+
+const echoPhone = new EchoPhone({
+  onOpenChange: (open) => pcControls.setPhoneOpen(open),
+  onSpawnVehicle: (type) => {
+    const focus = vehicles.activeVehicle ? vehicles.activeVehicle.mesh.position : state.pos;
+    vehicles.summonVehicleInFront(type, focus, state.yaw, true);
+    showToast('🚗 تم إرسال المركبة إلى موقعك!', '#86efac');
+  },
+  onToggleRadio: (on) => {
+    if (on) {
+      carRadio.start();
+      showToast(`📻 إذاعة الأصداء: ${carRadio.getStationName()}`, '#fde047');
+    } else {
+      carRadio.stop();
+      showToast('🔇 تم إيقاف الإذاعة', '#cbd5e1');
+    }
+  },
+  onToggleFlashlight: (on) => {
+    state.flashOn = on;
+    audio.playClick();
+  },
+  onToggleEchoScanner: () => {
+    timeShift.toggle();
+  },
+  onCheatCode: (code) => {
+    const cheatId = CHEAT_DIAL_MAP[code];
+    if (cheatId) {
+      psCheats.activate(cheatId);
+    } else {
+      showToast('الرقم غير مسجل في الشبكة (جرّب 999 أو 777 أو 555 أو 333)', '#f87171');
+    }
+  }
+});
+
+const pcControls = new PCControlsManager({
+  canvas,
+  camera,
+  onRotateCamera: (dx, dy) => {
+    if (vehicles.activeVehicle) {
+      state.driveCamOffset = THREE.MathUtils.clamp(state.driveCamOffset - dx, -1.2, 1.2);
+      return;
+    }
+    state.yaw -= dx;
+    state.pitch = Math.max(-1.28, Math.min(1.28, state.pitch - dy));
+  },
+  onAimChange: (aiming) => {
+    mouseAds = aiming;
+    state.ads = aiming || touchAds;
+  },
+  onFireStart: () => {
+    if (!vehicles.activeVehicle && phase === 'play') {
+      mouseDown = true;
+      fireWeapon();
+    }
+  },
+  onFireEnd: () => {
+    mouseDown = false;
+  },
+  onWeaponCycle: (dir) => {
+    if (vehicles.activeVehicle || phase !== 'play') return;
+    const idx = wpnOrder.indexOf(state.weapon);
+    const nextIdx = (idx + dir + wpnOrder.length) % wpnOrder.length;
+    selectWeapon(wpnOrder[nextIdx]);
+  },
+  onInteract: () => handleContextInteract(),
+  onReload: () => startReload(),
+  onTogglePhone: (force) => echoPhone.toggle(force)
 });
 
 player2 = new SplitScreenPlayer2({
@@ -5949,6 +6038,9 @@ window.addEventListener('orientationchange', () => {
 if (window.visualViewport) {
   window.visualViewport.addEventListener('resize', handleViewportResize);
 }
+    pcControls.update(dt);
+    souqSystem.update(dt, state.pos);
+    perfBooster.update(state.pos);
 
 // WebGL Context Loss & Auto-Recovery (prevents black screens when switching apps on phones!)
 canvas.addEventListener('webglcontextlost', (e) => {
