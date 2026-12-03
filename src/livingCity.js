@@ -195,7 +195,8 @@ export class LivingCityManager {
       grp.add(roof, bench, board);
       this.scene.add(grp);
       this.busStationGroups.push({ cx: st.x, cz: st.z, group: grp, radius: 220 });
-      this.physics.addBox(st.x, st.z, 10.6, 4.2);
+      const rot90 = Math.abs(Math.sin(st.rotY)) > 0.5;
+      this.physics.addBox(st.x, st.z, rot90 ? 8.2 : 11.4, rot90 ? 11.4 : 8.2);
     });
   }
 

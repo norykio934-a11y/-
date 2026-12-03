@@ -276,6 +276,83 @@ export class PhysicsWorld {
     return { x: rx, z: rz };
   }
 
+
+  // V61 Solid Oriented Vehicle Hull Solver (Front Bumper + Center + Rear Bumper — ZERO wall/building clipping!)
+  resolveOrientedVehicle(x, z, rotY, halfW = 1.12, halfL = 2.45) {
+    const sin = Math.sin(rotY);
+    const cos = Math.cos(rotY);
+    const r = Math.max(0.75, halfW);
+    const span = Math.max(0.15, halfL - r);
+    const offsets = span > 0.35 ? [span, 0, -span] : [0];
+
+    let cx = x;
+    let cz = z;
+    let hit = false;
+    let maxPush = 0;
+
+    for (let pass = 0; pass < 3; pass++) {
+      let moved = false;
+      for (let i = 0; i < offsets.length; i++) {
+        const off = offsets[i];
+        const sx = cx + sin * off;
+        const sz = cz + cos * off;
+        const res = this.resolveHorizontal(sx, sz, r);
+        const dx = res.x - sx;
+        const dz = res.z - sz;
+        const dSq = dx * dx + dz * dz;
+        if (dSq > 1e-6) {
+          cx += dx;
+          cz += dz;
+          hit = true;
+          moved = true;
+          const d = Math.sqrt(dSq);
+          if (d > maxPush) maxPush = d;
+        }
+      }
+      if (!moved) break;
+    }
+    return { x: cx, z: cz, hit, maxPush };
+  }
+
+  // Exact Oriented Bounding Box (OBB) push-out for Player or Sphere vs Parked/Moving Vehicles!
+  resolvePointAgainstOBB(px, pz, radius, cx, cz, rotY, halfW, halfL) {
+    const dx = px - cx;
+    const dz = pz - cz;
+    const maxR = halfL + halfW + radius + 0.5;
+    if (dx * dx + dz * dz > maxR * maxR) return { x: px, z: pz, hit: false };
+
+    const sin = Math.sin(rotY);
+    const cos = Math.cos(rotY);
+    const localZ = dx * sin + dz * cos;
+    const localX = dx * cos - dz * sin;
+
+    const clampedX = Math.max(-halfW, Math.min(halfW, localX));
+    const clampedZ = Math.max(-halfL, Math.min(halfL, localZ));
+    const rx = localX - clampedX;
+    const rz = localZ - clampedZ;
+    const distSq = rx * rx + rz * rz;
+
+    if (distSq >= radius * radius) return { x: px, z: pz, hit: false };
+
+    let pushLocalX = 0;
+    let pushLocalZ = 0;
+    const dist = Math.sqrt(distSq);
+    if (dist > 1e-5) {
+      const push = radius - dist;
+      pushLocalX = (rx / dist) * push;
+      pushLocalZ = (rz / dist) * push;
+    } else {
+      const penX = halfW - Math.abs(localX) + radius;
+      const penZ = halfL - Math.abs(localZ) + radius;
+      if (penX < penZ) pushLocalX = localX >= 0 ? penX : -penX;
+      else pushLocalZ = localZ >= 0 ? penZ : -penZ;
+    }
+
+    const worldPushX = pushLocalZ * sin + pushLocalX * cos;
+    const worldPushZ = pushLocalZ * cos - pushLocalX * sin;
+    return { x: px + worldPushX, z: pz + worldPushZ, hit: true };
+  }
+
   getDistrictName(x, z) {
     if (x >= 245.8 && x <= 274 && z >= -2 && z <= 22) return 'المنزل الآمن • حي النصر مربع 26';
     if (x <= -386 && z <= -176) return 'أمبدة • إستاد المريخ (القلعة الحمراء) وسوق ليبيا';

@@ -308,7 +308,8 @@ export class VoiceManager {
 
   _normalizeVoiceText(text) {
     return (text || '')
-      .replace(/[\u{1F300}-\u{1FAFF}\u2600-\u27BF«»"'`]/gu, '')
+      .replace(/[\u{1F300}-\u{1FAFF}\u2600-\u27BF«»"'`\u064B-\u065F\u0670]/gu, '')
+      .replace(/[أإآ]/g, 'ا')
       .replace(/\s+/g, ' ')
       .trim();
   }
@@ -438,6 +439,8 @@ export class VoiceManager {
         if (!arrayBuf) {
           const resp = await fetch('/api/tts?text=' + encodeURIComponent(chunk));
           if (!resp.ok) return false;
+          const ctype = (resp.headers.get('content-type') || '').toLowerCase();
+          if (ctype.includes('text/html') || ctype.includes('application/json')) return false;
           arrayBuf = await resp.arrayBuffer();
           if (arrayBuf.byteLength < 256) return false;
           if (this.ttsCache.size > 30) {
@@ -449,12 +452,14 @@ export class VoiceManager {
 
         if (token !== this.ttsPlayToken) return true;
 
-        // Play through WebAudio with tactical radio bandpass filter (sounds like a real Khartoum radio!)
+        // Play through WebAudio with tactical radio bandpass filter (with HTML5 Audio fallback if decode fails!)
+        let playedViaWebAudio = false;
         if (this.audio.ctx) {
-          if (this.audio.ctx.state === 'suspended') {
-            try { await this.audio.ctx.resume(); } catch (_) {}
-          }
-          const decoded = await this.audio.ctx.decodeAudioData(arrayBuf.slice(0));
+          try {
+            if (this.audio.ctx.state === 'suspended') {
+              try { await this.audio.ctx.resume(); } catch (_) {}
+            }
+            const decoded = await this.audio.ctx.decodeAudioData(arrayBuf.slice(0));
           if (token !== this.ttsPlayToken) return true;
           await new Promise((resolve) => {
             const ctx = this.audio.ctx;
@@ -480,7 +485,12 @@ export class VoiceManager {
             };
             src.start(0);
           });
-        } else {
+            playedViaWebAudio = true;
+          } catch (_) {
+            playedViaWebAudio = false;
+          }
+        }
+        if (!playedViaWebAudio) {
           const blobUrl = URL.createObjectURL(new Blob([arrayBuf], { type: 'audio/mpeg' }));
           await new Promise((resolve) => {
             const a = new Audio(blobUrl);
@@ -501,16 +511,23 @@ export class VoiceManager {
   }
 
   _speakNativeBrowserArabic(text, token) {
-    if (typeof window === 'undefined' || !window.speechSynthesis || !this.cachedArabicVoice) return false;
+    if (typeof window === 'undefined' || !window.speechSynthesis) return false;
     try {
+      const list = window.speechSynthesis.getVoices() || [];
+      if (!this.cachedArabicVoice && list.length) {
+        this.cachedArabicVoice =
+          list.find((v) => v.lang && v.lang.toLowerCase().startsWith('ar') && /google|salma|hoda|naayf|shakir|online/i.test(v.name || '')) ||
+          list.find((v) => v.lang && v.lang.toLowerCase().startsWith('ar')) ||
+          null;
+      }
       window.speechSynthesis.cancel();
       setTimeout(() => {
         if (token !== this.ttsPlayToken || !this.voiceOverEnabled) return;
         const u = new SpeechSynthesisUtterance(text);
-        u.lang = this.cachedArabicVoice.lang || 'ar-SA';
-        u.voice = this.cachedArabicVoice;
-        u.rate = 1.05;
-        u.volume = 0.85;
+        u.lang = (this.cachedArabicVoice && this.cachedArabicVoice.lang) ? this.cachedArabicVoice.lang : 'ar-SA';
+        if (this.cachedArabicVoice) u.voice = this.cachedArabicVoice;
+        u.rate = 1.03;
+        u.volume = 0.92;
         try { window.speechSynthesis.resume(); } catch (_) {}
         window.speechSynthesis.speak(u);
       }, 65);
@@ -527,6 +544,9 @@ export class VoiceManager {
 
     this.stopRadioVoice();
     const token = this.ttsPlayToken;
+    if (this.audio && this.audio.ctx && this.audio.ctx.state === 'suspended') {
+      try { await this.audio.ctx.resume(); } catch (_) {}
+    }
 
     if (!this.manifestLoaded) await this._loadVoiceManifest();
 

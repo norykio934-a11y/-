@@ -193,11 +193,15 @@ export class TrafficManager {
         rig.mesh.position.set(startCoord, 0, sp.laneZ);
         rig.mesh.rotation.y = sp.dir > 0 ? Math.PI / 2 : -Math.PI / 2;
       }
+      const isBigBus = sp.kind === 'minibus';
       this.cars.push({
         ...sp,
         ...rig,
         curSpeed: sp.speed,
-        honkCd: 0
+        honkCd: 0,
+        pauseTimer: 0,
+        halfW: isBigBus ? 1.24 : (sp.kind === 'amjad' ? 0.90 : 1.05),
+        halfL: isBigBus ? 4.30 : (sp.kind === 'amjad' ? 2.10 : 2.55)
       });
     });
   }
@@ -252,6 +256,7 @@ export class TrafficManager {
     for (let i = 0; i < this.cars.length; i++) {
       const c = this.cars[i];
       if (c.honkCd > 0) c.honkCd -= dt;
+      if (c.pauseTimer > 0) c.pauseTimer -= dt;
 
       const activeNow = !isNight || c.nightActive;
       const distSq = (playerPos.x - c.mesh.position.x) ** 2 + (playerPos.z - c.mesh.position.z) ** 2;
@@ -279,7 +284,7 @@ export class TrafficManager {
       const fz = c.axis === 'z' ? c.dir : 0;
 
       // Check if player or any player vehicle is directly ahead in our lane
-      let blocked = false;
+      let blocked = c.pauseTimer > 0;
       const checkObstacle = (ox, oz, margin) => {
         const dx = ox - c.mesh.position.x;
         const dz = oz - c.mesh.position.z;

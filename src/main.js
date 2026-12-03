@@ -4278,7 +4278,7 @@ function updateDriving(dt, elapsed, pad) {
       state.shake = 0.06;
       gtaAction.onVehicleCrash(impactSpd);
     },
-    { isNight: weather.isNight(), weatherMode: weather.mode, wetness: weather.wetness, onStuntLand: (airTime) => {
+    { isNight: weather.isNight(), weatherMode: weather.mode, wetness: weather.wetness, traffic, onStuntLand: (airTime) => {
       gamepad.rumble(240, 0.65, 0.9);
       state.shake = 0.045;
       gtaAction.onStuntLanding(airTime, addCash, (xp) => activities.addXp(xp));
@@ -4547,7 +4547,9 @@ function updatePlayer(dt, elapsed, pad) {
     const cY = Math.cos(state.yaw);
     const nx = state.pos.x + (-sY * fwd + cY * str) * spd * dt;
     const nz = state.pos.z + (-cY * fwd - sY * str) * spd * dt;
-    const resolved = physics.resolveHorizontal(nx, nz, 0.52);
+    const resWall = physics.resolveHorizontal(nx, nz, 0.52);
+    const resCar = vehicles.resolvePlayerCollision(resWall.x, resWall.z, 0.52, traffic?.cars);
+    const resolved = physics.resolveHorizontal(resCar.x, resCar.z, 0.52);
     state.pos.x = resolved.x;
     state.pos.z = resolved.z;
 
@@ -4558,7 +4560,9 @@ function updatePlayer(dt, elapsed, pad) {
   }
 
   if (state.dashVel.lengthSq() > 0.2) {
-    const resolved = physics.resolveHorizontal(state.pos.x + state.dashVel.x * dt, state.pos.z + state.dashVel.z * dt, 0.52);
+    const resWallD = physics.resolveHorizontal(state.pos.x + state.dashVel.x * dt, state.pos.z + state.dashVel.z * dt, 0.52);
+    const resCarD = vehicles.resolvePlayerCollision(resWallD.x, resWallD.z, 0.52, traffic?.cars);
+    const resolved = physics.resolveHorizontal(resCarD.x, resCarD.z, 0.52);
     state.pos.x = resolved.x;
     state.pos.z = resolved.z;
     state.dashVel.multiplyScalar(Math.pow(0.04, dt));

@@ -593,7 +593,34 @@ export class VehicleManager {
 
     const wheels = [];
     const frontSteerPivots = [];
+    const wheelPivots = [];
+    const shockMeshes = [];
     const brakeLights = [];
+
+    const addWheelWithShock = (wx, wz, wheelR, wheelW, isFront, springColHex) => {
+      const steerPivot = new THREE.Group();
+      steerPivot.position.set(wx, wheelR, wz);
+      const wSpin = buildDetailedWheel(wheelR, wheelW, tireMat, rimMat);
+      steerPivot.add(wSpin);
+      g.add(steerPivot);
+      wheels.push(wSpin);
+      if (isFront) frontSteerPivots.push(steerPivot);
+      wheelPivots.push({ pivot: steerPivot, baseY: wheelR, isFront, isLeft: wx < 0 });
+
+      const strutGrp = new THREE.Group();
+      const sx = wx * 0.78;
+      strutGrp.position.set(sx, wheelR + 0.38, wz);
+      const piston = new THREE.Mesh(vCyl(0.028, 0.028, 0.42, 6), chromeMat);
+      piston.position.y = -0.18;
+      const coilMat = new THREE.MeshStandardMaterial({ color: springColHex, roughness: 0.35, metalness: 0.45 });
+      const coil = new THREE.Mesh(vCyl(0.062, 0.062, 0.24, 8), coilMat);
+      coil.position.y = -0.11;
+      const mount = new THREE.Mesh(vCyl(0.055, 0.055, 0.08, 6), darkMat);
+      mount.position.y = -0.02;
+      strutGrp.add(piston, coil, mount);
+      bodyGroup.add(strutGrp);
+      shockMeshes.push({ mesh: strutGrp, isFront, isLeft: wx < 0 });
+    };
     let armorRamMesh = null;
     let doorPivotL = null;
     let doorPivotR = null;
@@ -679,11 +706,7 @@ export class VehicleManager {
       });
 
       [[-1.02, 1.44, true], [1.02, 1.44, true], [-1.02, -1.40, false], [1.02, -1.40, false]].forEach(([wx, wz, isFront]) => {
-        const steerPivot = new THREE.Group(); steerPivot.position.set(wx, 0.37, wz);
-        const wSpin = buildDetailedWheel(0.37, 0.34, tireMat, rimMat);
-        steerPivot.add(wSpin); g.add(steerPivot);
-        wheels.push(wSpin);
-        if (isFront) frontSteerPivots.push(steerPivot);
+        addWheelWithShock(wx, wz, 0.37, 0.34, isFront, isGT ? 0xef4444 : 0x38bdf8);
       });
 
     } else if (isCruiser || isBus) {
@@ -758,11 +781,7 @@ export class VehicleManager {
       });
 
       [[-1.04, 1.54, true], [1.04, 1.54, true], [-1.04, -1.44, false], [1.04, -1.44, false]].forEach(([wx, wz, isFront]) => {
-        const steerPivot = new THREE.Group(); steerPivot.position.set(wx, 0.46, wz);
-        const wSpin = buildDetailedWheel(0.46, 0.36, tireMat, rimMat);
-        steerPivot.add(wSpin); g.add(steerPivot);
-        wheels.push(wSpin);
-        if (isFront) frontSteerPivots.push(steerPivot);
+        addWheelWithShock(wx, wz, 0.46, 0.36, isFront, isBus ? 0x0284c7 : 0xf59e0b);
       });
 
     } else if (isHilux) {
@@ -839,11 +858,7 @@ export class VehicleManager {
       });
 
       [[-1.02, 1.54, true], [1.02, 1.54, true], [-1.02, -1.44, false], [1.02, -1.44, false]].forEach(([wx, wz, isFront]) => {
-        const steerPivot = new THREE.Group(); steerPivot.position.set(wx, 0.43, wz);
-        const wSpin = buildDetailedWheel(0.43, 0.33, tireMat, rimMat);
-        steerPivot.add(wSpin); g.add(steerPivot);
-        wheels.push(wSpin);
-        if (isFront) frontSteerPivots.push(steerPivot);
+        addWheelWithShock(wx, wz, 0.43, 0.33, isFront, 0xdc2626);
       });
 
     } else {
@@ -889,11 +904,7 @@ export class VehicleManager {
       bodyGroup.add(interiorGroup);
 
       [[0, 1.18, true], [-0.66, -0.82, false], [0.66, -0.82, false]].forEach(([wx, wz, isFront]) => {
-        const steerPivot = new THREE.Group(); steerPivot.position.set(wx, 0.29, wz);
-        const wSpin = buildDetailedWheel(0.29, 0.22, tireMat, rimMat);
-        steerPivot.add(wSpin); g.add(steerPivot);
-        wheels.push(wSpin);
-        if (isFront) frontSteerPivots.push(steerPivot);
+        addWheelWithShock(wx, wz, 0.29, 0.22, isFront, 0xeab308);
       });
 
       addGlowSprite(bodyGroup, this.tex.glowGold, 2.2, 0, 0.88, 1.50);
@@ -929,12 +940,37 @@ export class VehicleManager {
       doorAutoCloseTimer: 0,
       wheels,
       frontSteerPivots,
+      wheelPivots,
+      shockMeshes,
       brakeLights,
       speed: 0,
       prevSpeed: 0,
       steerVisual: 0,
       suspRoll: 0,
       suspPitch: 0,
+      suspHeave: 0,
+      halfW: isBus ? 1.24 : (isCruiser ? 1.16 : (isHilux ? 1.12 : (isGT ? 1.10 : (isTaxi ? 1.05 : 0.78)))),
+      halfL: isBus ? 4.32 : (isCruiser ? 2.65 : (isHilux ? 2.68 : (isGT ? 2.48 : (isTaxi ? 2.42 : 1.52)))),
+      wheelbaseHalf: isBus ? 2.65 : (isCruiser || isHilux ? 1.52 : (isGT || isTaxi ? 1.42 : 1.0)),
+      suspCfg: isGT
+        ? { k: 138, c: 17.5, maxTravel: 0.11, pitchGain: 0.72, rollGain: 0.65, bumpGain: 0.85 }
+        : (isCruiser
+          ? { k: 68,  c: 12.2, maxTravel: 0.24, pitchGain: 1.18, rollGain: 1.22, bumpGain: 1.25 }
+          : (isHilux
+            ? { k: 72,  c: 11.5, maxTravel: 0.22, pitchGain: 1.15, rollGain: 1.18, bumpGain: 1.20 }
+            : (isBus
+              ? { k: 44,  c: 8.8,  maxTravel: 0.19, pitchGain: 1.25, rollGain: 1.35, bumpGain: 1.15 }
+              : (isTaxi
+                ? { k: 88,  c: 12.5, maxTravel: 0.16, pitchGain: 0.96, rollGain: 0.98, bumpGain: 1.00 }
+                : { k: 95,  c: 9.5,  maxTravel: 0.17, pitchGain: 1.10, rollGain: 1.28, bumpGain: 1.15 })))),
+      suspCorners: [
+        { comp: 0, vel: 0 },
+        { comp: 0, vel: 0 },
+        { comp: 0, vel: 0 },
+        { comp: 0, vel: 0 }
+      ],
+      _bumpHitFront: -1,
+      _bumpHitRear: -1,
       paintMat: paint,
       baseColorHex: colorHex,
       tuning: { colorHex, turbo: false, armorRam: false },
@@ -1450,11 +1486,7 @@ export class VehicleManager {
     }
 
     const accelDelta = (v.speed - v.prevSpeed) / Math.max(dt, 0.008);
-    v.suspPitch = THREE.MathUtils.lerp(v.suspPitch, THREE.MathUtils.clamp(-accelDelta * 0.0038, -0.065, 0.075), dt * 8);
-    v.suspRoll = THREE.MathUtils.lerp(v.suspRoll, THREE.MathUtils.clamp(-steer * speedFactor * (handbrake ? 0.12 : 0.075) * revSign, -0.14, 0.14), dt * 8);
-    v.bodyGroup.rotation.x = v.suspPitch;
-    v.bodyGroup.rotation.z = v.suspRoll;
-    v.bodyGroup.position.y = Math.sin(performance.now() * 0.028) * (0.004 + speedFactor * 0.012);
+    this._stepVehicleSuspension(v, dt, accelDelta, steer, speedFactor, handbrake, revSign, false);
 
     v.steerVisual = THREE.MathUtils.lerp(v.steerVisual, -steer * 0.44, dt * 11);
     for (const piv of v.frontSteerPivots) piv.rotation.y = v.steerVisual;
@@ -1467,7 +1499,7 @@ export class VehicleManager {
     const fwdZ = Math.cos(v.mesh.rotation.y);
     const targetX = v.mesh.position.x + fwdX * v.speed * dt;
     const targetZ = v.mesh.position.z + fwdZ * v.speed * dt;
-    const res = this.physics.resolveHorizontal(targetX, targetZ, v.radius);
+    const res = this.physics.resolveOrientedVehicle(targetX, targetZ, v.mesh.rotation.y, v.halfW, v.halfL);
     if (Math.hypot(res.x - targetX, res.z - targetZ) > 0.08 && Math.abs(v.speed) > 6.5) {
       this.audio.play('crash', { volume: Math.min(0.85, Math.abs(v.speed) / 22) });
       this.physics.spawnBurst(new THREE.Vector3(res.x + fwdX * 1.5, 0.8, res.z + fwdZ * 1.5), 0xffcc55, 8, 7);
@@ -1518,6 +1550,160 @@ export class VehicleManager {
     }
 
     return { pos: v.mesh.position, rotY: v.mesh.rotation.y, speed: v.speed, steer, kmh: Math.round(Math.abs(v.speed) * 4.2), id: v.id };
+  }
+
+
+  // ==================== V61: 4-CORNER HOOKE'S LAW SPRING-DAMPER SUSPENSION + VISIBLE SHOCKS ====================
+  _kickSuspension(v, frontImp = 0, rearImp = 0, rollImp = 0) {
+    if (!v || !v.suspCorners) return;
+    v.suspCorners[0].vel += frontImp - rollImp;
+    v.suspCorners[1].vel += frontImp + rollImp;
+    v.suspCorners[2].vel += rearImp - rollImp;
+    v.suspCorners[3].vel += rearImp + rollImp;
+  }
+
+  _stepVehicleSuspension(v, dt, accelDelta, steer, speedFactor, handbrake, revSign, isPlayerMain = true) {
+    if (!v || !v.suspCorners || !v.suspCfg) return;
+    const cfg = v.suspCfg;
+    const c = v.suspCorners;
+
+    const longLoad = THREE.MathUtils.clamp(accelDelta * 0.0046 * cfg.pitchGain, -0.11, 0.12);
+    const latLoad = THREE.MathUtils.clamp(steer * speedFactor * (handbrake ? 1.55 : 1.0) * revSign * 0.085 * cfg.rollGain, -0.12, 0.12);
+
+    let bumpF = 0;
+    let bumpR = 0;
+    if (!v.isAirborne && this.physics && Array.isArray(this.physics.speedBumps) && Math.abs(v.speed) > 1.8) {
+      const fwdX = Math.sin(v.mesh.rotation.y);
+      const fwdZ = Math.cos(v.mesh.rotation.y);
+      const wb = v.wheelbaseHalf || 1.45;
+      const fx = v.mesh.position.x + fwdX * wb;
+      const fz = v.mesh.position.z + fwdZ * wb;
+      const rx = v.mesh.position.x - fwdX * wb;
+      const rz = v.mesh.position.z - fwdZ * wb;
+      const spdImp = Math.min(2.6, Math.abs(v.speed) * 0.14) * cfg.bumpGain;
+
+      let hitF = -1;
+      let hitR = -1;
+      for (let bi = 0; bi < this.physics.speedBumps.length; bi++) {
+        const [sbx, sbz] = this.physics.speedBumps[bi];
+        if (Math.hypot(fx - sbx, fz - sbz) < 1.35) {
+          hitF = bi;
+          bumpF = 0.095 * cfg.bumpGain;
+        }
+        if (Math.hypot(rx - sbx, rz - sbz) < 1.35) {
+          hitR = bi;
+          bumpR = 0.095 * cfg.bumpGain;
+        }
+      }
+      if (hitF >= 0 && v._bumpHitFront !== hitF) {
+        c[0].vel += spdImp;
+        c[1].vel += spdImp;
+        if (isPlayerMain && this.audio.playSuspensionThump) {
+          this.audio.playSuspensionThump(Math.min(0.85, Math.abs(v.speed) / 22));
+        }
+      }
+      if (hitR >= 0 && v._bumpHitRear !== hitR) {
+        c[2].vel += spdImp * 0.92;
+        c[3].vel += spdImp * 0.92;
+        if (isPlayerMain && this.audio.playSuspensionThump) {
+          this.audio.playSuspensionThump(Math.min(0.75, Math.abs(v.speed) / 24));
+        }
+      }
+      v._bumpHitFront = hitF;
+      v._bumpHitRear = hitR;
+    }
+
+    const tNow = performance.now() * 0.001;
+    const rippleAmp = (v.isAirborne ? 0 : (0.004 + speedFactor * 0.011)) * cfg.bumpGain;
+    const ripL = Math.sin(tNow * (11.5 + speedFactor * 9.0) + v.id) * rippleAmp;
+    const ripR = Math.sin(tNow * (12.3 + speedFactor * 9.2) + v.id + 1.4) * rippleAmp;
+
+    const targets = v.isAirborne
+      ? [-cfg.maxTravel * 0.55, -cfg.maxTravel * 0.55, -cfg.maxTravel * 0.55, -cfg.maxTravel * 0.55]
+      : [
+          -longLoad + latLoad + bumpF + ripL,
+          -longLoad - latLoad + bumpF + ripR,
+           longLoad + latLoad + bumpR + ripR,
+           longLoad - latLoad + bumpR + ripL
+        ];
+
+    const subDt = Math.min(dt, 0.025);
+    for (let i = 0; i < 4; i++) {
+      const springForce = -cfg.k * (c[i].comp - targets[i]) - cfg.c * c[i].vel;
+      c[i].vel += springForce * subDt;
+      c[i].comp += c[i].vel * subDt;
+      if (c[i].comp > cfg.maxTravel) {
+        c[i].comp = cfg.maxTravel;
+        if (c[i].vel > 0) c[i].vel *= -0.25;
+      } else if (c[i].comp < -cfg.maxTravel) {
+        c[i].comp = -cfg.maxTravel;
+        if (c[i].vel < 0) c[i].vel *= -0.25;
+      }
+    }
+
+    const frontAvg = (c[0].comp + c[1].comp) * 0.5;
+    const rearAvg  = (c[2].comp + c[3].comp) * 0.5;
+    const leftAvg  = (c[0].comp + c[2].comp) * 0.5;
+    const rightAvg = (c[1].comp + c[3].comp) * 0.5;
+
+    v.suspHeave = -(frontAvg + rearAvg) * 0.5;
+    v.suspPitch = THREE.MathUtils.clamp((frontAvg - rearAvg) * 0.62, -0.13, 0.13);
+    v.suspRoll  = THREE.MathUtils.clamp((rightAvg - leftAvg) * 0.72, -0.15, 0.15);
+
+    if (!v.isAirborne) {
+      v.bodyGroup.rotation.x = v.suspPitch;
+      v.bodyGroup.rotation.z = v.suspRoll;
+      v.bodyGroup.position.y = v.suspHeave;
+    }
+
+    if (v.wheelPivots) {
+      for (let i = 0; i < v.wheelPivots.length; i++) {
+        const wp = v.wheelPivots[i];
+        const ci = wp.isFront ? (wp.isLeft ? 0 : 1) : (wp.isLeft ? 2 : 3);
+        const dropOffset = v.isAirborne ? -cfg.maxTravel * 0.42 : THREE.MathUtils.clamp(c[ci].comp * 0.35, -0.09, 0.11);
+        wp.pivot.position.y = wp.baseY + dropOffset;
+      }
+    }
+    if (v.shockMeshes) {
+      for (let i = 0; i < v.shockMeshes.length; i++) {
+        const sh = v.shockMeshes[i];
+        const ci = sh.isFront ? (sh.isLeft ? 0 : 1) : (sh.isLeft ? 2 : 3);
+        const ratio = THREE.MathUtils.clamp(1.0 - (c[ci].comp / Math.max(0.08, cfg.maxTravel)) * 0.42, 0.56, 1.38);
+        sh.mesh.scale.y = ratio;
+      }
+    }
+  }
+
+  // Solid On-Foot Player vs All Parked/Drivable Vehicles & Moving AI Traffic Cars/Buses!
+  resolvePlayerCollision(x, z, playerRadius = 0.52, trafficCars = null) {
+    let rx = x;
+    let rz = z;
+    if (!this.physics || !this.physics.resolvePointAgainstOBB) return { x: rx, z: rz };
+
+    for (let i = 0; i < this.vehicles.length; i++) {
+      const v = this.vehicles[i];
+      if (!v || !v.mesh || v === this.activeVehicle || v === this.gunnerVehicle) continue;
+      const out = this.physics.resolvePointAgainstOBB(
+        rx, rz, playerRadius,
+        v.mesh.position.x, v.mesh.position.z, v.mesh.rotation.y,
+        v.halfW || 1.1, v.halfL || 2.4
+      );
+      if (out.hit) { rx = out.x; rz = out.z; }
+    }
+
+    if (Array.isArray(trafficCars)) {
+      for (let i = 0; i < trafficCars.length; i++) {
+        const c = trafficCars[i];
+        if (!c || !c.mesh || !c.mesh.visible) continue;
+        const out = this.physics.resolvePointAgainstOBB(
+          rx, rz, playerRadius,
+          c.mesh.position.x, c.mesh.position.z, c.mesh.rotation.y,
+          c.halfW || 1.05, c.halfL || 2.55
+        );
+        if (out.hit) { rx = out.x; rz = out.z; }
+      }
+    }
+    return { x: rx, z: rz };
   }
 
   update(dt, controls, camera, monsters, onRamMonster, onCrashImpact, envState = null) {
@@ -1584,27 +1770,7 @@ export class VehicleManager {
     }
 
     const accelDelta = (v.speed - v.prevSpeed) / Math.max(dt, 0.008);
-    const targetPitch = THREE.MathUtils.clamp(-accelDelta * 0.0038, -0.065, 0.075);
-    const targetRoll = THREE.MathUtils.clamp(-steer * speedFactor * (handbrake ? 0.12 : 0.075) * revSign, -0.14, 0.14);
-    v.suspPitch = THREE.MathUtils.lerp(v.suspPitch, targetPitch, dt * 8);
-    v.suspRoll = THREE.MathUtils.lerp(v.suspRoll, targetRoll, dt * 8);
-    let bumpLift = 0;
-    if (this.physics && Array.isArray(this.physics.speedBumps) && !v.isAirborne) {
-      for (let bi = 0; bi < this.physics.speedBumps.length; bi++) {
-        const [sbx, sbz] = this.physics.speedBumps[bi];
-        const dBump = Math.hypot(v.mesh.position.x - sbx, v.mesh.position.z - sbz);
-        if (dBump < 1.35 && Math.abs(v.speed) > 2.2) {
-          const factor = 1 - dBump / 1.35;
-          bumpLift = Math.sin(factor * Math.PI) * Math.min(0.11, Math.abs(v.speed) * 0.008);
-          v.suspPitch = THREE.MathUtils.lerp(v.suspPitch, -0.055 * (v.speed >= 0 ? 1 : -1), dt * 14);
-          break;
-        }
-      }
-    }
-    const roadJitter = Math.sin(performance.now() * 0.028) * (0.004 + speedFactor * 0.012) + bumpLift;
-    v.bodyGroup.rotation.x = v.suspPitch;
-    v.bodyGroup.rotation.z = v.suspRoll;
-    v.bodyGroup.position.y = roadJitter;
+    this._stepVehicleSuspension(v, dt, accelDelta, steer, speedFactor, handbrake, revSign, true);
 
     v.steerVisual = THREE.MathUtils.lerp(v.steerVisual, -steer * 0.44, dt * 11);
     for (const piv of v.frontSteerPivots) piv.rotation.y = v.steerVisual;
@@ -1616,35 +1782,94 @@ export class VehicleManager {
 
     const fwdX = Math.sin(v.mesh.rotation.y);
     const fwdZ = Math.cos(v.mesh.rotation.y);
-    const targetX = v.mesh.position.x + fwdX * v.speed * dt;
-    const targetZ = v.mesh.position.z + fwdZ * v.speed * dt;
-    const res = this.physics.resolveHorizontal(targetX, targetZ, v.radius);
+    const moveDist = Math.abs(v.speed * dt);
+    const subSteps = moveDist > 0.85 ? Math.min(4, Math.ceil(moveDist / 0.65)) : 1;
+    const stepDt = dt / subSteps;
 
-    const wallImpact = Math.hypot(res.x - targetX, res.z - targetZ);
-    if (wallImpact > 0.08 && Math.abs(v.speed) > 6.5) {
-      this.audio.play('crash', { volume: Math.min(0.85, Math.abs(v.speed) / 22) });
-      this.physics.spawnBurst(new THREE.Vector3(res.x + fwdX * 1.5, 0.8, res.z + fwdZ * 1.5), 0xffcc55, 8, 7);
-      if (onCrashImpact) onCrashImpact(Math.abs(v.speed));
-      v.speed *= 0.35;
+    let finalX = v.mesh.position.x;
+    let finalZ = v.mesh.position.z;
+    let wallHitMax = 0;
+
+    for (let s = 0; s < subSteps; s++) {
+      const tx = finalX + fwdX * v.speed * stepDt;
+      const tz = finalZ + fwdZ * v.speed * stepDt;
+      const res = this.physics.resolveOrientedVehicle(tx, tz, v.mesh.rotation.y, v.halfW, v.halfL);
+      const imp = Math.hypot(res.x - tx, res.z - tz);
+      if (imp > wallHitMax) wallHitMax = imp;
+      finalX = res.x;
+      finalZ = res.z;
+      if (imp > 0.08) break;
     }
 
-    let finalX = res.x;
-    let finalZ = res.z;
+    if (wallHitMax > 0.05) {
+      if (Math.abs(v.speed) > 5.5) {
+        this.audio.play('crash', { volume: Math.min(0.88, Math.abs(v.speed) / 20) });
+        this.physics.spawnBurst(new THREE.Vector3(finalX + fwdX * v.halfL * 0.85, 0.8, finalZ + fwdZ * v.halfL * 0.85), 0xffcc55, 8, 7);
+        this._kickSuspension(v, v.speed > 0 ? 2.2 : -1.2, v.speed > 0 ? -1.1 : 2.2, (Math.random() - 0.5) * 0.8);
+        if (onCrashImpact) onCrashImpact(Math.abs(v.speed));
+      }
+      v.speed *= Math.abs(v.speed) > 5.5 ? 0.25 : 0.45;
+    }
+
+    const vSpan = Math.max(0.2, v.halfL - v.halfW);
+    const vPts = [vSpan, 0, -vSpan];
+    let hitCarSpeed = 0;
+
     for (let i = 0; i < this.vehicles.length; i++) {
       const other = this.vehicles[i];
       if (other === v) continue;
-      const ox = finalX - other.mesh.position.x;
-      const oz = finalZ - other.mesh.position.z;
-      const dist = Math.hypot(ox, oz);
-      const minD = v.radius + other.radius;
-      if (dist > 1e-4 && dist < minD) {
-        const push = minD - dist;
-        finalX += (ox / dist) * push * 0.75;
-        finalZ += (oz / dist) * push * 0.75;
-        v.speed *= 0.65;
+      for (let pi = 0; pi < vPts.length; pi++) {
+        const sx = finalX + fwdX * vPts[pi];
+        const sz = finalZ + fwdZ * vPts[pi];
+        const out = this.physics.resolvePointAgainstOBB(
+          sx, sz, v.halfW,
+          other.mesh.position.x, other.mesh.position.z, other.mesh.rotation.y,
+          other.halfW, other.halfL
+        );
+        if (out.hit) {
+          finalX += out.x - sx;
+          finalZ += out.z - sz;
+          if (Math.abs(v.speed) > hitCarSpeed) hitCarSpeed = Math.abs(v.speed);
+          this._kickSuspension(other, 1.4, 1.4, 0.6);
+        }
       }
     }
-    const safeFinal = this.physics.resolveHorizontal(finalX, finalZ, v.radius);
+
+    const trafficCars = envState?.traffic?.cars;
+    if (Array.isArray(trafficCars)) {
+      for (let i = 0; i < trafficCars.length; i++) {
+        const tc = trafficCars[i];
+        if (!tc || !tc.mesh || !tc.mesh.visible) continue;
+        for (let pi = 0; pi < vPts.length; pi++) {
+          const sx = finalX + fwdX * vPts[pi];
+          const sz = finalZ + fwdZ * vPts[pi];
+          const out = this.physics.resolvePointAgainstOBB(
+            sx, sz, v.halfW,
+            tc.mesh.position.x, tc.mesh.position.z, tc.mesh.rotation.y,
+            tc.halfW || 1.05, tc.halfL || 2.55
+          );
+          if (out.hit) {
+            finalX += out.x - sx;
+            finalZ += out.z - sz;
+            tc.curSpeed = 0;
+            tc.pauseTimer = 1.6;
+            if (Math.abs(v.speed) > hitCarSpeed) hitCarSpeed = Math.abs(v.speed);
+          }
+        }
+      }
+    }
+
+    if (hitCarSpeed > 0) {
+      if (hitCarSpeed > 4.5) {
+        this.audio.play('crash', { volume: Math.min(0.85, hitCarSpeed / 20) });
+        this.physics.spawnBurst(new THREE.Vector3(finalX + fwdX * v.halfL * 0.7, 0.85, finalZ + fwdZ * v.halfL * 0.7), 0xfde047, 7, 6);
+        this._kickSuspension(v, 1.9, -0.9, (Math.random() - 0.5) * 1.1);
+        if (onCrashImpact) onCrashImpact(hitCarSpeed);
+      }
+      v.speed *= 0.35;
+    }
+
+    const safeFinal = this.physics.resolveOrientedVehicle(finalX, finalZ, v.mesh.rotation.y, v.halfW, v.halfL);
     v.mesh.position.x = safeFinal.x;
     v.mesh.position.z = safeFinal.z;
 
@@ -1657,10 +1882,13 @@ export class VehicleManager {
       if (v.mesh.position.y <= 0) {
         v.mesh.position.y = 0;
         const landedAir = v.airTime;
+        const impactVel = Math.min(4.2, Math.abs(v.vy) * 0.24);
         v.vy = 0;
         v.airTime = 0;
         v.isAirborne = false;
-        this.audio.play('crash', { volume: 0.45, rate: 0.72 });
+        this._kickSuspension(v, impactVel * 1.1, impactVel * 0.95, (Math.random() - 0.5) * 0.45);
+        if (this.audio.playSuspensionThump) this.audio.playSuspensionThump(Math.min(1.0, impactVel / 2.6));
+        else this.audio.play('crash', { volume: 0.45, rate: 0.72 });
         if (envState && envState.onStuntLand && landedAir >= 0.45) {
           envState.onStuntLand(landedAir);
         }
@@ -1729,11 +1957,12 @@ export class VehicleManager {
       }
 
       // Subtle driver head inertia (leans into corners & acceleration for realistic feel)
-      const headShiftX = THREE.MathUtils.clamp(v.suspRoll * 0.22, -0.035, 0.035);
-      const headShiftZ = THREE.MathUtils.clamp(-v.suspPitch * 0.25, -0.03, 0.03);
+      const headShiftX = THREE.MathUtils.clamp(v.suspRoll * 0.22, -0.04, 0.04);
+      const headShiftY = THREE.MathUtils.clamp((v.suspHeave || 0) * 0.35, -0.055, 0.055);
+      const headShiftZ = THREE.MathUtils.clamp(-v.suspPitch * 0.25, -0.035, 0.035);
       this._tmpCamPos.set(
         v.cockpitEye.x + headShiftX,
-        v.cockpitEye.y,
+        v.cockpitEye.y + headShiftY,
         v.cockpitEye.z + headShiftZ
       ).applyMatrix4(v.bodyGroup.matrixWorld);
       camera.position.copy(this._tmpCamPos);

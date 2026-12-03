@@ -476,6 +476,42 @@ export class AudioManager {
     } catch (_) {}
   }
 
+
+  // Hydraulic Suspension Bump Thud + Pneumatic Damper Hiss (Speed Bumps & Jump Landings!)
+  playSuspensionThump(intensity = 0.5) {
+    if (!this.ctx || !this.master) return;
+    const now = this.ctx.currentTime;
+    if (this._lastSuspSound && now - this._lastSuspSound < 0.14) return;
+    this._lastSuspSound = now;
+    const lvl = Math.max(0.12, Math.min(1.0, intensity));
+    try {
+      const o = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      o.type = 'sine';
+      o.frequency.setValueAtTime(92 + lvl * 35, now);
+      o.frequency.exponentialRampToValueAtTime(28, now + 0.14);
+      g.gain.setValueAtTime(0.28 * lvl, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+      o.connect(g); g.connect(this.master);
+      o.start(now); o.stop(now + 0.17);
+
+      if (this.noiseBuffer) {
+        const src = this.ctx.createBufferSource();
+        src.buffer = this.noiseBuffer;
+        const bp = this.ctx.createBiquadFilter();
+        bp.type = 'bandpass';
+        bp.frequency.setValueAtTime(1450, now);
+        bp.frequency.exponentialRampToValueAtTime(620, now + 0.14);
+        bp.Q.value = 2.4;
+        const ng = this.ctx.createGain();
+        ng.gain.setValueAtTime(0.11 * lvl, now);
+        ng.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
+        src.connect(bp); bp.connect(ng); ng.connect(this.master);
+        src.start(now); src.stop(now + 0.16);
+      }
+    } catch (_) {}
+  }
+
   playCarExit() {
     if (!this.ctx || !this.master) return;
     try {
