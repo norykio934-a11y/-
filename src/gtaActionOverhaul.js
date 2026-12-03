@@ -329,16 +329,15 @@ export class KhartoumActionOverhaul {
       if (dPill) dPill.style.display = 'none';
     }
     if (impactSpd > 14) {
-      this.addHeat(14, 'قيادة متهورة في شوارع الخرطوم!');
+      this.addHeat(14, '');
     }
   }
 
   onStuntLanding(airTime, addCashFn, addXpFn) {
     if (airTime < 0.45) return;
     const reward = Math.min(360, Math.round(110 + airTime * 155));
-    this.audio.play('mission_complete', { volume: 0.72 });
-    this._showActionBanner('قفزة استعراضية خارقة! 🔥', `طيران ${airTime.toFixed(1)} ثانية • +${reward} CP`, '#38bdf8', 2.8);
-    if (addCashFn) addCashFn(reward, 'قفزة استعراضية');
+    this.audio.play('cash', { volume: 0.45 });
+    if (addCashFn) addCashFn(reward, '');
     if (addXpFn) addXpFn(65);
   }
 
@@ -422,7 +421,7 @@ export class KhartoumActionOverhaul {
             activeVehicle.mesh.position.y = 0.85;
             this.audio.play('dash', { volume: 0.9, rate: 0.82 });
             this.physics.spawnBurst(new THREE.Vector3(vehState.pos.x, 0.7, vehState.pos.z), 0x38bdf8, 10, 8);
-            this._showActionBanner(r.name, 'انطلاقة جوية!', '#fde047', 1.6);
+            // Silent ramp launch (no intrusive screen banner)
           }
         }
       }
@@ -470,19 +469,15 @@ export class KhartoumActionOverhaul {
           this._spawnDriftSmoke(rx + rightX * track, rz + rightZ * track, vehState.driftAmt);
         }
 
-        if (dPill && elapsed - this._lastDriftUi > 0.08) {
-          this._lastDriftUi = elapsed;
-          const estCp = Math.max(15, Math.round(this.driftScore * 0.45));
-          dPill.textContent = `🔥 تفحيط متواصل • +${estCp} CP`;
-          dPill.style.display = 'block';
+        if (dPill && dPill.style.display !== 'none') {
+          dPill.style.display = 'none';
         }
       } else if (this.driftGrace > 0) {
         this.driftGrace -= dt;
         if (this.driftGrace <= 0) {
           if (this.driftScore >= 42) {
             const reward = Math.min(350, Math.max(20, Math.round(this.driftScore * 0.48)));
-            this.audio.play('cash', { volume: 0.68 });
-            if (addCashFn) addCashFn(reward, 'مكافأة التفحيط');
+            if (addCashFn) addCashFn(reward, '');
             if (addXpFn) addXpFn(Math.min(70, Math.round(reward * 0.3)));
           }
           this.driftScore = 0;

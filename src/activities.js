@@ -552,8 +552,8 @@ export class ActivitiesManager {
           this.speedTrapCds[st.id] = 35;
           const mult = this.cb.getBonusMult?.() || 1.0;
           const prize = Math.round(st.reward * mult);
-          this.audio.play('cash', { volume: 0.88 });
-          this.cb.addCash?.(prize, `⚡ ${st.name}: ${kmh} KM/H!`);
+          this.audio.play('cash', { volume: 0.45 });
+          this.cb.addCash?.(prize, '');
           this.addXp(70);
         }
       }
@@ -569,8 +569,7 @@ export class ActivitiesManager {
           if (this.driftScore >= 90) {
             const mult = this.cb.getBonusMult?.() || 1.0;
             const bonus = Math.min(180, Math.round((this.driftScore * 0.35) * mult));
-            this.audio.play('cash', { volume: 0.7 });
-            this.cb.addCash?.(bonus, `🔥 دريفت أسطوري (${this.driftScore} نقطة)`);
+            this.cb.addCash?.(bonus, '');
             this.addXp(Math.min(80, Math.round(this.driftScore * 0.2)));
           }
           this.driftScore = 0;
