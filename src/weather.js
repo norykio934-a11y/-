@@ -372,6 +372,10 @@ export class WeatherSystem {
     const stormDim = this.rainLevel * (nightNow ? 0.12 : 0.45);
     this.hemiLight.intensity = Math.max(0.45, sky.hemiInt - stormDim - this.haboobLevel * 0.22 + flicker * 2.8);
     this.dirLight.intensity = Math.max(0.35, sky.dirInt - stormDim * 1.4 - this.haboobLevel * 0.45 + flicker * 3.1);
+    if ('environmentIntensity' in this.scene) {
+      const targetEnv = Math.max(0.18, (nightNow ? 0.24 : 0.92) - this.rainLevel * 0.35 - this.haboobLevel * 0.42 + flicker * 0.8);
+      this.scene.environmentIntensity = THREE.MathUtils.lerp(this.scene.environmentIntensity ?? targetEnv, targetEnv, Math.min(1, dt * 2.0));
+    }
 
     // Update Swirling Haboob Dust Field
     this.sandMat.opacity = this.haboobLevel * 0.76;

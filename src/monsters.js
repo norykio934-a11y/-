@@ -77,6 +77,45 @@ export class MonsterManager {
 
   registerCustomModel(slot, url, modelLib) {
     this.customAssets[slot] = { url, modelLib };
+    // Retroactively upgrade any already-spawned monsters matching this slot
+    for (let i = 0; i < this.monsters.length; i++) {
+      const m = this.monsters[i];
+      if (m.dead || m.customModel || m._loadingCustom) continue;
+      const wantSlot = m.kind === 'boss' ? 'boss' : 'monster';
+      if (wantSlot === slot) this._attachCustomModel(m, this.customAssets[slot]);
+    }
+  }
+
+  _attachCustomModel(monster, customSlot) {
+    if (!customSlot || monster._loadingCustom || monster.customModel) return;
+    monster._loadingCustom = true;
+    customSlot.modelLib.loadGLTF(customSlot.url).then(({ scene: gScene, animations }) => {
+      if (monster.dead) return;
+      const targetH = monster.kind === 'boss' ? 2.15 * monster.scale : 1.98 * monster.scale;
+      const fitted = customSlot.modelLib.fitModelToSize(gScene, targetH, true, 0);
+      fitted.userData.noMerge = true;
+      fitted.userData.neverCull = true;
+      fitted.userData.isDynamicEntity = true;
+      fitted.traverse((obj) => {
+        obj.userData.noMerge = true;
+        obj.userData.neverCull = true;
+        obj.userData.isDynamicEntity = true;
+        if (obj.isSkinnedMesh || obj.isMesh) {
+          obj.frustumCulled = false;
+          obj.castShadow = true;
+          obj.receiveShadow = true;
+        }
+      });
+      monster.bodyPivot.visible = false;
+      monster.legL.visible = false;
+      monster.legR.visible = false;
+      monster.mesh.add(fitted);
+      monster.customModel = fitted;
+      if (animations && animations.length > 0) {
+        monster.mixer = new THREE.AnimationMixer(fitted);
+        monster.mixer.clipAction(animations[0]).play();
+      }
+    }).catch(() => {});
   }
 
   _rebuildHitboxes() {
@@ -501,18 +540,7 @@ export class MonsterManager {
     // Attach optional Mixamo/GLB skeletal monster model if dropped into public/models/
     const customSlot = isBoss ? this.customAssets.boss : this.customAssets.monster;
     if (customSlot) {
-      customSlot.modelLib.loadGLTF(customSlot.url).then(({ scene: gScene, animations }) => {
-        if (monster.dead) return;
-        const fitted = customSlot.modelLib.fitModelToSize(gScene, 2.05 * s, true, 0);
-        bodyPivot.visible = false;
-        legL.visible = false;
-        legR.visible = false;
-        root.add(fitted);
-        if (animations && animations.length > 0) {
-          monster.mixer = new THREE.AnimationMixer(fitted);
-          monster.mixer.clipAction(animations[0]).play();
-        }
-      }).catch(() => {});
+      this._attachCustomModel(monster, customSlot);
     }
 
     this.monsters.push(monster);
@@ -718,6 +746,21 @@ export class MonsterManager {
         const slash = Math.sin((m.atkAnim / 0.34) * Math.PI);
         m.armL.rotation.x = -2.25 * slash;
         m.armR.rotation.x = -2.25 * slash;
+      }
+
+      // Procedural heavy-step, flinch, stagger & lunge motion for unrigged 3D models (e.g. Cave Troll Boss)
+      if (m.customModel && !m.mixer) {
+        const sw = Math.sin(m.walkPhase);
+        const atkLunge = m.atkAnim > 0 ? Math.sin((m.atkAnim / 0.34) * Math.PI) * 0.28 : 0;
+        const flinchPitch = m.flinch > 0 ? -0.18 : 0;
+        const staggerPitch = (m.bossAI && m.bossAI.staggerTimer > 0) ? 0.32 : 0;
+        m.customModel.position.y = Math.abs(sw) * 0.08 * m.scale;
+        m.customModel.rotation.z = sw * 0.055;
+        m.customModel.rotation.x = THREE.MathUtils.lerp(
+          m.customModel.rotation.x,
+          atkLunge + flinchPitch + staggerPitch,
+          Math.min(1, mdt * 12)
+        );
       }
     }
   }

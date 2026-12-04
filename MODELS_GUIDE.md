@@ -32,3 +32,9 @@
 
 ## 3D Model Credits
 - **Toyota Hilux 1983** by `elkarimeldino` (Sketchfab) — Licensed under CC-BY-4.0.
+- **AK-47 (Low-Poly)** by `GoldbergR` (Sketchfab) — Licensed under CC-BY-4.0.
+- **Low-poly Barrett 50.cal Sniper rifle** by `szaw` (Sketchfab) — Licensed under CC-BY-4.0.
+- **low-poly Remington M870** by `D_U` (Sketchfab) — Licensed under CC-BY-4.0.
+- **Low Poly Mutant Zombie** by `Cody Anderson` (Sketchfab) — Licensed under CC-BY-4.0 (materials converted to glTF 2.0 Metallic-Roughness).
+- **LOTR Cave Troll - (for animating/rigging)** by `Ole Gunnar Isager` (Sketchfab) — Licensed under CC-BY-4.0.
+- **Kloofendal 43d Clear (Pure Sky) 1K HDRI** (Poly Haven) — Licensed under CC0.

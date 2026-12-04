@@ -570,9 +570,26 @@ export function buildWeaponRig(camera, tex) {
   const applyCustomWeaponModel = (wKey, glbScene, modelLib) => {
     const grp = meshes[wKey];
     if (!grp) return;
-    const fitted = modelLib.fitModelToSize(glbScene.clone(true), 0.24, false, Math.PI);
-    fitted.position.set(0, 0, -0.28);
+    const cfgMap = {
+      akm:     { height: 0.255, rotY: Math.PI,     pos: [0, -0.025, -0.22], flashZ: -0.68 },
+      shotgun: { height: 0.175, rotY: Math.PI / 2, pos: [0, -0.02,  -0.28], flashZ: -0.82 },
+      sniper:  { height: 0.275, rotY: 0,           pos: [0,  0.015, -0.34], flashZ: -0.96 }
+    };
+    const cfg = cfgMap[wKey] || { height: 0.24, rotY: Math.PI, pos: [0, 0, -0.28] };
+    const clone = glbScene.clone(true);
+    clone.traverse((o) => {
+      if (o.isMesh) {
+        o.frustumCulled = false;
+        o.castShadow = false;
+      }
+      if (wKey === 'shotgun' && (o.name === '12x70 n1_2' || o.name === '1270n1_3')) {
+        o.visible = false;
+      }
+    });
+    const fitted = modelLib.fitModelToSize(clone, cfg.height, false, cfg.rotY);
+    fitted.position.set(cfg.pos[0], cfg.pos[1], cfg.pos[2]);
     grp.children.forEach((ch) => { if (!ch.isSprite) ch.visible = false; });
+    if (grp.userData?.flash && cfg.flashZ) grp.userData.flash.position.z = cfg.flashZ;
     grp.add(fitted);
   };
 

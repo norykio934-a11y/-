@@ -183,13 +183,18 @@ export class ModelLibrary {
       } catch (_) {}
     }
 
-    // 4. Optional Custom First-Person Weapon Models (AKM / Shotgun / Sniper)
-    if (weapons?.applyCustomWeaponModel) {
+    // 4. Optional Custom First-Person & Third-Person Weapon Models (AKM / Shotgun / Sniper)
+    if (weapons?.applyCustomWeaponModel || playerAvatar?.applyCustomWeaponModel) {
       for (const wKey of ['akm', 'shotgun', 'sniper']) {
         if (cfg.slots[wKey]) {
           try {
             const gltf = await this.loadGLTF(cfg.slots[wKey]);
-            weapons.applyCustomWeaponModel(wKey, gltf.scene, this);
+            if (weapons?.applyCustomWeaponModel) {
+              weapons.applyCustomWeaponModel(wKey, gltf.scene, this);
+            }
+            if (playerAvatar?.applyCustomWeaponModel) {
+              playerAvatar.applyCustomWeaponModel(wKey, gltf.scene, this);
+            }
             this.loadedCustomSlots.push(`${wKey.toUpperCase()} GLB`);
           } catch (_) {}
         }

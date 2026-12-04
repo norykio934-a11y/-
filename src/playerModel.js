@@ -322,6 +322,33 @@ export class PlayerAvatar {
     this.weaponRack.root.scale.setScalar(cfg.scale);
   }
 
+  applyCustomWeaponModel(wKey, glbScene, modelLib) {
+    const grp = this.weaponRack?.byId?.[wKey];
+    if (!grp || !glbScene) return;
+    const cfgMap = {
+      akm:     { height: 0.25, rotY: Math.PI,     pos: [0, 0.0,  -0.14] },
+      shotgun: { height: 0.17, rotY: Math.PI / 2, pos: [0, 0.0,  -0.18] },
+      sniper:  { height: 0.27, rotY: 0,           pos: [0, 0.02, -0.24] }
+    };
+    const cfg = cfgMap[wKey] || { height: 0.24, rotY: Math.PI, pos: [0, 0, -0.15] };
+    const clone = glbScene.clone(true);
+    clone.traverse((o) => {
+      o.userData.noMerge = true;
+      o.userData.isDynamicEntity = true;
+      if (o.isMesh) {
+        o.castShadow = true;
+        o.frustumCulled = false;
+      }
+      if (wKey === 'shotgun' && (o.name === '12x70 n1_2' || o.name === '1270n1_3')) {
+        o.visible = false;
+      }
+    });
+    const fitted = modelLib.fitModelToSize(clone, cfg.height, false, cfg.rotY);
+    fitted.position.set(cfg.pos[0], cfg.pos[1], cfg.pos[2]);
+    grp.children.forEach((ch) => { ch.visible = false; });
+    grp.add(fitted);
+  }
+
   triggerRecoil() {
     this.recoilKick = 0.24;
   }
