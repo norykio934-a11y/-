@@ -1,4 +1,4 @@
-const CACHE_NAME = 'echoes-khartoum-v14-0';
+const CACHE_NAME = 'echoes-khartoum-v70-complete';
 const CORE_ASSETS = [
   '/',
   '/index.html',
@@ -9,7 +9,7 @@ const CORE_ASSETS = [
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(CORE_ASSETS)).then(() => self.skipWaiting())
+    caches.open(CACHE_NAME).then((cache) => cache.addAll(CORE_ASSETS).catch(() => {})).then(() => self.skipWaiting())
   );
 });
 
@@ -26,8 +26,8 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(event.request.url);
   if (url.origin !== self.location.origin) return;
 
-  // Never intercept serverless API calls (/api/tts)
-  if (url.pathname.startsWith('/api/')) return;
+  // Never intercept serverless API calls or dynamic JSON manifests
+  if (url.pathname.startsWith('/api/') || url.pathname.endsWith('.json')) return;
 
   if (
     url.pathname.startsWith('/assets/') ||

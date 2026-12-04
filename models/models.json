@@ -1,0 +1,16 @@
+{
+  "description": "Khartoum V70 — Complete Sudan Edition (Davori Pitch, Vehicle Slogans & Khartoum Plate, Traffic Lights & Speed Radars, Custom MP3 Radio + V69 Driving + V68 Adhan + V67 Open World + V66 Mobile Boost)",
+  "slots": {
+    "sky_hdr": "/models/kloofendal_43d_clear_puresky_1k.hdr",
+    "hilux": "/models/vehicles/toyota_hilux_1983.glb",
+    "taxi": "/models/vehicles/corolla_taxi.glb",
+    "raksha": "/models/vehicles/sudan_raksha.glb",
+    "bus": "/models/vehicles/nagoya_city_bus.glb",
+    "akm": "/models/weapons/ak47.glb",
+    "shotgun": "/models/weapons/remington_m870.glb",
+    "sniper": "/models/weapons/barrett_m82.glb",
+    "survivor": "/models/soldier.glb",
+    "monster": "/models/monsters/mutant_zombie.glb",
+    "boss": "/models/monsters/cave_troll_boss.glb"
+  }
+}
