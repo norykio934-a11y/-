@@ -1,4 +1,4 @@
-const CACHE_NAME = 'echoes-khartoum-v73-ps-pad';
+const CACHE_NAME = 'echoes-khartoum-v74-gta-visuals';
 const CORE_ASSETS = [
   '/',
   '/index.html',
