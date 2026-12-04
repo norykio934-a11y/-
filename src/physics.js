@@ -166,22 +166,13 @@ export class PhysicsWorld {
       this.zones.museum,
       this.zones.downtown_qasr,
       this.zones.downtown_gumh,
-      this.zones.burri,
-      this.zones.sitteen,
-      this.zones.obeid_khatim,
-      this.zones.mamoura,
-      this.zones.soba_link,
-      this.zones.safia_kafouri,
-      this.zones.amarat_sahafa,
-      this.zones.kalakla,
-      this.zones.halfaya_bahri
+      this.zones.burri
     ];
-    if (this.mugranUnlocked) list.push(this.zones.mugran, this.zones.mak_nimr_bridge, this.zones.bluenile_bridge);
+    if (this.mugranUnlocked) list.push(this.zones.mugran, this.zones.mak_nimr_bridge);
     if (this.bridgeUnlocked) list.push(this.zones.bridge, this.zones.tuti);
     if (this.omdurmanUnlocked) list.push(
       this.zones.omd_bridge, this.zones.omdurman, this.zones.shambat_bridge,
-      this.zones.omdurman_north, this.zones.mohandeseen, this.zones.inqaz_bridge,
-      this.zones.fitaihab, this.zones.ombada_merrikh, this.zones.halfaya_bridge, this.zones.karari_omdurman
+      this.zones.omdurman_north
     );
     return list;
   }

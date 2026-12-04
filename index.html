@@ -8,7 +8,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="الأصداء 3D" />
-  <title>الأصداء: الخرطوم 00:00 — المرحلة 2: السوق العربي وشارع النيل V53</title>
+  <title>الأصداء: الخرطوم 00:00 — النسخة النهائية V73 (دعم يد سوني الكامل)</title>
   <link rel="manifest" href="/manifest.json" />
   <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png" />
   <link rel="apple-touch-icon" href="/icons/icon-192.png" />
@@ -484,10 +484,14 @@
         <button class="hud-btn alt" id="btn-car-radio" type="button">راديو [J]</button>
         <button class="hud-btn" id="btn-to-bed" type="button">الصندوق [U]</button>
         <button class="hud-btn alt" id="btn-start-taxi" type="button">🚕 تاكسي</button>
+        <button class="hud-btn sig-btn" id="btn-sig-left" type="button" title="غمّاز يسار [Z]">◀</button>
+        <button class="hud-btn sig-btn" id="btn-sig-haz" type="button" title="فلشر انتظار [X]">⚠</button>
+        <button class="hud-btn sig-btn" id="btn-sig-right" type="button" title="غمّاز يمين [C]">▶</button>
+        <button class="hud-btn" id="btn-car-wash" type="button" style="display:none;background:#0284c7;color:#fff;">🚿 مغسلة (30 CP)</button>
         <button class="hud-btn" id="btn-car-fuel" type="button" style="display:none;background:#16a34a;color:#fff;">⛽ تفويل/صيانة</button>
         <button class="hud-btn" id="btn-car-workshop" type="button" style="display:none;background:#f59e0b;color:#09090b;">🔧 ورشة التعديل</button>
       </div>
-      <div class="veh-hint">[Shift/R1] نيترو 🔥 • [Space/□] تفحيط • [P] داخلي • [O] الأبواب • [H] بوري • [E] نزول</div>
+      <div class="veh-hint">[Shift/R1] نيترو • [Space/□] تفحيط • [Z/X/C أو L1/○/R3] غمّاز وفلشر • [H/L3] بوري • [N/↑] تلفون • [E/△] نزول</div>
     </div>
   </div>
 
@@ -497,6 +501,8 @@
     <button class="cm-btn" id="cb-doors" type="button">الأبواب [O]</button>
     <button class="cm-btn" id="cb-radio" type="button">راديو [J]</button>
     <button class="cm-btn" id="cb-horn" type="button">بوري [H]</button>
+    <button class="cm-btn" id="cb-sig-haz" type="button">⚠ فلشر</button>
+    <button class="cm-btn" id="cb-wash" type="button" style="display:none;background:#0284c7;color:#fff;">🚿 مغسلة</button>
     <button class="cm-btn" id="cb-fuel" type="button" style="display:none;background:#16a34a;color:#fff;">⛽ طلمبة</button>
     <button class="cm-btn cm-warn" id="cb-workshop" type="button" style="display:none;">🔧 ورشة</button>
   </div>
@@ -579,11 +585,11 @@
           </button>
           <button class="h-btn h-btn-primary" id="btn-play" type="button">
             <span class="h-arrow">◂</span>
-            <span>ابدأ القصة</span>
+            <span>ابدأ القصة <small style="opacity:0.75;font-size:0.72em;">[✕]</small></span>
           </button>
           <button class="h-btn" id="btn-freeroam" type="button">
             <span class="h-arrow">◂</span>
-            <span>حياة الخرطوم • عالم مفتوح + ترحال + RP</span>
+            <span>حياة الخرطوم • عالم مفتوح + ترحال + RP <small style="opacity:0.75;font-size:0.72em;">[□]</small></span>
           </button>
           <button class="h-btn" id="btn-open-modes" type="button">
             <span class="h-arrow">◂</span>
@@ -772,6 +778,9 @@
       <button class="btn-primary" id="close-install-modal" type="button">حسناً</button>
     </div>
   </div>
+
+  <!-- V73 Live PlayStation Controller Bar (Auto-shows ONLY when PS3/PS4/PS5 controller is connected!) -->
+  <div id="ps-pad-bar" dir="rtl" style="display:none;position:fixed;bottom:10px;left:50%;transform:translateX(-50%);z-index:45;padding:5px 14px;border-radius:999px;background:rgba(7,11,20,0.86);color:#e2e8f0;border:1px solid rgba(56,189,248,0.65);font-size:11.5px;font-weight:800;pointer-events:none;white-space:nowrap;max-width:95vw;overflow:hidden;text-overflow:ellipsis;"></div>
 
   <script type="module" src="/src/main.js"></script>
 </body>

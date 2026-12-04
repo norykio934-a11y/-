@@ -251,7 +251,7 @@ export class TrafficManager {
 
   update(dt, playerPos, playerVehicles, isNight, tierOrMobile = false) {
     const tier = typeof tierOrMobile === 'string' ? tierOrMobile : (tierOrMobile ? 'mobile' : 'laptop_igpu');
-    const cullR = tier === 'mobile' ? 160 : (tier === 'laptop_igpu' ? 195 : 280);
+    const cullR = tier === 'mobile' ? 95 : (tier === 'laptop_igpu' ? 165 : 280);
     const cullSq = cullR * cullR;
     for (let i = 0; i < this.cars.length; i++) {
       const c = this.cars[i];

@@ -260,19 +260,29 @@ export class CitizenManager {
     return null;
   }
 
-  update(dt, elapsed, playerPos, isNight, inVehicle, safeHouse, onSalemDelivered, onSalmaDelivered = null) {
+  update(dt, elapsed, playerPos, isNight, inVehicle, safeHouse, onSalemDelivered, onSalmaDelivered = null, rhythm = null) {
     if (this.panicTimer > 0) this.panicTimer -= dt;
+    const isSiesta = !!(rhythm && rhythm.isSiesta);
+    const adhanNow = !!(rhythm && rhythm.adhanPlaying);
+    let cIdx = 0;
 
     for (const c of this.citizens) {
+      cIdx++;
       if (c.rig.marker) {
         c.rig.marker.rotation.y = elapsed * 2.4;
         c.rig.marker.position.y = 2.25 + Math.sin(elapsed * 3.5) * 0.08;
       }
 
-      // During Nightfall (after 19:00), ordinary street citizens shelter indoors!
+      // During Nightfall (after 19:00) or harsh midday siesta, street citizens shelter indoors!
       if (!c.isNamed) {
-        c.rig.root.visible = !isNight;
-        if (isNight) continue;
+        const hideHeat = isSiesta && (cIdx % 2 === 0);
+        c.rig.root.visible = !isNight && !hideHeat;
+        if (isNight || hideHeat) continue;
+        if (adhanNow && c.state !== 'panic') {
+          c.rig.legL.rotation.x *= 0.85;
+          c.rig.legR.rotation.x *= 0.85;
+          continue;
+        }
       }
 
       if (c.isNamed) {

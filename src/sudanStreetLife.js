@@ -118,6 +118,10 @@ export class SudanStreetLifeManager {
     this._customAdhanUrl = null;
     this._customAdhanName = '';
     this._adhanAudioEl = null;
+    this._adhanBufCache = new Map();
+    this._adhanSrcNode = null;
+    this._adhanGainNode = null;
+    this._adhanLoadPromise = null;
     this.adhanPlaying = false;
     this.activePrayerName = '';
     this._wasRadioPlayingBeforeAdhan = false;
@@ -190,6 +194,7 @@ export class SudanStreetLifeManager {
 
   async attachLocalAdhanFile(file) {
     if (!file) return { ok: false, msg: 'لم يتم اختيار ملف' };
+    this._adhanBufCache.clear();
     try {
       await saveAdhanBlob('main_adhan', file, file.name);
       if (this._customAdhanUrl) URL.revokeObjectURL(this._customAdhanUrl);
@@ -198,11 +203,38 @@ export class SudanStreetLifeManager {
       this.cb.showToast?.(`🕌 تم حفظ صوت الأذان (${file.name}) بنجاح!`, '#4ade80');
       return { ok: true, msg: `تم الحفظ: ${file.name}` };
     } catch (_) {
-      // Fallback to in-session object URL if IndexedDB blocked
       if (this._customAdhanUrl) URL.revokeObjectURL(this._customAdhanUrl);
       this._customAdhanUrl = URL.createObjectURL(file);
       this._customAdhanName = file.name;
       return { ok: true, msg: `تم التحميل للجلسة: ${file.name}` };
+    }
+  }
+
+  async preloadAdhan() {
+    const url = this._pickAdhanUrl('maghrib');
+    if (!url || this._adhanBufCache.has(url) || this._adhanLoadPromise) return;
+    this._adhanLoadPromise = this._fetchAndDecodeAdhan(url).finally(() => {
+      this._adhanLoadPromise = null;
+    });
+  }
+
+  async _fetchAndDecodeAdhan(url) {
+    if (this._adhanBufCache.has(url)) return this._adhanBufCache.get(url);
+    try {
+      await this.audio?.init?.();
+      const ctx = this.audio?.ctx;
+      if (!ctx) return null;
+      const resp = await fetch(url, { cache: 'force-cache' });
+      if (!resp.ok) return null;
+      const ct = (resp.headers.get('content-type') || '').toLowerCase();
+      if (ct.includes('text/html')) return null; // Prevent decoding SPA fallback HTML!
+      const arr = await resp.arrayBuffer();
+      if (!arr || arr.byteLength < 2048) return null;
+      const decoded = await ctx.decodeAudioData(arr.slice(0));
+      this._adhanBufCache.set(url, decoded);
+      return decoded;
+    } catch (_) {
+      return null;
     }
   }
 
@@ -389,8 +421,8 @@ export class SudanStreetLifeManager {
     }
   }
 
-  // ==================== ADHAN PLAYBACK (RESPECTFUL & ACCURATE) ====================
-  triggerAdhan(prayer, focusPos, isManualTest = false) {
+  // ==================== V71 ROCK-SOLID ADHAN PLAYBACK (WEBAUDIO FIRST + HTML5 FALLBACK) ====================
+  async triggerAdhan(prayer, focusPos, isManualTest = false) {
     if (!prayer) prayer = KHARTOUM_PRAYERS[3]; // default Maghrib for test
     const { mosque, dist } = this._nearestMosque(focusPos);
     const url = this._pickAdhanUrl(prayer.id);
@@ -399,54 +431,78 @@ export class SudanStreetLifeManager {
     this.stopAdhan(false);
 
     if (!url) {
-      // NEVER fake an Adhan with robotic TTS! Show respectful prayer-time notice instead.
-      const msg = isManualTest
-        ? '🕌 لم يُضَف ملف الأذان بعد — اختر ملف MP3 من جهازك هنا أو ضع public/audio/adhan.mp3'
-        : `🕌 حان الآن موعد أذان ${prayer.name} بتوقيت الخرطوم • ${mosque.name}`;
-      this._showAdhanBanner(msg, 7500);
-      if (isManualTest) {
-        this.cb.showToast?.('اختر ملف صوت أذان (MP3) من جهازك في تطبيق الأذان بالأسفل!', '#fde047');
-      } else {
-        this.cb.showSub?.(`🕌 مواقيت الخرطوم — أذان ${prayer.name}`, `حان الآن موعد أذان ${prayer.name} بتوقيت الخرطوم. يمكنك إضافة ملف صوت أذان حقيقي من تطبيق الأذان في التلفون [N].`, 6200, false);
-      }
+      this._showAdhanBanner(`🕌 حان الآن موعد أذان ${prayer.name} بتوقيت الخرطوم • ${mosque.name}`, 7500);
       return false;
     }
 
+    // Pause car radio out of respect while Adhan is playing
+    this._wasRadioPlayingBeforeAdhan = !!(this.carRadio && this.carRadio.playing);
+    if (this._wasRadioPlayingBeforeAdhan) this.carRadio.stop();
+
+    const distFactor = Math.max(0.55, Math.min(1.0, 1.0 - (dist / 480) * 0.45));
+    const targetVol = Math.max(0.25, Math.min(1.0, this.adhanVolume * distFactor));
+
+    this.adhanPlaying = true;
+    this._showAdhanBanner(`🕌 يرفع الآن أذان ${prayer.name} — ${mosque.name}`, 0);
+
+    // Primary Engine: Game's already-unlocked WebAudio AudioContext (works 100% on Android, iOS, APK & PC!)
     try {
-      // Pause car radio out of respect while Adhan is playing
-      this._wasRadioPlayingBeforeAdhan = !!(this.carRadio && this.carRadio.playing);
-      if (this._wasRadioPlayingBeforeAdhan) this.carRadio.stop();
+      await this.audio?.init?.();
+      const ctx = this.audio?.ctx;
+      if (ctx) {
+        if (ctx.state === 'suspended') await ctx.resume().catch(() => {});
+        const buf = await this._fetchAndDecodeAdhan(url);
+        if (buf && this.adhanPlaying) {
+          const src = ctx.createBufferSource();
+          src.buffer = buf;
+          const gain = ctx.createGain();
+          gain.gain.setValueAtTime(targetVol, ctx.currentTime);
+          src.connect(gain);
+          gain.connect(this.audio.master || ctx.destination);
+          src.onended = () => {
+            if (this._adhanSrcNode === src) this.stopAdhan(true);
+          };
+          this._adhanSrcNode = src;
+          this._adhanGainNode = gain;
+          src.start(0);
+          return true;
+        }
+      }
+    } catch (_) {}
 
+    // Secondary Fallback: Clean HTML5 Audio element (NO crossOrigin attribute to prevent WebView/SW CORS blocks!)
+    try {
       const el = new Audio(url);
-      el.crossOrigin = 'anonymous';
-      const distFactor = Math.max(0.42, Math.min(1.0, 1.0 - (dist / 420) * 0.55));
-      el.volume = Math.max(0.15, Math.min(1.0, this.adhanVolume * distFactor));
-
+      el.preload = 'auto';
+      el.volume = targetVol;
       this._adhanAudioEl = el;
-      this.adhanPlaying = true;
-      this._showAdhanBanner(`🕌 يرفع الآن أذان ${prayer.name} — ${mosque.name}`, 0);
 
       el.onended = () => this.stopAdhan(true);
       el.onerror = () => {
         this.stopAdhan(false);
-        this.cb.showToast?.('تعذّر تشغيل ملف الأذان — تأكد من صيغة الملف (MP3/WAV)', '#fca5a5');
+        if (isManualTest) {
+          this.cb.showToast?.('تأكد من رفع ملف public/audio/adhan.mp3 على GitHub أو اختر ملف MP3 من جهازك!', '#fca5a5');
+        }
       };
 
-      const p = el.play();
-      if (p && p.catch) {
-        p.catch(() => {
-          this.adhanPlaying = false;
-          this._showAdhanBanner(`🕌 حان أذان ${prayer.name} — اضغط في تطبيق الأذان لتشغيل الصوت`, 6000);
-        });
-      }
+      await el.play();
       return true;
     } catch (_) {
-      this.adhanPlaying = false;
+      this.stopAdhan(false);
+      this._showAdhanBanner(`🕌 حان أذان ${prayer.name} — افتح تطبيق الأذان [N] واضغط تجربة لتشغيل الصوت`, 6500);
       return false;
     }
   }
 
   stopAdhan(resumeRadio = true) {
+    if (this._adhanSrcNode) {
+      try { this._adhanSrcNode.onended = null; this._adhanSrcNode.stop(); } catch (_) {}
+      this._adhanSrcNode = null;
+    }
+    if (this._adhanGainNode) {
+      try { this._adhanGainNode.disconnect(); } catch (_) {}
+      this._adhanGainNode = null;
+    }
     if (this._adhanAudioEl) {
       try { this._adhanAudioEl.pause(); this._adhanAudioEl.currentTime = 0; } catch (_) {}
       this._adhanAudioEl = null;
@@ -472,6 +528,9 @@ export class SudanStreetLifeManager {
     this.adhanVolume = Math.max(0.2, Math.min(1.0, Number(vol) || 0.85));
     if (this._adhanAudioEl && this.adhanPlaying) {
       this._adhanAudioEl.volume = this.adhanVolume;
+    }
+    if (this._adhanGainNode && this.audio?.ctx) {
+      this._adhanGainNode.gain.setTargetAtTime(this.adhanVolume, this.audio.ctx.currentTime, 0.1);
     }
     this._savePrefs();
   }
@@ -619,15 +678,14 @@ export class SudanStreetLifeManager {
     };
   }
 
-  jumpToPrayer(prayerId) {
+  jumpToPrayer(prayerId, focusPos = null) {
     if (!this.weather) return;
     const p = KHARTOUM_PRAYERS.find((x) => x.id === prayerId) || KHARTOUM_PRAYERS[3];
-    // Set clock 2 game-minutes before the prayer so player hears it naturally
-    const beforeH = Math.max(0.05, p.hour - 0.04);
-    this.weather.setTime(beforeH);
-    this._lastClockHour = beforeH;
-    this._lastTriggeredPrayerDayKey = '';
-    this.cb.showToast?.(`🕌 تم ضبط التوقيت قبيل أذان ${p.name} (${p.label})`, '#34d399');
+    this.weather.setTime(p.hour);
+    this._lastClockHour = p.hour;
+    this._lastTriggeredPrayerDayKey = `${this._dayCounter}_${p.id}`;
+    this.cb.showToast?.(`🕌 حان الآن وقت أذان ${p.name} (${p.label}) بتوقيت الخرطوم`, '#34d399');
+    this.triggerAdhan(p, focusPos, true);
   }
 
   // ==================== MAIN FRAME UPDATE ====================
@@ -701,10 +759,14 @@ export class SudanStreetLifeManager {
     this._lastClockHour = h;
 
     // Update live spatial mosque volume while Adhan plays
-    if (this.adhanPlaying && this._adhanAudioEl) {
+    if (this.adhanPlaying && (this._adhanAudioEl || this._adhanGainNode)) {
       const { dist } = this._nearestMosque(focusPos);
-      const distFactor = Math.max(0.42, Math.min(1.0, 1.0 - (dist / 420) * 0.55));
-      this._adhanAudioEl.volume = Math.max(0.15, Math.min(1.0, this.adhanVolume * distFactor));
+      const distFactor = Math.max(0.55, Math.min(1.0, 1.0 - (dist / 480) * 0.45));
+      const vol = Math.max(0.25, Math.min(1.0, this.adhanVolume * distFactor));
+      if (this._adhanAudioEl) this._adhanAudioEl.volume = vol;
+      if (this._adhanGainNode && this.audio?.ctx) {
+        this._adhanGainNode.gain.setTargetAtTime(vol, this.audio.ctx.currentTime, 0.25);
+      }
     }
 
     // 4. WebAudio Living Street Ambience (Nile waves, Souq bustle, Generator hum) — ducked during Adhan

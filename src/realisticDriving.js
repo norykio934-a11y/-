@@ -1,44 +1,58 @@
 import * as THREE from 'three';
+import { makeArabicSignTexture } from './khartoumRealism.js';
 
-// ==================== V69: KHARTOUM REALISTIC DRIVING PACK ====================
-// 1. 4 Interactive Drive-In Khartoum Fuel & Service Stations (Bashair, Nile, Souq Al-Arabi, Omdurman)
-// 2. Fuel Consumption, Engine Damage & Black Hood Smoke Controller
-// 3. Speed Bump High-Speed Impact Feedback + Bankak Transaction Logging
+// ==================== V71: PROFESSIONAL KHARTOUM FUEL STATIONS & REALISTIC DRIVING ====================
+// 5 Dedicated Drive-In Forecourts (100% strictly inside playable land & physics zones — ZERO invisible walls!)
+// Every station has: concrete forecourt apron, drive-in & drive-out lanes, 4-pillar canopy, Arabic signboard,
+// 2 fuel pump dispensers, rear mini-market booth, and glowing service bay!
 
 export const KHARTOUM_FUEL_STATIONS = [
   {
     id: 'st_bashair',
-    name: 'طلمبة بشائر — الجريف شرق / أم دوم',
-    x: 202, z: 86, rotY: Math.PI / 2,
-    hasExistingCanopy: true,
-    accentHex: 0xdc2626
+    name: 'طلمبة بشائر — حي النصر / أم دوم',
+    sub: 'بنزين • جاز • صيانة سريعة • دفع بنكك',
+    x: 206, z: 86, rotY: Math.PI / 2,   // Faces East directly onto Share'a 105 (x=220..236)
+    apronW: 26, apronD: 22,
+    accentHex: 0xdc2626, signBg: '#991b1b'
   },
   {
     id: 'st_nile',
-    name: 'طلمبة النيل — شارع النيل',
-    x: -14, z: -18, rotY: Math.PI / 2,
-    hasExistingCanopy: false,
-    accentHex: 0x0284c7
+    name: 'طلمبة النيل والوسط — شارع النيل',
+    sub: 'مدخل من شارع النيل والسوق العربي 24 ساعة',
+    x: 18, z: -37, rotY: -Math.PI / 2,  // Open block connecting Nile St (x=8) <-> Souq St (x=28)!
+    apronW: 20, apronD: 20,
+    accentHex: 0x0284c7, signBg: '#0c4a6e'
   },
   {
-    id: 'st_souq',
-    name: 'طلمبة السوق العربي — وسط الخرطوم',
-    x: 49, z: -116, rotY: -Math.PI / 2,
-    hasExistingCanopy: false,
-    accentHex: 0xd97706
+    id: 'st_airport',
+    name: 'طلمبة المطار — جنوب الخرطوم',
+    sub: 'بنزين ممتاز • نيترو • خدمة 24 ساعة',
+    x: 40, z: 186, rotY: 0,             // Faces South directly onto Airport Blvd (z=196..216)
+    apronW: 24, apronD: 22,
+    accentHex: 0xd97706, signBg: '#92400e'
+  },
+  {
+    id: 'st_bahri',
+    name: 'طلمبة بحري — شارع المعونة',
+    sub: 'الخرطوم بحري • تفويل وصيانة فورية',
+    x: 223, z: -240, rotY: -Math.PI / 2, // Faces West directly onto Bahri Arterial (x=194..210)
+    apronW: 24, apronD: 22,
+    accentHex: 0x16a34a, signBg: '#14532d'
   },
   {
     id: 'st_omdurman',
-    name: 'طلمبة النيلين — أم درمان القديمة',
-    x: -238, z: -158, rotY: -Math.PI / 2,
-    hasExistingCanopy: false,
-    accentHex: 0x16a34a
+    name: 'طلمبة النيلين — أم درمان',
+    sub: 'الشارع الرئيسي • بنزين وصيانة مكنة',
+    x: -235, z: -244, rotY: -Math.PI / 2, // Faces West directly onto Omdurman Arterial (x=-262..-246)
+    apronW: 22, apronD: 22,
+    accentHex: 0x15803d, signBg: '#064e3b'
   }
 ];
 
 export class RealisticDrivingManager {
-  constructor(scene, { vehicles, vfx, audio, sudanWorld, callbacks = {} }) {
+  constructor(scene, { physics, vehicles, vfx, audio, sudanWorld, callbacks = {} }) {
     this.scene = scene;
+    this.physics = physics;
     this.vehicles = vehicles;
     this.vfx = vfx;
     this.audio = audio;
@@ -63,17 +77,24 @@ export class RealisticDrivingManager {
   }
 
   _buildFuelStations() {
+    const concreteMat = new THREE.MeshLambertMaterial({
+      color: 0x525866, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1
+    });
+    const curbMat = new THREE.MeshLambertMaterial({ color: 0xfacc15 });
     const pillarMat = new THREE.MeshLambertMaterial({ color: 0xe2e8f0 });
-    const islandMat = new THREE.MeshLambertMaterial({ color: 0x475569 });
+    const islandMat = new THREE.MeshLambertMaterial({ color: 0x334155 });
     const pumpBodyMat = new THREE.MeshLambertMaterial({ color: 0xf8fafc });
+    const boothMat = new THREE.MeshLambertMaterial({ color: 0xf1f5f9 });
+    const glassMat = new THREE.MeshBasicMaterial({ color: 0xbae6fd });
     const screenMat = new THREE.MeshBasicMaterial({ color: 0x22c55e });
+    const underLightMat = new THREE.MeshBasicMaterial({ color: 0xfef9c3 });
 
-    const pillarGeo = new THREE.CylinderGeometry(0.22, 0.24, 4.8, 8);
-    const roofGeo = new THREE.BoxGeometry(9.2, 0.55, 11.2);
-    const islandGeo = new THREE.BoxGeometry(1.5, 0.24, 5.4);
-    const pumpGeo = new THREE.BoxGeometry(0.68, 1.55, 0.58);
-    const screenGeo = new THREE.BoxGeometry(0.71, 0.34, 0.38);
-    const padGeo = new THREE.RingGeometry(3.2, 3.8, 24);
+    const pillarGeo = new THREE.CylinderGeometry(0.24, 0.26, 4.9, 8);
+    const roofGeo = new THREE.BoxGeometry(11.6, 0.72, 10.4);
+    const islandGeo = new THREE.BoxGeometry(5.6, 0.26, 1.5);
+    const pumpGeo = new THREE.BoxGeometry(0.66, 1.6, 0.62);
+    const screenGeo = new THREE.BoxGeometry(0.42, 0.34, 0.66);
+    const padGeo = new THREE.RingGeometry(2.6, 3.2, 24);
     padGeo.rotateX(-Math.PI / 2);
 
     for (const s of KHARTOUM_FUEL_STATIONS) {
@@ -85,42 +106,86 @@ export class RealisticDrivingManager {
 
       const accentMat = new THREE.MeshLambertMaterial({ color: s.accentHex });
 
-      if (!s.hasExistingCanopy) {
-        const roof = new THREE.Mesh(roofGeo, accentMat);
-        roof.position.set(0, 4.95, 0);
-        const p1 = new THREE.Mesh(pillarGeo, pillarMat); p1.position.set(-3.4, 2.4, -3.8);
-        const p2 = new THREE.Mesh(pillarGeo, pillarMat); p2.position.set(3.4, 2.4, -3.8);
-        const p3 = new THREE.Mesh(pillarGeo, pillarMat); p3.position.set(-3.4, 2.4, 3.8);
-        const p4 = new THREE.Mesh(pillarGeo, pillarMat); p4.position.set(3.4, 2.4, 3.8);
-        g.add(roof, p1, p2, p3, p4);
-      }
+      // 1. Clean Dedicated Concrete Forecourt Apron (sits smoothly at y=0.024 above land, under road edge)
+      const apron = new THREE.Mesh(new THREE.PlaneGeometry(s.apronD, s.apronW), concreteMat);
+      apron.rotation.x = -Math.PI / 2;
+      apron.position.y = 0.024;
+      g.add(apron);
 
-      // Pump island + 2 fuel dispensers (placed slightly off-center so cars drive cleanly alongside!)
+      // Painted yellow entry/exit lane guide stripes on forecourt
+      const stripeGeo = new THREE.PlaneGeometry(0.28, s.apronW - 2);
+      const stL = new THREE.Mesh(stripeGeo, curbMat); stL.rotation.x = -Math.PI / 2; stL.position.set(-s.apronD * 0.46, 0.032, 0);
+      const stR = new THREE.Mesh(stripeGeo, curbMat); stR.rotation.x = -Math.PI / 2; stR.position.set( s.apronD * 0.46, 0.032, 0);
+      g.add(stL, stR);
+
+      // 2. Illuminated Overhead Canopy + 4 Pillars (placed around pump island at local Z = +1.0, leaving huge drive bay at Z = +5.2!)
+      const canopyZ = 0.4;
+      const roof = new THREE.Mesh(roofGeo, accentMat);
+      roof.position.set(0, 5.05, canopyZ);
+      const ceilingGlow = new THREE.Mesh(new THREE.PlaneGeometry(10.4, 9.0), underLightMat);
+      ceilingGlow.rotation.x = Math.PI / 2;
+      ceilingGlow.position.set(0, 4.66, canopyZ);
+
+      const p1 = new THREE.Mesh(pillarGeo, pillarMat); p1.position.set(-4.6, 2.45, canopyZ - 3.6);
+      const p2 = new THREE.Mesh(pillarGeo, pillarMat); p2.position.set( 4.6, 2.45, canopyZ - 3.6);
+      const p3 = new THREE.Mesh(pillarGeo, pillarMat); p3.position.set(-4.6, 2.45, canopyZ + 3.6);
+      const p4 = new THREE.Mesh(pillarGeo, pillarMat); p4.position.set( 4.6, 2.45, canopyZ + 3.6);
+
+      // Arabic Station Signboard facing the main road (+Z in local frame!)
+      const signTex = makeArabicSignTexture(s.name, s.sub, { bg: s.signBg, border: '#fde047', w: 512, h: 128 });
+      const sign = new THREE.Mesh(new THREE.PlaneGeometry(9.6, 1.9), new THREE.MeshBasicMaterial({ map: signTex, side: THREE.DoubleSide }));
+      sign.position.set(0, 5.25, canopyZ + 5.28);
+
+      // 3. Center Pump Island + 2 Fuel Dispensers (at local Z = canopyZ)
       const island = new THREE.Mesh(islandGeo, islandMat);
-      island.position.set(-2.6, 0.12, 0);
-      const pump1 = new THREE.Mesh(pumpGeo, pumpBodyMat); pump1.position.set(-2.6, 0.96, -1.4);
-      const cap1 = new THREE.Mesh(new THREE.BoxGeometry(0.74, 0.22, 0.62), accentMat); cap1.position.set(-2.6, 1.82, -1.4);
-      const scr1 = new THREE.Mesh(screenGeo, screenMat); scr1.position.set(-2.6, 1.32, -1.4);
+      island.position.set(0, 0.13, canopyZ);
+      const pump1 = new THREE.Mesh(pumpGeo, pumpBodyMat); pump1.position.set(-1.55, 1.0, canopyZ);
+      const cap1 = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.24, 0.68), accentMat); cap1.position.set(-1.55, 1.88, canopyZ);
+      const scr1 = new THREE.Mesh(screenGeo, screenMat); scr1.position.set(-1.55, 1.36, canopyZ);
 
-      const pump2 = new THREE.Mesh(pumpGeo, pumpBodyMat); pump2.position.set(-2.6, 0.96, 1.4);
-      const cap2 = new THREE.Mesh(new THREE.BoxGeometry(0.74, 0.22, 0.62), accentMat); cap2.position.set(-2.6, 1.82, 1.4);
-      const scr2 = new THREE.Mesh(screenGeo, screenMat); scr2.position.set(-2.6, 1.32, 1.4);
+      const pump2 = new THREE.Mesh(pumpGeo, pumpBodyMat); pump2.position.set(1.55, 1.0, canopyZ);
+      const cap2 = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.24, 0.68), accentMat); cap2.position.set(1.55, 1.88, canopyZ);
+      const scr2 = new THREE.Mesh(screenGeo, screenMat); scr2.position.set(1.55, 1.36, canopyZ);
 
-      // Drive-in glowing service bay ring
+      // 4. Rear Mini-Market & Cashier Booth (at local Z = -7.2, well behind the drive-through bay!)
+      const boothZ = -7.0;
+      const booth = new THREE.Mesh(new THREE.BoxGeometry(8.6, 3.3, 3.6), boothMat);
+      booth.position.set(0, 1.65, boothZ);
+      const boothTrim = new THREE.Mesh(new THREE.BoxGeometry(8.8, 0.48, 3.8), accentMat);
+      boothTrim.position.set(0, 3.45, boothZ);
+      const boothGlass = new THREE.Mesh(new THREE.PlaneGeometry(5.6, 1.55), glassMat);
+      boothGlass.position.set(0, 1.55, boothZ + 1.84);
+
+      // 5. Wide Glowing Green Drive-In Refuel Pad (at local Z = +4.4, right in front of the pumps!)
       const pad = new THREE.Mesh(padGeo, new THREE.MeshBasicMaterial({
-        color: 0x22c55e, transparent: true, opacity: 0.58, side: THREE.DoubleSide, depthWrite: false
+        color: 0x22c55e, transparent: true, opacity: 0.62, side: THREE.DoubleSide, depthWrite: false
       }));
-      pad.position.set(1.6, 0.08, 0);
+      pad.position.set(0, 0.055, 4.4);
 
-      g.add(island, pump1, cap1, scr1, pump2, cap2, scr2, pad);
+      g.add(roof, ceilingGlow, p1, p2, p3, p4, sign, island, pump1, cap1, scr1, pump2, cap2, scr2, booth, boothTrim, boothGlass, pad);
       g.traverse((o) => { o.userData.noMerge = true; o.userData.neverCull = true; });
       this.root.add(g);
+
+      // Register compact physics colliders ONLY for the rear booth (never blocking the wide drive-in lanes!)
+      if (this.physics?.addBox) {
+        const cosR = Math.cos(s.rotY);
+        const sinR = Math.sin(s.rotY);
+        const bwX = s.x + sinR * boothZ;
+        const bwZ = s.z + cosR * boothZ;
+        const rot90 = Math.abs(sinR) > 0.5;
+        this.physics.addBox(bwX, bwZ, rot90 ? 3.8 : 8.8, rot90 ? 8.8 : 3.8);
+      }
+
+      // Compute world center of the drive-in service bay for smooth detection
+      const bayX = s.x + Math.sin(s.rotY) * 3.8;
+      const bayZ = s.z + Math.cos(s.rotY) * 3.8;
 
       this.stations.push({
         ...s,
         mesh: g,
         pad,
-        pos: new THREE.Vector3(s.x, 0, s.z)
+        pos: new THREE.Vector3(bayX, 0, bayZ),
+        centerPos: new THREE.Vector3(s.x, 0, s.z)
       });
     }
   }
@@ -135,20 +200,19 @@ export class RealisticDrivingManager {
     return { fuelNeed: Math.round(fuelNeed), hpNeed: Math.round(hpNeed), cost };
   }
 
-  findNearbyStation(pos, maxDist = 13.5) {
+  findNearbyStation(pos, maxDist = 14.0) {
     if (!pos) return null;
     for (let i = 0; i < this.stations.length; i++) {
       const s = this.stations[i];
-      if (Math.hypot(pos.x - s.pos.x, pos.z - s.pos.z) <= maxDist) return s;
+      if (Math.hypot(pos.x - s.centerPos.x, pos.z - s.centerPos.z) <= maxDist) return s;
     }
     return null;
   }
 
-  // On-foot interaction prompt when walking near a fuel station with a vehicle nearby
   findNearbyFootAction(playerPos) {
-    const st = this.findNearbyStation(playerPos, 8.5);
+    const st = this.findNearbyStation(playerPos, 11.5);
     if (!st) return null;
-    const targetVeh = this.vehicles?.lastDrivenVehicle || this.vehicles?.findNearest?.(playerPos, 18);
+    const targetVeh = this.vehicles?.lastDrivenVehicle || this.vehicles?.findNearest?.(playerPos, 20);
     if (!targetVeh) return null;
     const q = this.getServiceQuote(targetVeh);
     if (q.cost <= 0) {
@@ -176,7 +240,6 @@ export class RealisticDrivingManager {
 
     const bal = this.cb.getCash ? this.cb.getCash() : 0;
     if (bal < q.cost) {
-      // Never soft-lock a broke driver: grant emergency 35% fuel & 40% engine patch!
       v.fuel = Math.max(v.fuel ?? 0, 35);
       v.engineHp = Math.max(v.engineHp ?? 0, 45);
       this.audio?.play('perk_drink', { volume: 0.8 });
@@ -196,15 +259,10 @@ export class RealisticDrivingManager {
   }
 
   onSpeedBumpHit(kmh, veh) {
-    if (!veh || kmh < 46) return;
-    const severity = Math.min(1.0, (kmh - 42) / 55);
-    this.cb.triggerShake?.(0.03 + severity * 0.045);
-    const dmg = Math.round(1.5 + severity * 4.5);
-    veh.engineHp = Math.max(5, (veh.engineHp ?? 100) - dmg);
-    if (this._bumpWarnCd <= 0) {
-      this._bumpWarnCd = 12;
-      this.cb.showToast?.(`⚠️ مطب قوي بسرعة ${kmh} كم/س! خفف قبل المطبات للحفاظ على المكنة`, '#fbbf24');
-    }
+    // V72: Purely realistic suspension bounce & camera feel — ZERO engine damage & ZERO money deducted!
+    if (!veh || kmh < 42) return;
+    const severity = Math.min(1.0, (kmh - 40) / 60);
+    this.cb.triggerShake?.(0.018 + severity * 0.025);
   }
 
   update(dt, elapsed, activeVeh) {
@@ -216,7 +274,6 @@ export class RealisticDrivingManager {
       this.stations[i].pad.rotation.z = elapsed * 0.6;
     }
 
-    // Spawn hood smoke on any damaged nearby/active vehicle
     if (activeVeh && this.vfx?.spawnHoodSmoke) {
       const hp = activeVeh.engineHp ?? 100;
       if (hp < 58) {
@@ -234,9 +291,8 @@ export class RealisticDrivingManager {
       }
     }
 
-    // Drive-in fuel station proximity + low fuel / damaged engine warnings
     if (activeVeh) {
-      this.nearbyStation = this.findNearbyStation(activeVeh.mesh.position, 13.5);
+      this.nearbyStation = this.findNearbyStation(activeVeh.mesh.position, 14.5);
       const fuel = activeVeh.fuel ?? 100;
       const hp = activeVeh.engineHp ?? 100;
 
@@ -256,7 +312,6 @@ export class RealisticDrivingManager {
       this.nearbyStation = null;
     }
 
-    // Update Drive-In Fuel/Repair buttons in Vehicle HUD & Cockpit Mini-Bar
     const btn1 = document.getElementById('btn-car-fuel');
     const btn2 = document.getElementById('cb-fuel');
     if (this.nearbyStation && activeVeh) {

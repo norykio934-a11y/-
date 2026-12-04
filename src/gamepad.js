@@ -18,8 +18,8 @@ export const ACTION_DEFS = [
   { key: 'centerCam',  label: 'تصفير النظر للأمام',    gtaHint: 'R3 (ضغط العصا يمين)', wizard: false },
   { key: 'grenade',    label: 'رمي قنبلة',             gtaHint: 'سهم يسار',         wizard: false },
   { key: 'flashlight', label: 'تشغيل/إطفاء الكشاف',    gtaHint: 'سهم يمين',         wizard: false },
-  { key: 'heal',       label: 'استخدام الإسعاف',       gtaHint: 'سهم أعلى',         wizard: false },
-  { key: 'timeshift',  label: 'شِقّ الزمن (كوش)',      gtaHint: 'سهم أسفل',         wizard: false },
+  { key: 'heal',       label: 'تلفون الخرطوم / إسعاف', gtaHint: 'سهم أعلى ↑',       wizard: false },
+  { key: 'timeshift',  label: 'شِقّ الزمن (كوش)',      gtaHint: 'سهم أسفل ↓',       wizard: false },
   { key: 'camToggle',  label: 'تبديل المنظور 1st/3rd', gtaHint: 'Select / Share',     wizard: false }
 ];
 
@@ -514,6 +514,9 @@ export class GamepadManager {
       interact: jp('interact'),
       swapWeapon: jp('swapWeapon'),
       dash: jp('dash'),
+      nitroHeld: held.dash,
+      l1Held: l1Raw,
+      touchpad: this.activeProfileKey === 'standard' && rawBtn(17) && !this.prevButtons[17],
       crouch: jp('crouch'),
       centerCam: jp('centerCam'),
       grenade: jp('grenade'),

@@ -25,7 +25,8 @@ export class EchoPhone {
     getRadioState,
     onAddRadioTracks,
     onNextRadioStation,
-    onNextRadioTrack
+    onNextRadioTrack,
+    onOpenCamera
   } = {}) {
     this.callbacks = {
       onOpenChange,
@@ -53,7 +54,8 @@ export class EchoPhone {
       getRadioState,
       onAddRadioTracks,
       onNextRadioStation,
-      onNextRadioTrack
+      onNextRadioTrack,
+      onOpenCamera
     };
 
     this.isOpen = false;
@@ -210,6 +212,11 @@ export class EchoPhone {
         border-color: rgba(251, 191, 36, 0.52);
       }
       .ep-app-btn:hover { background: rgba(51, 65, 85, 0.95); border-color: #f59e0b; }
+      .ep-pad-focus {
+        outline: 2.5px solid #fde047 !important;
+        box-shadow: 0 0 14px rgba(250, 204, 21, 0.72) !important;
+        transform: scale(1.03);
+      }
       .ep-app-btn .ico { font-size: 19px; line-height: 1; }
 
       .ep-card {
@@ -326,7 +333,9 @@ export class EchoPhone {
 
     this.triggerBtn = document.createElement('button');
     this.triggerBtn.id = 'echo-phone-trigger';
-    this.triggerBtn.innerHTML = '📱 التلفون <span class="ep-key-hint">[N]</span>';
+    this.triggerBtn.innerHTML = '📱 التلفون <span class="ep-key-hint">[N / ↑]</span>';
+    this._padFocusIdx = 0;
+    this._padStickCd = 0;
     this.triggerBtn.onclick = () => this.toggle();
     document.body.appendChild(this.triggerBtn);
 
@@ -351,8 +360,8 @@ export class EchoPhone {
       </div>
       <div class="ep-screen" id="ep-screen"></div>
       <div class="ep-nav">
-        <button id="ep-btn-home">الرئيسية</button>
-        <button id="ep-btn-close">إغلاق <span class="ep-key-hint">[ESC]</span></button>
+        <button id="ep-btn-home">الرئيسية [○]</button>
+        <button id="ep-btn-close">إغلاق <span class="ep-key-hint">[ESC / △]</span></button>
       </div>
     `;
     document.body.appendChild(this.shell);
@@ -420,8 +429,74 @@ export class EchoPhone {
     this.shell.classList.toggle('glitch', this.isOpen && level > 0.78);
   }
 
+  _syncPadFocus() {
+    if (!this.screenEl) return [];
+    const btns = Array.from(this.screenEl.querySelectorAll('button')).filter((b) => b.offsetParent !== null && !b.disabled);
+    btns.forEach((b) => b.classList.remove('ep-pad-focus'));
+    if (!btns.length) return btns;
+    this._padFocusIdx = ((this._padFocusIdx % btns.length) + btns.length) % btns.length;
+    const cur = btns[this._padFocusIdx];
+    cur.classList.add('ep-pad-focus');
+    try { cur.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } catch (_) {}
+    return btns;
+  }
+
+  handleGamepad(pad, dt = 0.016) {
+    if (!this.isOpen || !pad) return false;
+    if (this._padStickCd > 0) this._padStickCd -= dt;
+
+    if (pad.interact) {
+      this.toggle(false);
+      return true;
+    }
+    if (pad.back) {
+      if (this.currentApp !== 'home') this.openApp('home');
+      else this.toggle(false);
+      return true;
+    }
+
+    const btns = Array.from(this.screenEl.querySelectorAll('button')).filter((b) => b.offsetParent !== null && !b.disabled);
+    if (!btns.length) return true;
+
+    const cols = this.currentApp === 'home' || this.currentApp === 'dialer' ? 3 : 1;
+    let moved = false;
+    const stickUp = this._padStickCd <= 0 && pad.moveY < -0.58;
+    const stickDown = this._padStickCd <= 0 && pad.moveY > 0.58;
+    const stickLeft = this._padStickCd <= 0 && pad.moveX < -0.58;
+    const stickRight = this._padStickCd <= 0 && pad.moveX > 0.58;
+
+    if (pad.dpadRight || stickRight) {
+      // RTL grid: right moves backward visually or +1
+      this._padFocusIdx = (this._padFocusIdx - 1 + btns.length) % btns.length;
+      moved = true;
+    } else if (pad.dpadLeft || stickLeft) {
+      this._padFocusIdx = (this._padFocusIdx + 1) % btns.length;
+      moved = true;
+    } else if (pad.dpadDown || stickDown) {
+      this._padFocusIdx = (this._padFocusIdx + cols) % btns.length;
+      moved = true;
+    } else if (pad.dpadUp || stickUp) {
+      this._padFocusIdx = (this._padFocusIdx - cols + btns.length) % btns.length;
+      moved = true;
+    }
+
+    if (moved) {
+      this._padStickCd = 0.18;
+      this._syncPadFocus();
+    } else if (!this.screenEl.querySelector('.ep-pad-focus')) {
+      this._syncPadFocus();
+    }
+
+    if (pad.confirm) {
+      const target = btns[this._padFocusIdx];
+      if (target) target.click();
+    }
+    return true;
+  }
+
   openApp(app) {
     this.currentApp = app;
+    this._padFocusIdx = 0;
     const sw = this.callbacks.getSudanState ? this.callbacks.getSudanState() : null;
 
     if (app === 'home') {
@@ -437,6 +512,7 @@ export class EchoPhone {
           <button class="ep-app-btn featured" data-app="tirhal"><span class="ico">🚕</span>ترحال</button>
           <button class="ep-app-btn featured" data-app="bankak"><span class="ico">💳</span>بنكك</button>
           <button class="ep-app-btn featured" data-app="roles"><span class="ico">🎭</span>أدوار RP</button>
+          <button class="ep-app-btn featured" data-app="camera"><span class="ico">📷</span>كاميرا</button>
           <button class="ep-app-btn" data-app="rides"><span class="ico">🚗</span>طلب عربية</button>
           <button class="ep-app-btn" data-app="messages"><span class="ico">💬</span>الرسائل (${this.messages.length})</button>
           <button class="ep-app-btn" data-app="radio"><span class="ico">📻</span>راديو سلمى</button>
@@ -452,6 +528,9 @@ export class EchoPhone {
             this.flashlightOn = !this.flashlightOn;
             this.callbacks.onToggleFlashlight?.(this.flashlightOn);
             this.openApp('home');
+          } else if (target === 'camera') {
+            this.toggle(false);
+            this.callbacks.onOpenCamera?.();
           } else {
             this.openApp(target);
           }

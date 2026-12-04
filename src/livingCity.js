@@ -316,15 +316,23 @@ export class LivingCityManager {
     }
   }
 
-  update(dt, elapsed, focusPos, isNight, activeVehicle, safeHouse) {
-    // 1. Update Extra Sidewalk Pedestrians (Daytime Only, Distance Culled!)
+  update(dt, elapsed, focusPos, isNight, activeVehicle, safeHouse, rhythm = null) {
+    const isSiesta = !!(rhythm && rhythm.isSiesta);
+    const adhanNow = !!(rhythm && rhythm.adhanPlaying);
+    // 1. Update Extra Sidewalk Pedestrians (V72 Khartoum Daily Rhythm: Siesta quietness & Adhan respect!)
     for (let i = 0; i < this.peds.length; i++) {
       const p = this.peds[i];
       const dSq = (focusPos.x - p.root.position.x) ** 2 + (focusPos.z - p.root.position.z) ** 2;
-      const vis = !isNight && dSq < (this.isMobile ? 160 * 160 : 260 * 260);
+      const shelterMidday = isSiesta && (i % 2 === 1);
+      const vis = !isNight && !shelterMidday && dSq < (this.isMobile ? 85 * 85 : 220 * 220);
       p.root.visible = vis;
       if (!vis) continue;
+      if (adhanNow) {
+        p.root.position.y = 0;
+        continue;
+      }
 
+      const spdScale = isSiesta ? 0.68 : 1.0;
       const tx = p.to2 ? p.x2 : p.x1;
       const tz = p.to2 ? p.z2 : p.z1;
       const dx = tx - p.root.position.x;
@@ -333,10 +341,10 @@ export class LivingCityManager {
       if (dist < 1.0) {
         p.to2 = !p.to2;
       } else {
-        p.root.position.x += (dx / dist) * p.speed * dt;
-        p.root.position.z += (dz / dist) * p.speed * dt;
+        p.root.position.x += (dx / dist) * p.speed * spdScale * dt;
+        p.root.position.z += (dz / dist) * p.speed * spdScale * dt;
         p.root.rotation.y = Math.atan2(dx, dz);
-        p.phase += dt * 7.5;
+        p.phase += dt * 7.5 * spdScale;
         p.root.position.y = Math.abs(Math.sin(p.phase)) * 0.06;
       }
     }
@@ -344,7 +352,7 @@ export class LivingCityManager {
     // 2. LOD Cull Bus Stations
     if (elapsed - this._lastLodTick > 0.3) {
       this._lastLodTick = elapsed;
-      const mult = this.isMobile ? 0.9 : 1.5;
+      const mult = this.isMobile ? 0.55 : 1.35;
       for (let i = 0; i < this.busStationGroups.length; i++) {
         const b = this.busStationGroups[i];
         const r = b.radius * mult;
@@ -363,13 +371,7 @@ export class LivingCityManager {
       cp.glowL.visible = blink;
       cp.glowR.visible = !blink;
 
-      if (cp.cd <= 0 && Math.hypot(focusPos.x - cp.x, focusPos.z - cp.z) < 8.0) {
-        const kmh = activeVehicle ? Math.round(Math.abs(activeVehicle.speed) * 4.2) : 0;
-        if (kmh >= 38 || !activeVehicle) {
-          cp.cd = 40;
-          this.raisePursuit(1, `اخترقت ${cp.name}!`);
-        }
-      }
+      // V72: Night checkpoints are purely atmospheric props — zero annoying automatic police pursuits!
     }
 
     // 4. Active Pursuit Hunter Spawning & Escape Logic

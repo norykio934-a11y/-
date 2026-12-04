@@ -27,9 +27,9 @@ export class WeatherSystem {
     this.audio = audio;
     this.onWeatherChange = onWeatherChange;
 
-    // Real 24-Hour Khartoum Day/Night Clock (Starts at 15:30 Golden Afternoon!)
+    // Real 24-Hour Khartoum Day/Night Clock (V73: Relaxed 2x Longer Day — 24h ≈ 28 real minutes!)
     this.timeHours = 15.5;
-    this.hoursPerRealMinute = 1.65;
+    this.hoursPerRealMinute = 0.85;
     this.timeFrozenAtNight = false;
 
     this.mode = 'clear'; // 'clear' | 'haboob' | 'storm' | 'apocalypse'

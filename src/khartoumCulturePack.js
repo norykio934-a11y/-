@@ -343,6 +343,18 @@ export class KhartoumCulturePack {
     return false;
   }
 
+  handleGamepad(pad) {
+    if (!this.davori.active || !pad) return false;
+    if (pad.back) { this.stopDavori(); return true; }
+    if (pad.dpadLeft || pad.moveX < -0.55) this.setDavoriAim(-1);
+    else if (pad.dpadRight || pad.moveX > 0.55) this.setDavoriAim(1);
+    else if (pad.dpadUp || pad.dpadDown) this.setDavoriAim(0);
+    if (pad.confirm || pad.jump || pad.fire) {
+      this.shootPenalty();
+    }
+    return true;
+  }
+
   // ==================== 2. 3D TRAFFIC LIGHTS & SPEED RADARS ====================
   _buildTrafficLights() {
     const poleMat = new THREE.MeshLambertMaterial({ color: 0x334155 });
@@ -421,27 +433,12 @@ export class KhartoumCulturePack {
     }
   }
 
-  _issueTrafficFine(reason, amount, placeName) {
-    // Police RP officers are exempt from traffic fines!
-    if (this.sudanWorld && this.sudanWorld.role === 'police') {
-      this._fineCooldown = 14;
-      this.cb.showToast?.(`🚓 ${placeName}: إعفاء رسمي لدورية شرطة المرور!`, '#60a5fa');
-      return;
-    }
-
-    this._fineCooldown = 20;
+  _issueTrafficFine(reason, _amount, placeName) {
+    // V72: ZERO cash fines & ZERO annoying police tickets — cool speed camera flash readout only!
+    this._fineCooldown = 18;
     this._triggerCameraFlash();
-    this.audio?.play('radio_beep', { volume: 0.85, rate: 1.35 });
-
-    const bal = this.cb.getCash ? this.cb.getCash() : 0;
-    const paid = Math.min(bal, amount);
-    if (paid > 0) this.cb.spendCash?.(paid);
-    this.sudanWorld?.logTransaction?.(`مخالفة مرور (${reason})`, -paid);
-    this.echoPhone?.pushMessage(
-      'إدارة مرور الخرطوم 🚦',
-      `تم تسجيل ${reason} عند ${placeName}. تم خصم ${paid} CP عبر بنكك. التزم بالسرعة والإشارات!`
-    );
-    this.cb.showToast?.(`📸 فلاش رادار! ${reason} عند ${placeName} (-${paid} CP بنكك)`, '#f87171');
+    this.audio?.play('radio_beep', { volume: 0.45, rate: 1.35 });
+    this.cb.showToast?.(`📸 ${placeName}: ${reason} (تسجيل سرعة بدون خصم قروش)`, '#bae6fd');
   }
 
   // ==================== INTERACTIONS ====================
@@ -552,14 +549,7 @@ export class KhartoumCulturePack {
         tl.grnMat.color.setHex(st === 'green' ? 0x22c55e : 0x052e16);
       }
 
-      // Check Red Light Violation while driving!
-      if (activeVeh && st === 'red' && kmh > 38 && this._fineCooldown <= 0) {
-        const dx = Math.abs(activeVeh.mesh.position.x - tl.checkX);
-        const dz = Math.abs(activeVeh.mesh.position.z - tl.checkZ);
-        if (dx < 8.5 && dz < 3.0) {
-          this._issueTrafficFine('قطع إشارة حمراء', 75, tl.name);
-        }
-      }
+      // V72: Traffic lights glow realistically without deducting any fines!
     }
 
     // 3. Check Speed Radar Cameras while driving!

@@ -431,7 +431,7 @@ export class VehicleManager {
     ctx.fillText(label, cx, cy + r - 14);
   }
 
-  _renderDashCanvas(kmh, rpmRatio, gearStr, turboOn) {
+  _renderDashCanvas(kmh, rpmRatio, gearStr, turboOn, sigL = false, sigR = false) {
     const ctx = this._dashCtx;
     const W = 320, H = 112;
     ctx.fillStyle = '#05080f';
@@ -463,6 +463,13 @@ export class VehicleManager {
     ctx.fillStyle = turboOn ? '#38bdf8' : '#4ade80';
     ctx.font = 'bold 10px monospace';
     ctx.fillText(turboOn ? 'TURBO' : '4x4', 160, 91);
+
+    // V72: Glowing Green Turn Signal Indicators on Cockpit Dash!
+    ctx.font = '900 15px sans-serif';
+    ctx.fillStyle = sigL ? '#22c55e' : '#1e293b';
+    ctx.fillText('◀', 129, 24);
+    ctx.fillStyle = sigR ? '#22c55e' : '#1e293b';
+    ctx.fillText('▶', 191, 24);
 
     this._dashTex.needsUpdate = true;
   }
@@ -989,6 +996,7 @@ export class VehicleManager {
       nitroActive: false,
       fuel: 100,
       engineHp: 100,
+      dirt: 0,
       vy: 0,
       airTime: 0,
       isAirborne: false,
@@ -1395,7 +1403,7 @@ export class VehicleManager {
 
   updateVisibility(focusPos, tierOrMobile = false) {
     const tier = typeof tierOrMobile === 'string' ? tierOrMobile : (tierOrMobile ? 'mobile' : 'laptop_igpu');
-    const maxD = tier === 'mobile' ? 150 : (tier === 'laptop_igpu' ? 185 : 290);
+    const maxD = tier === 'mobile' ? 95 : (tier === 'laptop_igpu' ? 165 : 290);
     const maxSq = maxD * maxD;
     const intSq = (tier === 'mobile' ? 32 : 44) ** 2;
     for (let i = 0; i < this.vehicles.length; i++) {
@@ -2085,7 +2093,8 @@ export class VehicleManager {
       this._lastDashDraw = nowMs;
       const gearStr = v.speed < -0.3 ? 'R' : (kmh < 2 ? 'P' : String(Math.min(5, 1 + Math.floor(spdRatio * 4.6))));
       const gearRpm = v.speed < 0.2 ? 0.14 : (0.28 + ((spdRatio * 4.6) % 1) * 0.72);
-      this._renderDashCanvas(kmh, Math.min(1, gearRpm + throttle * 0.12), gearStr, !!v.tuning.turbo || v.kind === 'gt');
+      const sig = envState?.signals || { left: false, right: false };
+      this._renderDashCanvas(kmh, Math.min(1, gearRpm + throttle * 0.12), gearStr, !!v.tuning.turbo || v.kind === 'gt', !!sig.left, !!sig.right);
     }
 
     const driftAmt = v.isAirborne ? 0 : ((handbrake && spdRatio > 0.18)

@@ -75,7 +75,8 @@ export class KhartoumActionOverhaul {
     this.rampCooldown = 0;
     this._buildStuntRamps();
 
-    // --- 4. GTA 5-Star Wanted & Patrol Chase System ---
+    // --- 4. GTA Wanted System (V72: Disabled by default so patrols NEVER harass players!) ---
+    this.policeChaseEnabled = false;
     this.wantedLevel = 0; // 0..5
     this.heatPoints = 0;
     this.cooldownTimer = 0;
@@ -270,6 +271,7 @@ export class KhartoumActionOverhaul {
   }
 
   addHeat(points, reason = '') {
+    if (!this.policeChaseEnabled) return;
     this.heatPoints = Math.min(100, this.heatPoints + points);
     this.cooldownTimer = 0;
     const nextStars = Math.min(5, Math.max(this.wantedLevel, Math.ceil(this.heatPoints / 19)));
@@ -328,9 +330,7 @@ export class KhartoumActionOverhaul {
       const dPill = document.getElementById('drift-combo-pill');
       if (dPill) dPill.style.display = 'none';
     }
-    if (impactSpd > 14) {
-      this.addHeat(14, '');
-    }
+    // V72: Crashing does NOT summon annoying police patrols!
   }
 
   onStuntLanding(airTime, addCashFn, addXpFn) {
