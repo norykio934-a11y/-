@@ -1,4 +1,4 @@
-const CACHE_NAME = 'echoes-khartoum-v64-soldier';
+const CACHE_NAME = 'echoes-khartoum-v74-adhan-fix';
 const CORE_ASSETS = [
   '/',
   '/index.html',
@@ -40,7 +40,8 @@ self.addEventListener('fetch', (event) => {
       caches.match(event.request).then((cached) => {
         if (cached) return cached;
         return fetch(event.request).then((resp) => {
-          if (resp && resp.status === 200) {
+          const ct = (resp && resp.headers && resp.headers.get('content-type')) || '';
+          if (resp && resp.status === 200 && !ct.includes('text/html')) {
             const copy = resp.clone();
             caches.open(CACHE_NAME).then((c) => c.put(event.request, copy));
           }
