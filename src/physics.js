@@ -23,7 +23,7 @@ export class PhysicsWorld {
     this.zones = {
       nile:            { minX: -12.0,  maxX: 12.0,   minZ: -206.0, maxZ: 96.0 },
       university:      { minX: 4.0,    maxX: 56.0,   minZ: 30.0,   maxZ: 92.0 },
-      souq:            { minX: 4.0,    maxX: 52.5,   minZ: -122.0, maxZ: -50.0 },
+      souq:            { minX: 4.0,    maxX: 55.0,   minZ: -124.0, maxZ: -48.0 },
       museum:          { minX: 4.0,    maxX: 48.0,   minZ: -196.0, maxZ: -142.0 },
       mugran:          { minX: -56.0,  maxX: 16.0,   minZ: -268.0, maxZ: -194.0 },
       downtown_qasr:   { minX: 4.0,    maxX: 56.0,   minZ: -54.0,  maxZ: 22.0 },

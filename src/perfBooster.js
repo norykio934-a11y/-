@@ -1,4 +1,3 @@
-// src/perfBooster.js
 export class PerformanceBooster {
   constructor(renderer, scene) {
     this.renderer = renderer;
@@ -14,31 +13,27 @@ export class PerformanceBooster {
 
   applySmartGraphicsDefaults() {
     if (!this.renderer) return;
-    // سقف دقة العرض يمنع استنزاف كرت الشاشة على الشاشات عالية الكثافة
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.35));
 
-    // تخفيف الظلال عن الأضواء الثانوية وإبقاء ضوء الشمس الرئيسي فقط
     if (this.scene) {
       let mainLightFound = false;
       this.scene.traverse((obj) => {
         if (obj.isLight && obj.castShadow) {
           if (obj.isDirectionalLight && !mainLightFound) {
             mainLightFound = true;
-            obj.shadow.mapSize.set(1024, 1024);
+            if (obj.shadow && obj.shadow.mapSize) {
+              obj.shadow.mapSize.set(Math.min(obj.shadow.mapSize.x, 1024), Math.min(obj.shadow.mapSize.y, 1024));
+            }
           } else {
             obj.castShadow = false;
           }
-        }
-        // تعطيل تحديث المصفوفات التلقائي للمباني الثابتة
-        if (obj.isMesh && obj.userData.isStaticBuilding) {
-          obj.matrixAutoUpdate = false;
-          obj.updateMatrix();
         }
       });
     }
   }
 
   _createDebugOverlay() {
+    document.getElementById('echoes-perf-hud')?.remove();
     const el = document.createElement('div');
     el.id = 'echoes-perf-hud';
     el.style.cssText = `

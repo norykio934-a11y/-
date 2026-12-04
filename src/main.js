@@ -737,7 +737,7 @@ const state = {
   crouch: false,
   yaw: Math.PI / 2,
   pitch: 0,
-  thirdPerson: false,
+  thirdPerson: true,
   goldSkin: false,
   meleeCd: 0,
   attachments: loadGunsmith(),
@@ -1416,22 +1416,21 @@ const psCheats = new PlayStationCheatManager(gamepad, audio, {
     return null;
   }
 });
-// ==================== V63: ECHO PHONE, PC CONTROLS, SOUQ SAFETY & PERF ====================
-const perfBooster = new PerformanceBooster(renderer, scene);
 
-// إحداثيات السوق العربي الحقيقية (x=26, z=-50) من قطاع وسط الخرطوم
+// ==================== V64: ECHO PHONE, PC CONTROLS, SOUQ REVIVAL & PERF ====================
+const perfBooster = new PerformanceBooster(renderer, scene);
 const souqSystem = new SouqRevivalAndSafety(scene, {
-  souqCenter: new THREE.Vector3(26, 0, -50),
+  souqCenter: new THREE.Vector3(34, 0, -86),
   groundY: 0
 });
 
 const CHEAT_DIAL_MAP = {
-  '999': 'full_vital',       // صحة ودرع 100% + 2500 CP
-  '777': 'god_mode',         // عدم الموت
-  '555': 'full_arsenal',     // كل الأسلحة الذهبية
-  '111': 'spawn_gt',         // سيارة GT
-  '222': 'spawn_cruiser',    // لاندكروزر V8
-  '333': 'spawn_box_raksha'  // بوكس هايلوكس / ركشة
+  '999': 'full_vital',
+  '777': 'god_mode',
+  '555': 'full_arsenal',
+  '111': 'spawn_gt',
+  '222': 'spawn_cruiser',
+  '333': 'spawn_box_raksha'
 };
 
 const echoPhone = new EchoPhone({
@@ -1459,18 +1458,20 @@ const echoPhone = new EchoPhone({
   },
   onCheatCode: (code) => {
     const cheatId = CHEAT_DIAL_MAP[code];
-    if (cheatId) {
-      psCheats.activate(cheatId);
-    } else {
-      showToast('الرقم غير مسجل في الشبكة (جرّب 999 أو 777 أو 555 أو 333)', '#f87171');
-    }
+    if (cheatId) psCheats.activate(cheatId);
+    else showToast('الرقم غير مسجل (جرّب 999 أو 777 أو 555 أو 333)', '#f87171');
   }
 });
 
 const pcControls = new PCControlsManager({
   canvas,
-  camera,
-  onRotateCamera: (dx, dy) => {
+  isTouchDevice: isTouch,
+  isGameplayActive: () => (
+    phase === 'play' && !gtaPauseOpen && !shopOpen && !noteOpen &&
+    !missionModalOpen && !mapModalOpen && !garageModalOpen &&
+    !padModalOpen && !storyDrama.decisionOpen && !state.sleeping
+  ),
+  onRotateCameraFallback: (dx, dy) => {
     if (vehicles.activeVehicle) {
       state.driveCamOffset = THREE.MathUtils.clamp(state.driveCamOffset - dx, -1.2, 1.2);
       return;
@@ -1478,27 +1479,15 @@ const pcControls = new PCControlsManager({
     state.yaw -= dx;
     state.pitch = Math.max(-1.28, Math.min(1.28, state.pitch - dy));
   },
-  onAimChange: (aiming) => {
-    mouseAds = aiming;
-    state.ads = aiming || touchAds;
-  },
-  onFireStart: () => {
-    if (!vehicles.activeVehicle && phase === 'play') {
-      mouseDown = true;
-      fireWeapon();
-    }
-  },
-  onFireEnd: () => {
-    mouseDown = false;
-  },
   onWeaponCycle: (dir) => {
     if (vehicles.activeVehicle || phase !== 'play') return;
-    const idx = wpnOrder.indexOf(state.weapon);
-    const nextIdx = (idx + dir + wpnOrder.length) % wpnOrder.length;
-    selectWeapon(wpnOrder[nextIdx]);
+    const owned = wpnOrder.filter((k) => weapons[k] && weapons[k].owned);
+    if (owned.length <= 1) return;
+    const idx = owned.indexOf(currentWpn.id);
+    const nextIdx = (idx + dir + owned.length) % owned.length;
+    selectWeapon(owned[nextIdx]);
+    showToast(currentWpn.name, '#e5c37e');
   },
-  onInteract: () => handleContextInteract(),
-  onReload: () => startReload(),
   onTogglePhone: (force) => echoPhone.toggle(force)
 });
 
@@ -3162,17 +3151,8 @@ function selectWeapon(id) {
   currentWpn = weapons[id];
   state.reloading = false;
   for (const k of wpnOrder) wpnMeshes[k].visible = (k === id);
- triggerEquip();
-  function selectWeapon(id) {
-  if (vehicles.activeVehicle || !weapons[id] || !weapons[id].owned) return;
-  currentWpn = weapons[id];
-  state.reloading = false;
-  for (const k of wpnOrder) wpnMeshes[k].visible = (k === id);
   playerAvatar.setWeapon(id);
   triggerEquip();
-  audio.playClick();
-  updateHUD();
-}
   audio.playClick();
   updateHUD();
 }
@@ -4847,6 +4827,11 @@ function startGame(mode = 'story', enableSplit = false) {
 
   phase = 'play';
   weaponRig.visible = !state.thirdPerson;
+  const _camBtn = document.getElementById('cam-hud-btn');
+  if (_camBtn) {
+    _camBtn.textContent = state.thirdPerson ? 'منظور 3rd' : '1st / 3rd';
+    _camBtn.classList.toggle('on-pill', state.thirdPerson);
+  }
   storyDrama.resetForMode(gameMode, state.mission);
 
   if (gameMode === 'freeroam') {
@@ -5251,7 +5236,7 @@ window.addEventListener('keyup', (e) => { keys[e.code] = false; });
 
 canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 canvas.addEventListener('mousedown', (e) => {
-  if (phase !== 'play' || storyDrama.decisionOpen || gtaPauseOpen || shopOpen || noteOpen || missionModalOpen || mapModalOpen || garageModalOpen || padModalOpen || state.sleeping || isTouch) return;
+  if (phase !== 'play' || echoPhone.isOpen || storyDrama.decisionOpen || gtaPauseOpen || shopOpen || noteOpen || missionModalOpen || mapModalOpen || garageModalOpen || padModalOpen || state.sleeping) return;
   if (document.pointerLockElement !== canvas) canvas.requestPointerLock?.();
   if (vehicles.activeVehicle) return;
   if (e.button === 0) { mouseDown = true; fireWeapon(); }
@@ -6020,10 +6005,23 @@ function animate(nowMs = performance.now()) {
     if (vehicles.activeVehicle || phase !== 'play') {
       weaponRig.visible = false;
       if (vehicles.activeVehicle) playerAvatar.root.visible = false;
-     pcControls.update(dt);
+    }
+    pcControls.update();
     souqSystem.update(dt, state.pos);
     perfBooster.update(state.pos);
     echoPhone.setVisible(phase === 'play' && !modalBlocking3D);
+    if (phase === 'play' && monsters && monsters.monsters) {
+      let minDistSq = 99999;
+      const fp = vehicles.activeVehicle ? vehicles.activeVehicle.mesh.position : state.pos;
+      for (let i = 0; i < monsters.monsters.length; i++) {
+        const m = monsters.monsters[i];
+        if (!m.dead && m.mesh) {
+          const dSq = m.mesh.position.distanceToSquared(fp);
+          if (dSq < minDistSq) minDistSq = dSq;
+        }
+      }
+      const danger = minDistSq < 1600 ? Math.max(0, Math.min(1, 1 - Math.sqrt(minDistSq) / 40)) : 0;
+      echoPhone.setDangerLevel(danger);
     }
     if (!modalBlocking3D) gfx.render();
   }
@@ -6053,9 +6051,6 @@ window.addEventListener('orientationchange', () => {
 if (window.visualViewport) {
   window.visualViewport.addEventListener('resize', handleViewportResize);
 }
-    pcControls.update(dt);
-    souqSystem.update(dt, state.pos);
-    perfBooster.update(state.pos);
 
 // WebGL Context Loss & Auto-Recovery (prevents black screens when switching apps on phones!)
 canvas.addEventListener('webglcontextlost', (e) => {

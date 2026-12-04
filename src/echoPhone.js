@@ -1,4 +1,3 @@
-// src/echoPhone.js
 export class EchoPhone {
   constructor({
     onOpenChange,
@@ -18,7 +17,7 @@ export class EchoPhone {
     };
 
     this.isOpen = false;
-    this._visible = false; // مخفي افتراضياً حتى يبدأ اللعب الفعلي
+    this._visible = false;
     this.currentApp = 'home';
     this.flashlightOn = false;
     this.radioOn = false;
@@ -225,7 +224,6 @@ export class EchoPhone {
         cursor: pointer;
       }
 
-      /* ضبط خاص لشاشات الموبايل بالوضع الأفقي ليظهر التلفون بالكامل بدون قص */
       @media (max-height: 500px) {
         #echo-phone-shell {
           width: min(335px, calc(100vw - 20px));

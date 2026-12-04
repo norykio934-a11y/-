@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 
-// وضعيات قتالية محسوبة رياضياً لهيكل QuickRigCharacter3 (بالمتر: +X يمين، +Y أعلى، -Z أمام)
+// Mathematically solved tactical combat stances for QuickRigCharacter3 (+X Right, +Y Up, -Z Forward)
 const STANCE_POSES = {
   rifle: {
     spineY: -0.34, lShY: -0.40,
@@ -29,7 +29,7 @@ const STANCE_POSES = {
   }
 };
 
-// إزاحة ودوران ومقاس كل سلاح بحيث تستقر قبضته تماماً داخل راحة اليد اليمنى
+// Grip offsets so every weapon's pistol grip sits squarely in the soldier's right hand
 const WEAPON_MOUNT_CFG = {
   akm:     { stance: 'rifle',    pos: [-0.01, 0.08, -0.13], rot: [0, 0, 0], scale: 1.05 },
   deagle:  { stance: 'pistol',   pos: [-0.01, 0.07, -0.03], rot: [0, 0, 0], scale: 1.05 },
@@ -46,6 +46,8 @@ export class PlayerAvatar {
     this.tex = tex;
     this.root = new THREE.Group();
     this.root.visible = false;
+    this.root.userData.noMerge = true;
+    this.root.userData.isDynamicEntity = true;
 
     this.jacketMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.72, metalness: 0.15 });
     const vestMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.56, metalness: 0.34 });
@@ -54,7 +56,7 @@ export class PlayerAvatar {
     const gloveMat = new THREE.MeshStandardMaterial({ color: 0x15171c, roughness: 0.8 });
     const trimMat = new THREE.MeshBasicMaterial({ color: 0xd4a853 });
 
-    // خامات الأسلحة للمنظور الثالث
+    // Third-person weapon materials
     this.gunMat = new THREE.MeshStandardMaterial({ map: tex?.gunMetal || null, color: 0xd8dce3, metalness: 0.86, roughness: 0.28 });
     this.steelMat = new THREE.MeshStandardMaterial({ color: 0x4b5563, metalness: 0.82, roughness: 0.32 });
     this.chromeMat = new THREE.MeshStandardMaterial({ color: 0xdbe4ee, metalness: 0.92, roughness: 0.18 });
@@ -64,7 +66,7 @@ export class PlayerAvatar {
     this.goldGlow = new THREE.MeshBasicMaterial({ color: 0xffc44d });
     this.cyanGlow = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
 
-    // 1) الجسم الاحتياطي البرمجي (يظهر فقط لحين اكتمال تحميل soldier.glb)
+    // Fallback procedural avatar (shown briefly only while soldier.glb streams in)
     this.bodyPivot = new THREE.Group();
     this.bodyPivot.position.y = 0.92;
     this.root.add(this.bodyPivot);
@@ -129,12 +131,11 @@ export class PlayerAvatar {
     this.legL = buildLeg(-0.14);
     this.legR = buildLeg(0.14);
 
-    // 2) بناء حزمة الأسلحة الواقعية للمنظور الثالث (جميع الأسلحة السبعة)
+    // Third-person weapon rack containing all 7 game weapons
     this.currentWeaponId = 'akm';
     this.weaponMount = new THREE.Group();
     this.weaponRack = this._buildThirdPersonWeapons();
     this.weaponMount.add(this.weaponRack.root);
-    // ربط مبدئي بيد الجسم الاحتياطي لحين تحميل الجندي
     this.weaponMount.position.set(-0.02, -0.30, -0.08);
     this.armR.elbow.add(this.weaponMount);
     this.setWeapon('akm');
@@ -147,7 +148,6 @@ export class PlayerAvatar {
     this.clips = {};
     this.activeAction = null;
 
-    // متغيرات هيكل الجندي ثلاثي الأبعاد (QuickRigCharacter3)
     this.customWrapper = null;
     this.bones = null;
     this._poseState = {
@@ -161,15 +161,15 @@ export class PlayerAvatar {
     this._tmpQ1 = new THREE.Quaternion();
     this._tmpQ2 = new THREE.Quaternion();
     this._tmpQ3 = new THREE.Quaternion();
+    this._tmpQ4 = new THREE.Quaternion();
     this._tmpE = new THREE.Euler(0, 0, 0, 'YXZ');
-    this._tmpV = new THREE.Vector3();
   }
 
   _buildThirdPersonWeapons() {
     const root = new THREE.Group();
     const byId = {};
 
-    // 1. AKM الخرطوم
+    // 1. AKM Khartoum
     {
       const g = new THREE.Group();
       const rec = new THREE.Mesh(new THREE.BoxGeometry(0.065, 0.085, 0.40), this.gunMat);
@@ -202,7 +202,7 @@ export class PlayerAvatar {
       byId.deagle = g; root.add(g);
     }
 
-    // 3. MP5 تكتيكي
+    // 3. MP5 Tactical SMG
     {
       const g = new THREE.Group();
       const rec = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.082, 0.34), this.gripMat);
@@ -220,7 +220,7 @@ export class PlayerAvatar {
       byId.mp5 = g; root.add(g);
     }
 
-    // 4. شوتقن المقرن M870
+    // 4. Shotgun Al-Mugran M870
     {
       const g = new THREE.Group();
       const rec = new THREE.Mesh(new THREE.BoxGeometry(0.078, 0.092, 0.36), this.gunMat);
@@ -238,7 +238,7 @@ export class PlayerAvatar {
       byId.shotgun = g; root.add(g);
     }
 
-    // 5. رشاش PKM الثقيل
+    // 5. PKM Heavy Machine Gun
     {
       const g = new THREE.Group();
       const rec = new THREE.Mesh(new THREE.BoxGeometry(0.086, 0.105, 0.50), this.gunMat);
@@ -256,7 +256,7 @@ export class PlayerAvatar {
       byId.pkm = g; root.add(g);
     }
 
-    // 6. قناصة كوش
+    // 6. Kushite Rail Sniper
     {
       const g = new THREE.Group();
       const rec = new THREE.Mesh(new THREE.BoxGeometry(0.076, 0.098, 0.46), this.gunMat);
@@ -277,7 +277,7 @@ export class PlayerAvatar {
       byId.sniper = g; root.add(g);
     }
 
-    // 7. قاذف صواريخ RPG-7
+    // 7. RPG-7 Launcher
     {
       const g = new THREE.Group();
       const tube = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.038, 1.05, 10), this.gunMat);
@@ -299,7 +299,12 @@ export class PlayerAvatar {
     }
 
     Object.values(byId).forEach((m) => {
-      m.traverse((c) => { if (c.isMesh) c.castShadow = true; });
+      m.traverse((c) => {
+        if (c.isMesh) {
+          c.castShadow = true;
+          c.frustumCulled = false;
+        }
+      });
     });
 
     return { root, byId };
@@ -321,17 +326,20 @@ export class PlayerAvatar {
     this.recoilKick = 0.24;
   }
 
-  // ربط مجسم الجندي الواقعي (.glb) واستخراج جميع عظامه لتركيب التحريك والأسلحة
   applyMixamoModel(glbScene, animations, modelLib) {
     const fitted = modelLib.fitModelToSize(glbScene, 1.78, true, Math.PI);
+    fitted.userData.noMerge = true;
+    fitted.userData.isDynamicEntity = true;
+
     this.bodyPivot.visible = false;
     this.legL.hip.visible = false;
     this.legR.hip.visible = false;
     this.customWrapper = fitted;
     this.root.add(fitted);
 
-    // منع اختفاء المجسم المكسو بالعظام عند الحواف (Frustum Culling)
     fitted.traverse((obj) => {
+      obj.userData.noMerge = true;
+      obj.userData.isDynamicEntity = true;
       if (obj.isSkinnedMesh || obj.isMesh) {
         obj.frustumCulled = false;
         obj.castShadow = true;
@@ -339,8 +347,7 @@ export class PlayerAvatar {
       }
     });
 
-    // حساب وضعية الراحة لكل عظمة نسبةً إلى إطار الشخصية
-    fitted.updateMatrixWorld(true);
+    this.root.updateMatrixWorld(true);
     const invWrapperQ = fitted.getWorldQuaternion(new THREE.Quaternion()).invert();
 
     const found = {};
@@ -374,7 +381,6 @@ export class PlayerAvatar {
       }
     });
 
-    // حفظ مصفوفات الراحة لكل عظمة مكتشفة
     Object.values(found).forEach((bone) => {
       if (!bone || !bone.parent) return;
       const parentWorldQ = bone.parent.getWorldQuaternion(new THREE.Quaternion());
@@ -387,11 +393,11 @@ export class PlayerAvatar {
 
     this.bones = found;
 
-    // نقل حامل الأسلحة إلى عظمة اليد اليمنى مع تعويض معامل التصغير
     if (found.rightHand) {
       const handWorldScale = new THREE.Vector3();
       found.rightHand.getWorldScale(handWorldScale);
-      const invS = 1 / Math.max(0.0001, handWorldScale.x);
+      const rawScale = handWorldScale.x > 0.0001 ? handWorldScale.x : (glbScene.scale.x || 0.00913);
+      const invS = 1 / rawScale;
 
       this.weaponMount.removeFromParent();
       this.weaponMount.position.set(0, 0, 0);
@@ -401,7 +407,6 @@ export class PlayerAvatar {
       this.setWeapon(this.currentWeaponId);
     }
 
-    // دعم الحركات المدمجة إذا وُجدت في أي مجسم آخر مستقبلاً
     if (animations && animations.length > 0) {
       this.mixer = new THREE.AnimationMixer(fitted);
       for (const clip of animations) {
@@ -416,12 +421,10 @@ export class PlayerAvatar {
     }
   }
 
-  // تطبيق دوران بإحداثيات الشخصية (Pitch/Yaw/Roll) على أي عظمة بغض النظر عن محاور QuickRig الداخلية
   _applyWorldDelta(bone, rx, ry, rz) {
     if (!bone || !bone.userData.restQuat) return;
     this._tmpE.set(rx, ry, rz, 'YXZ');
     this._tmpQ1.setFromEuler(this._tmpE);
-    // q_new = (Q_p0^-1 * R_world * Q_p0) * q0
     this._tmpQ2
       .copy(bone.userData.restParentQInv)
       .multiply(this._tmpQ1)
@@ -466,7 +469,6 @@ export class PlayerAvatar {
     const useSprintCarry = moving && sprinting && !ads && this.recoilKick < 0.04;
     const targetPose = useSprintCarry ? STANCE_POSES.sprint : STANCE_POSES[wpnCfg.stance];
 
-    // 1) تنعيم الانتقال بين وضعيات الأسلحة والجري
     ps.spineY = lerp(ps.spineY, targetPose.spineY, rate);
     ps.lShY = lerp(ps.lShY, targetPose.lShY, rate);
     for (let i = 0; i < 3; i++) {
@@ -476,7 +478,6 @@ export class PlayerAvatar {
       ps.lFore[i] = lerp(ps.lFore[i], targetPose.lFore[i], rate);
     }
 
-    // 2) حركة الأرجل والركب والحوض (قفز / مشي / جري / انحناء / وقوف)
     let tgtLegL = 0, tgtKneeL = 0, tgtLegR = 0, tgtKneeR = 0, tgtHipsY = 0, tgtTorsoPitch = 0;
     if (!onGround) {
       tgtLegL = 0.58;  tgtKneeL = -0.92;
@@ -512,9 +513,7 @@ export class PlayerAvatar {
     ps.torsoPitch = lerp(ps.torsoPitch, tgtTorsoPitch, rate);
     ps.headPitch = lerp(ps.headPitch, pitch * 0.55, rate);
 
-    // 3) تطبيق الدورانات على العظام
     if (b.hips && b.hips.userData.restPos) {
-      // في QuickRig تقاس المسافات بالسنتيمتر (~105 للحوض)
       b.hips.position.copy(b.hips.userData.restPos);
       b.hips.position.y += ps.hipsY * 109.0;
     }
@@ -534,7 +533,6 @@ export class PlayerAvatar {
     this._applyWorldDelta(b.leftArm,      ps.lArm[0] + aimPitch * 0.45, ps.lArm[1], ps.lArm[2]);
     this._applyWorldDelta(b.leftForeArm,  ps.lFore[0], ps.lFore[1], ps.lFore[2]);
 
-    // 4) توجيه السلاح في اليد اليمنى بدقة نحو هدف اللاعب (موازي لاتجاه التصويب -Z)
     if (b.rightHand && this.customWrapper) {
       this.root.updateMatrixWorld(true);
       const tgtWpnX = useSprintCarry ? -0.22 : (pitch + this.recoilKick * 0.85);
@@ -545,11 +543,11 @@ export class PlayerAvatar {
       ps.wpnRotY = lerp(ps.wpnRotY, tgtWpnY, Math.min(1, dt * 14));
       ps.wpnRotZ = lerp(ps.wpnRotZ, tgtWpnZ, Math.min(1, dt * 14));
 
-      // تحويل اتجاه السلاح المرغوب (في إطار root) إلى الإحداثيات المحلية لعظمة اليد اليمنى
       const rootWorldQ = this.root.getWorldQuaternion(this._tmpQ1);
       const handWorldQ = b.rightHand.getWorldQuaternion(this._tmpQ2);
       this._tmpE.set(ps.wpnRotX, ps.wpnRotY, ps.wpnRotZ, 'YXZ');
-      const desiredWorldQ = this._tmpQ3.copy(rootWorldQ).multiply(new THREE.Quaternion().setFromEuler(this._tmpE));
+      this._tmpQ4.setFromEuler(this._tmpE);
+      const desiredWorldQ = this._tmpQ3.copy(rootWorldQ).multiply(this._tmpQ4);
       this.weaponMount.quaternion.copy(handWorldQ).invert().multiply(desiredWorldQ);
     }
   }
@@ -576,13 +574,11 @@ export class PlayerAvatar {
       return;
     }
 
-    // تشغيل التحريك الهيكلي المخصص لمجسم الجندي الواقعي
     if (this.bones && this.bones.rightHand) {
       this._updateCustomSkeleton(dt, { pitch, moving, sprinting, crouch, ads, onGround, elapsed });
       return;
     }
 
-    // التحريك الاحتياطي للجسم البرمجي (قبل تحميل الـ GLB)
     const breath = Math.sin(elapsed * 2.4) * 0.014;
     if (!onGround) {
       this.bodyPivot.position.y = THREE.MathUtils.lerp(this.bodyPivot.position.y, 0.96, dt * 10);

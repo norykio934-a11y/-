@@ -21,7 +21,7 @@ export class ModelLibrary {
     this.loadedCustomSlots = [];
   }
 
-    async loadManifest() {
+  async loadManifest() {
     try {
       const resp = await fetch('/models/models.json?v=' + Date.now(), { cache: 'no-store' });
       if (resp.ok) this.manifest = await resp.json();
@@ -50,6 +50,7 @@ export class ModelLibrary {
               obj.receiveShadow = true;
             }
           });
+          root.updateMatrixWorld(true);
           this.cache.set(url, { scene: root, animations: gltf.animations || [] });
           resolve({
             scene: SkeletonUtils.clone(root),
@@ -62,8 +63,8 @@ export class ModelLibrary {
     });
   }
 
-  // Normalize any dropped-in .GLB model to a desired target height/length and rest its feet on y=0!
-    fitModelToSize(root, targetHeight, alignBottom = true, rotY = 0) {
+  // Normalize any dropped-in .GLB model (including SkinnedMesh rigs) to target height and rest its feet on y=0!
+  fitModelToSize(root, targetHeight, alignBottom = true, rotY = 0) {
     const wrapper = new THREE.Group();
     root.rotation.y = rotY;
     wrapper.add(root);
@@ -195,8 +196,8 @@ export class ModelLibrary {
       }
     }
 
-    // 5. Optional Mixamo Skeletal Survivor Model (for 3rd-Person Player + Online Co-op Teammate!)
-        if (cfg.slots.survivor) {
+    // 5. Optional Mixamo/QuickRig Skeletal Survivor Model (for 3rd-Person Player + Online Co-op Teammate!)
+    if (cfg.slots.survivor) {
       try {
         const gltf = await this.loadGLTF(cfg.slots.survivor);
         if (playerAvatar?.applyMixamoModel) {
@@ -206,10 +207,10 @@ export class ModelLibrary {
           const gltf2 = await this.loadGLTF(cfg.slots.survivor);
           coop.setCustomFriendAsset(gltf2.scene, gltf2.animations, this);
         }
-        this.loadedCustomSlots.push('Survivor Mixamo');
-        console.log('✅ Loaded survivor model:', cfg.slots.survivor);
+        this.loadedCustomSlots.push('Survivor 3D');
+        console.log('Loaded 3D survivor model:', cfg.slots.survivor);
       } catch (err) {
-        console.error('❌ Failed to load survivor model:', cfg.slots.survivor, err);
+        console.error('Failed to load 3D survivor model:', cfg.slots.survivor, err);
       }
     }
 
