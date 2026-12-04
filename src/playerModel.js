@@ -138,6 +138,40 @@ export class PlayerAvatar {
     this.weaponMount.add(this.weaponRack.root);
     this.weaponMount.position.set(-0.02, -0.30, -0.08);
     this.armR.elbow.add(this.weaponMount);
+
+    // V74 GTA Grounded Contact Shadow Disc under player (always sharp even in fast mode with shadows OFF!)
+    if (tex?.contactShadow) {
+      const pShad = new THREE.Mesh(
+        new THREE.PlaneGeometry(1.18, 1.18),
+        new THREE.MeshBasicMaterial({ map: tex.contactShadow, transparent: true, opacity: 0.62, depthWrite: false })
+      );
+      pShad.rotation.x = -Math.PI / 2;
+      pShad.position.y = 0.095;
+      pShad.userData.noMerge = true;
+      this.root.add(pShad);
+      this._contactShadow = pShad;
+    }
+
+    // V74 3rd-Person GTA Muzzle Flash Glow Sprite attached to weapon barrel!
+    if (tex?.glowGold) {
+      const mf = new THREE.Sprite(
+        new THREE.SpriteMaterial({
+          map: tex.glowGold,
+          color: 0xffd166,
+          transparent: true,
+          opacity: 0.95,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false
+        })
+      );
+      mf.scale.set(0.62, 0.62, 1);
+      mf.position.set(0, 0.04, -0.68);
+      mf.visible = false;
+      this.weaponMount.add(mf);
+      this._tpMuzzleFlash = mf;
+      this._tpFlashTimer = 0;
+    }
+
     this.setWeapon('akm');
 
     scene.add(this.root);
@@ -351,6 +385,11 @@ export class PlayerAvatar {
 
   triggerRecoil() {
     this.recoilKick = 0.24;
+    if (this._tpMuzzleFlash) {
+      this._tpMuzzleFlash.visible = true;
+      this._tpMuzzleFlash.scale.setScalar(0.54 + Math.random() * 0.24);
+      this._tpFlashTimer = 0.055;
+    }
   }
 
   applyMixamoModel(glbScene, animations, modelLib) {
@@ -586,8 +625,18 @@ export class PlayerAvatar {
     }
     if (!visible) return;
 
-    this.root.position.set(pos.x, Math.max(0, pos.y - (crouch ? 1.12 : 1.72)), pos.z);
+    const groundOff = Math.max(0, pos.y - (crouch ? 1.12 : 1.72));
+    this.root.position.set(pos.x, groundOff, pos.z);
     this.root.rotation.y = yaw;
+    if (this._contactShadow) {
+      this._contactShadow.position.y = Math.max(0.05, 0.095 - groundOff);
+      const jumpFade = Math.max(0.25, 1.0 - groundOff * 0.35);
+      this._contactShadow.material.opacity = 0.62 * jumpFade;
+    }
+    if (this._tpFlashTimer > 0) {
+      this._tpFlashTimer -= dt;
+      if (this._tpFlashTimer <= 0 && this._tpMuzzleFlash) this._tpMuzzleFlash.visible = false;
+    }
     this.recoilKick = THREE.MathUtils.lerp(this.recoilKick, 0, Math.min(1, dt * 14));
 
     if (this.mixer) {

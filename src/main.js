@@ -58,6 +58,7 @@ import { SudanStreetLifeManager } from './sudanStreetLife.js';
 import { RealisticDrivingManager } from './realisticDriving.js';
 import { KhartoumCulturePack } from './khartoumCulturePack.js';
 import { KhartoumPolishV72 } from './khartoumPolishV72.js';
+import { GtaVisualsV74 } from './gtaVisualsV74.js';
 
 // ==================== PWA SERVICE WORKER & INSTALL ====================
 let deferredInstallPrompt = null;
@@ -381,8 +382,8 @@ renderer.shadowMap.type = hwInfo.isLightGpu ? THREE.PCFShadowMap : THREE.PCFSoft
 const hwBadgeEl = document.getElementById('hw-tier-badge');
 if (hwBadgeEl) {
   const tierName = hwInfo.tier === 'mobile'
-    ? (hwInfo.isWeakMobile ? 'هاتف اقتصادي • محرك V72 النهائي (سلس + 30 FPS ثابتة)' : 'هاتف محمول • محرك V72 النهائي (جودة + سرعة)')
-    : (hwInfo.tier === 'laptop_igpu' ? 'لابتوب بكرت مدمج • وضع التبريد الذكي V72 (45 FPS)' : 'كمبيوتر ببطاقة رسومية مخصصة • وضع HD الكامل');
+    ? (hwInfo.isWeakMobile ? 'هاتف اقتصادي • رسومات GTA V74 (سلس + 30 FPS ثابتة)' : 'هاتف محمول • رسومات GTA V74 (أرصفة + نخيل + إضاءة)')
+    : (hwInfo.tier === 'laptop_igpu' ? 'لابتوب بكرت مدمج • رسومات GTA V74 (45 FPS)' : 'كمبيوتر ببطاقة مخصصة • رسومات GTA V74 الكاملة');
   hwBadgeEl.textContent = `⚡ ${tierName}`;
 }
 
@@ -1453,6 +1454,7 @@ let streetLife = null;
 let realisticDriving = null;
 let culturePack = null;
 let polishV72 = null;
+let gtaVisuals = null;
 const echoPhone = new EchoPhone({
   onOpenChange: (open) => pcControls.setPhoneOpen(open),
   onSpawnVehicle: (type) => {
@@ -1635,6 +1637,14 @@ bindClick('btn-sig-right', () => polishV72?.toggleSignal('right'));
 bindClick('cb-sig-haz', () => polishV72?.toggleSignal('hazard'));
 bindClick('btn-car-wash', () => polishV72?.washVehicle(vehicles.activeVehicle));
 bindClick('cb-wash', () => polishV72?.washVehicle(vehicles.activeVehicle));
+
+gtaVisuals = new GtaVisualsV74(scene, {
+  tex: textures,
+  physics,
+  weather,
+  camera,
+  isWeakMobile: hwInfo.isWeakMobile
+});
 
 const pcControls = new PCControlsManager({
   canvas,
@@ -3368,6 +3378,7 @@ function showSub(speaker, text, dur = 5200, speakRadio = false) {
 function addCash(amount, reason = '') {
   state.cash += amount;
   updateHUD();
+  gtaVisuals?.notifyCashDelta(amount);
   if (reason) showToast(`${reason}  +${amount} CP`, '#e5c37e');
 }
 
@@ -6413,6 +6424,17 @@ function animate(nowMs = performance.now()) {
         cockpitMode: !!vehicles.cockpitMode,
         nearFuelStation: !!(realisticDriving && realisticDriving.nearbyStation),
         tirhalWaiting: !!(sudanWorld && sudanWorld.activeRide && sudanWorld.activeRide.stage === 'boarding')
+      });
+    }
+    if (gtaVisuals) {
+      const gvFocus = vehicles.activeVehicle ? vehicles.activeVehicle.mesh.position : state.pos;
+      const gvKmh = vehicles.activeVehicle ? Math.round(Math.abs(vehicles.activeVehicle.speed || 0) * 4.2) : 0;
+      gtaVisuals.update(dt, elapsed, gvFocus, {
+        active: phase === 'play' && !modalBlocking3D && !polishV72?.photoMode,
+        isNight: isNightNow,
+        kmh: gvKmh,
+        nitroActive: !!(vehicles.activeVehicle && vehicles.activeVehicle.nitroActive),
+        renderer
       });
     }
     perfBooster.update(state.pos);

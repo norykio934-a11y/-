@@ -138,7 +138,8 @@ export function buildKhartoumWorld(scene, physics, tex, isMobile = false) {
     stadiumBeacon: null,
     stadiumSkyBeam: null,
     roadMat: null,
-    poolInst: null
+    poolInst: null,
+    bldgMat: null
   };
 
   // V71 Clean Zero-Glitch Materials (Lightweight Lambert on Mobile/iGPU + PolygonOffset on Roads!)
@@ -692,7 +693,11 @@ export function buildKhartoumWorld(scene, physics, tex, isMobile = false) {
     [-286, -214, 18, 16, 4.2, 0xd8b496], [-324, -214, 18, 16, 4.2, 0xdcc3a1],
     [-286, -356, 18, 16, 4.2, 0xe8d9c5], [-324, -356, 18, 16, 4.2, 0xd8b496]
   ];
-  const bInst = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), isMobile ? new THREE.MeshLambertMaterial({ map: tex.bldg1Albedo }) : new THREE.MeshStandardMaterial({ map: tex.bldg1Albedo, roughness: 0.82 }), bldgPlots.length);
+  const bldgMat = isMobile
+    ? new THREE.MeshLambertMaterial({ map: tex.bldg1Albedo, emissiveMap: tex.bldg1Emissive, emissive: new THREE.Color(0xffd27d), emissiveIntensity: 0.0 })
+    : new THREE.MeshStandardMaterial({ map: tex.bldg1Albedo, emissiveMap: tex.bldg1Emissive, emissive: new THREE.Color(0xffd27d), emissiveIntensity: 0.0, roughness: 0.82 });
+  animRefs.bldgMat = bldgMat;
+  const bInst = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), bldgMat, bldgPlots.length);
   const tmpCol = new THREE.Color();
   bldgPlots.forEach(([bx, bz, bw, bd, bh, hex], i) => {
     dummy.position.set(bx, bh * 0.5, bz);
@@ -743,7 +748,7 @@ export function buildKhartoumWorld(scene, physics, tex, isMobile = false) {
   lampCoords.forEach(([lx, lz], i) => {
     dummy.position.set(lx, 3.8, lz); dummy.rotation.set(0, 0, 0); dummy.scale.set(1, 1, 1); dummy.updateMatrix();
     poleInst.setMatrixAt(i, dummy.matrix);
-    dummy.position.set(lx, 0.06, lz); dummy.rotation.set(-Math.PI / 2, 0, 0); dummy.updateMatrix();
+    dummy.position.set(lx, 0.122, lz); dummy.rotation.set(-Math.PI / 2, 0, 0); dummy.updateMatrix();
     poolInst.setMatrixAt(i, dummy.matrix);
     const bulb = addGlowSprite(scene, tex.glowGold, 4.8, lx, 7.6, lz);
     animRefs.allLamps.push({ bulb });
@@ -806,6 +811,7 @@ export function updateWorldAmbience(animRefs, elapsed, isNight = true, weather =
   if (animRefs._lastNight !== isNight) {
     animRefs._lastNight = isNight;
     if (animRefs.poolInst) animRefs.poolInst.visible = isNight;
+    if (animRefs.bldgMat) animRefs.bldgMat.emissiveIntensity = isNight ? 0.92 : 0.0;
     if (animRefs.roadMat) {
       const wet = weather ? (weather.wetness || 0) : 0;
       const baseR = isNight ? 0.36 : 0.86;

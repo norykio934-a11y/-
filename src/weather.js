@@ -1,13 +1,13 @@
 import * as THREE from 'three';
 
-const MORNING_BG  = new THREE.Color(0x527aa3);
-const MORNING_FOG = new THREE.Color(0x7898b8);
-const DAY_BG      = new THREE.Color(0x6c96c2);
-const DAY_FOG     = new THREE.Color(0x95b2cc);
-const SUNSET_BG   = new THREE.Color(0x8a4524);
-const SUNSET_FOG  = new THREE.Color(0xb06234);
-const NIGHT_BG    = new THREE.Color(0x040712);
-const NIGHT_FOG   = new THREE.Color(0x060a16);
+const MORNING_BG  = new THREE.Color(0x4b87c2);
+const MORNING_FOG = new THREE.Color(0x88b4d8);
+const DAY_BG      = new THREE.Color(0x3a82c8);
+const DAY_FOG     = new THREE.Color(0x9ac1de);
+const SUNSET_BG   = new THREE.Color(0xb84c22);
+const SUNSET_FOG  = new THREE.Color(0xd97436);
+const NIGHT_BG    = new THREE.Color(0x050916);
+const NIGHT_FOG   = new THREE.Color(0x081022);
 const HABOOB_BG   = new THREE.Color(0x3b2010);
 const HABOOB_FOG  = new THREE.Color(0x593118);
 const STORM_BG    = new THREE.Color(0x111a2b);
@@ -292,10 +292,19 @@ export class WeatherSystem {
 
     if (!nightNow) {
       this.dirLight.position.set(Math.cos(sky.sunAngle) * 120, Math.max(18, Math.sin(sky.sunAngle) * 110), -110);
-      this.dirLight.color.setHex(this.timeHours > 16.5 ? 0xffa44d : 0xfff3d8);
+      const isGolden = this.timeHours > 16.2 || this.timeHours < 7.2;
+      this.dirLight.color.setHex(isGolden ? 0xff9b42 : 0xfff2d2);
+      if (this.hemiLight) {
+        this.hemiLight.color.setHex(isGolden ? 0x6c88c4 : 0x7cc4fa);
+        this.hemiLight.groundColor.setHex(isGolden ? 0x4a2c1d : 0x4f3b28);
+      }
     } else {
       this.dirLight.position.set(-72, 85, -248);
-      this.dirLight.color.setHex(0xffb857);
+      this.dirLight.color.setHex(0x88b4ff);
+      if (this.hemiLight) {
+        this.hemiLight.color.setHex(0x1f345e);
+        this.hemiLight.groundColor.setHex(0x141016);
+      }
     }
 
     // Smoothly transition Haboob, Rain, Wetness & Wind levels

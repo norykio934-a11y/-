@@ -199,27 +199,27 @@ export class VolumetricSkyDome {
     this.uniforms.uNight.value = isNight ? 1.0 : 0.0;
 
     if (h >= 7.0 && h < 16.0) {
-      this.uniforms.uZenithColor.value.setHex(0x214f85);
-      this.uniforms.uHorizonColor.value.setHex(0x98b9d6);
-      this.uniforms.uSunColor.value.setHex(0xfff4d4);
-      this.uniforms.uCloudColor.value.setHex(0xeef2f6);
+      this.uniforms.uZenithColor.value.setHex(0x165ab0);
+      this.uniforms.uHorizonColor.value.setHex(0x9ac6e8);
+      this.uniforms.uSunColor.value.setHex(0xfff4cf);
+      this.uniforms.uCloudColor.value.setHex(0xf8fafc);
     } else if (h >= 16.0 && h < 19.2) {
       const t = (h - 16.0) / 3.2;
-      this.uniforms.uZenithColor.value.setHex(0x214f85).lerp(this._tmpA.setHex(0x161b33), t);
-      this.uniforms.uHorizonColor.value.setHex(0xd97736).lerp(this._tmpB.setHex(0x522518), t);
-      this.uniforms.uSunColor.value.setHex(0xff9c3b);
-      this.uniforms.uCloudColor.value.setHex(0xf2a566);
+      this.uniforms.uZenithColor.value.setHex(0x1e356d).lerp(this._tmpA.setHex(0x0f1530), t);
+      this.uniforms.uHorizonColor.value.setHex(0xf07830).lerp(this._tmpB.setHex(0x5a2422), t);
+      this.uniforms.uSunColor.value.setHex(0xff9e3b);
+      this.uniforms.uCloudColor.value.setHex(0xffb670);
     } else if (h >= 5.0 && h < 7.0) {
       const t = (h - 5.0) / 2.0;
-      this.uniforms.uZenithColor.value.setHex(0x0b1328).lerp(this._tmpA.setHex(0x2d5b8c), t);
-      this.uniforms.uHorizonColor.value.setHex(0xc96c32).lerp(this._tmpB.setHex(0xdba06e), t);
-      this.uniforms.uSunColor.value.setHex(0xffc069);
-      this.uniforms.uCloudColor.value.setHex(0xe8b58a);
+      this.uniforms.uZenithColor.value.setHex(0x0c1630).lerp(this._tmpA.setHex(0x1f62b5), t);
+      this.uniforms.uHorizonColor.value.setHex(0xd96e30).lerp(this._tmpB.setHex(0xe8b582), t);
+      this.uniforms.uSunColor.value.setHex(0xffc266);
+      this.uniforms.uCloudColor.value.setHex(0xf5c898);
     } else {
-      this.uniforms.uZenithColor.value.setHex(0x030612);
-      this.uniforms.uHorizonColor.value.setHex(0x12192e);
-      this.uniforms.uSunColor.value.setHex(0xffb44d);
-      this.uniforms.uCloudColor.value.setHex(0x1b2640);
+      this.uniforms.uZenithColor.value.setHex(0x030714);
+      this.uniforms.uHorizonColor.value.setHex(0x101c38);
+      this.uniforms.uSunColor.value.setHex(0x93c5fd);
+      this.uniforms.uCloudColor.value.setHex(0x1a2848);
     }
 
     if (weather.lightningFlash > 0.08) {
