@@ -6266,9 +6266,9 @@ function animate(nowMs = performance.now()) {
       const swFocus = vehicles.activeVehicle ? vehicles.activeVehicle.mesh.position : state.pos;
       sudanWorld.update(dt, elapsed, swFocus, { isWeakMobile: hwInfo.isWeakMobile });
     }
-    if (streetLife) {
+   if (streetLife) {
       const slFocus = vehicles.activeVehicle ? vehicles.activeVehicle.mesh.position : state.pos;
-      const isSpr = !vehicles.activeVehicle && !!(keys.ShiftLeft || keys.ShiftRight || touchSprint);
+      const isSpr = !vehicles.activeVehicle && !!(keys.ShiftLeft || keys.ShiftRight || (isTouch && joy.y < -0.78));
       streetLife.update(dt, elapsed, slFocus, {
         active: phase === 'play' && !modalBlocking3D,
         inVehicle: !!vehicles.activeVehicle,
