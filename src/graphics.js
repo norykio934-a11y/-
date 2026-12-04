@@ -324,6 +324,7 @@ export class CinematicPipeline {
     this.sunLight = sunLight;
     this.tier = typeof hwInfo === 'string' ? hwInfo : (typeof hwInfo === 'object' && hwInfo?.tier ? hwInfo.tier : (hwInfo ? 'mobile' : 'laptop_igpu'));
     this.isMobile = this.tier === 'mobile';
+    this.isWeakMobile = !!(typeof hwInfo === 'object' && hwInfo?.isWeakMobile);
     this.isLightGpu = this.tier !== 'desktop_dgpu';
 
     this.sunTarget = new THREE.Object3D();
@@ -424,14 +425,16 @@ export class CinematicPipeline {
     const dpr = window.devicePixelRatio || 1;
 
     if (mode === 'fast') {
-      // V49 ULTRA-CRISP WEAK-PHONE / SILENT LAPTOP MODE (Sharp 1.08x + Baked-AO HD Textures + Grounded Contact Shadows!)
-      this.dynamicDpr = this.isMobile ? Math.min(dpr, 1.08) : (this.isLightGpu ? Math.min(dpr, 0.92) : Math.min(dpr, 1.0));
+      // V66 TRUE WEAK-PHONE TURBO MODE (Adaptive low-overhead DPR + Tighter Far Plane + Zero Shadow/Post Passes!)
+      this.dynamicDpr = this.isWeakMobile ? Math.min(dpr, 0.78) : (this.isMobile ? Math.min(dpr, 0.92) : (this.isLightGpu ? Math.min(dpr, 0.92) : Math.min(dpr, 1.0)));
       this.renderer.setPixelRatio(this.dynamicDpr);
       this.renderer.toneMappingExposure = 1.22;
       this.renderer.shadowMap.enabled = false;
       this.sunLight.castShadow = false;
       if (flashlight) flashlight.castShadow = false;
-      this.camera.far = this.isMobile ? 260 : 300;
+      if (this.bloomPass) this.bloomPass.enabled = false;
+      if (this.gradePass) this.gradePass.enabled = false;
+      this.camera.far = this.isWeakMobile ? 145 : (this.isMobile ? 185 : 300);
       this.camera.updateProjectionMatrix();
     } else if (mode === 'high') {
       // PC-GRADE CRISP HD MODE WITH REAL-TIME SUN SHADOWS (Default on BOTH Mobile & PC!)
@@ -481,16 +484,21 @@ export class CinematicPipeline {
     this.resize(window.innerWidth, window.innerHeight);
   }
 
-  // Crisp HD Resolution Balancer: keeps razor-sharp HD (>=1.05x on fast, >=1.28x on high) & NEVER blurs Ultra!
+  // V66 Smart Dynamic Resolution Scaler: actively rescues FPS on budget Android GPUs!
   adaptMobileResolution(currentFps) {
     if (!this.isLightGpu || this.mode === 'ultra') return;
-    const minFloor  = this.isMobile ? (this.mode === 'high' ? 1.05 : 0.90) : (this.mode === 'high' ? 0.85 : 0.78);
-    const maxTarget = this.isMobile ? (this.mode === 'high' ? 1.40 : 1.15) : (this.mode === 'high' ? 1.0 : 0.90);
-    const lowThresh = 26;
+    const minFloor  = this.isWeakMobile
+      ? (this.mode === 'high' ? 0.75 : 0.58)
+      : (this.isMobile ? (this.mode === 'high' ? 0.88 : 0.70) : (this.mode === 'high' ? 0.85 : 0.75));
+    const maxTarget = this.isWeakMobile
+      ? (this.mode === 'high' ? 1.05 : 0.85)
+      : (this.isMobile ? (this.mode === 'high' ? 1.25 : 0.98) : (this.mode === 'high' ? 1.0 : 0.90));
+    const lowThresh = this.isWeakMobile ? 24 : 27;
+    const highThresh = this.isWeakMobile ? 29 : 46;
     if (currentFps < lowThresh) {
       this.lowFpsStreak++;
       this.highFpsStreak = 0;
-      if (this.lowFpsStreak >= 3 && this.dynamicDpr > minFloor) {
+      if (this.lowFpsStreak >= 2 && this.dynamicDpr > minFloor) {
         this.lowFpsStreak = 0;
         this.dynamicDpr = Math.max(minFloor, Number((this.dynamicDpr - 0.08).toFixed(2)));
         this.renderer.setPixelRatio(this.dynamicDpr);
@@ -499,13 +507,13 @@ export class CinematicPipeline {
           this.composer.setSize(window.innerWidth, window.innerHeight);
         }
       }
-    } else if (currentFps > 48) {
+    } else if (currentFps >= highThresh) {
       this.highFpsStreak++;
       this.lowFpsStreak = 0;
       const cap = Math.min(window.devicePixelRatio || 1, maxTarget);
-      if (this.highFpsStreak >= 4 && this.dynamicDpr < cap) {
+      if (this.highFpsStreak >= 5 && this.dynamicDpr < cap) {
         this.highFpsStreak = 0;
-        this.dynamicDpr = Math.min(cap, Number((this.dynamicDpr + 0.06).toFixed(2)));
+        this.dynamicDpr = Math.min(cap, Number((this.dynamicDpr + 0.05).toFixed(2)));
         this.renderer.setPixelRatio(this.dynamicDpr);
         if (this.composer) {
           this.composer.setPixelRatio(this.dynamicDpr);

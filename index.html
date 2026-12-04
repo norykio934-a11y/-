@@ -474,12 +474,17 @@
       </div>
       <div class="veh-speed"><b id="veh-kmh">0</b> <small>KM/H</small></div>
       <div class="veh-nitro-wrap"><span>NITRO</span><div class="veh-nitro-track"><div id="veh-nitro-fill"></div></div></div>
+      <div class="veh-real-gauges">
+        <div class="veh-mini-g"><span>⛽</span><div class="veh-mini-track"><div id="veh-fuel-fill"></div></div><b id="veh-fuel-pct">100%</b></div>
+        <div class="veh-mini-g"><span>🔧</span><div class="veh-mini-track"><div id="veh-hp-fill"></div></div><b id="veh-hp-pct">100%</b></div>
+      </div>
       <div class="veh-actions-row">
         <button class="hud-btn" id="btn-car-cockpit" type="button">منظور داخلي [P]</button>
         <button class="hud-btn alt" id="btn-car-doors" type="button">الأبواب [O]</button>
         <button class="hud-btn alt" id="btn-car-radio" type="button">راديو [J]</button>
         <button class="hud-btn" id="btn-to-bed" type="button">الصندوق [U]</button>
         <button class="hud-btn alt" id="btn-start-taxi" type="button">🚕 تاكسي</button>
+        <button class="hud-btn" id="btn-car-fuel" type="button" style="display:none;background:#16a34a;color:#fff;">⛽ تفويل/صيانة</button>
         <button class="hud-btn" id="btn-car-workshop" type="button" style="display:none;background:#f59e0b;color:#09090b;">🔧 ورشة التعديل</button>
       </div>
       <div class="veh-hint">[Shift/R1] نيترو 🔥 • [Space/□] تفحيط • [P] داخلي • [O] الأبواب • [H] بوري • [E] نزول</div>
@@ -492,6 +497,7 @@
     <button class="cm-btn" id="cb-doors" type="button">الأبواب [O]</button>
     <button class="cm-btn" id="cb-radio" type="button">راديو [J]</button>
     <button class="cm-btn" id="cb-horn" type="button">بوري [H]</button>
+    <button class="cm-btn" id="cb-fuel" type="button" style="display:none;background:#16a34a;color:#fff;">⛽ طلمبة</button>
     <button class="cm-btn cm-warn" id="cb-workshop" type="button" style="display:none;">🔧 ورشة</button>
   </div>
 
@@ -577,7 +583,7 @@
           </button>
           <button class="h-btn" id="btn-freeroam" type="button">
             <span class="h-arrow">◂</span>
-            <span>تجوال حر — كامل الخرطوم</span>
+            <span>حياة الخرطوم • عالم مفتوح + ترحال + RP</span>
           </button>
           <button class="h-btn" id="btn-open-modes" type="button">
             <span class="h-arrow">◂</span>
@@ -710,6 +716,31 @@
         <button class="q-btn" data-hex="0x3b4d36" id="paint-olive"   type="button">أخضر عسكري</button>
         <button class="q-btn" data-hex="0xf59e0b" id="paint-gold"    type="button">ذهبي غروب</button>
         <button class="q-btn" data-hex="0x10b981" id="paint-emerald" type="button">زمردي لامع</button>
+      </div>
+
+      <div class="mis-section-title">زينة السودان والعبارات ولوحة الخرطوم «خ» (50 CP / مجاني)</div>
+      <div id="garage-sudan-decor" style="display:flex;flex-direction:column;gap:8px;margin-bottom:10px;">
+        <div style="display:flex;flex-wrap:wrap;gap:6px;" id="garage-slogans">
+          <button class="q-btn" data-slogan="" type="button">بدون عبارة</button>
+          <button class="q-btn" data-slogan="يا مسهّل" type="button">يا مسهّل</button>
+          <button class="q-btn" data-slogan="ما شاء الله" type="button">ما شاء الله</button>
+          <button class="q-btn" data-slogan="عين الحسود فيها عود" type="button">عين الحسود فيها عود</button>
+          <button class="q-btn" data-slogan="توكلنا على الله" type="button">توكلنا على الله</button>
+          <button class="q-btn" data-slogan="ملوك الخرطوم" type="button">ملوك الخرطوم</button>
+        </div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+          <input id="gar-custom-slogan" type="text" maxlength="24" placeholder="أو اكتب عبارتك السودانية..." style="flex:1;min-width:130px;padding:6px 10px;border-radius:8px;border:1px solid #475569;background:#0f172a;color:#fff;font-family:inherit;font-size:12px;" />
+          <input id="gar-plate-input" type="text" maxlength="10" placeholder="لوحة: خ 4821" style="width:115px;padding:6px 10px;border-radius:8px;border:1px solid #475569;background:#0f172a;color:#fde047;font-family:inherit;font-weight:800;font-size:12px;" />
+          <button class="q-btn sel" id="gar-apply-decor" type="button">تثبيت الزينة ✓</button>
+        </div>
+        <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;" id="garage-underglow">
+          <span style="font-size:11.5px;color:#94a3b8;font-weight:700;">ليد سفلي:</span>
+          <button class="q-btn" data-glow="0" type="button">إيقاف</button>
+          <button class="q-btn" data-glow="0x38bdf8" type="button">أزرق نيون</button>
+          <button class="q-btn" data-glow="0xfacc15" type="button">ذهبي</button>
+          <button class="q-btn" data-glow="0x22c55e" type="button">أخضر</button>
+          <button class="q-btn" data-glow="0xef4444" type="button">أحمر</button>
+        </div>
       </div>
 
       <div class="mis-section-title">ترقيات الأداء والتصفيح (لهذه المركبة فقط)</div>

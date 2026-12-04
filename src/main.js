@@ -53,6 +53,10 @@ import { PCControlsManager } from './pcControls.js';
 import { SouqRevivalAndSafety } from './souqRevivalAndSafety.js';
 import { PerformanceBooster } from './perfBooster.js';
 import { EchoPhone } from './echoPhone.js';
+import { SudanOpenWorldManager } from './sudanOpenWorld.js';
+import { SudanStreetLifeManager } from './sudanStreetLife.js';
+import { RealisticDrivingManager } from './realisticDriving.js';
+import { KhartoumCulturePack } from './khartoumCulturePack.js';
 
 // ==================== PWA SERVICE WORKER & INSTALL ====================
 let deferredInstallPrompt = null;
@@ -350,9 +354,9 @@ let renderer = null;
 try {
   renderer = new THREE.WebGLRenderer({
     canvas,
-    antialias: true,
+    antialias: !isTouch,
     powerPreference: 'high-performance',
-    precision: 'highp',
+    precision: isTouch ? 'mediump' : 'highp',
     stencil: false
   });
 } catch (_) {
@@ -367,7 +371,7 @@ try {
 const hwInfo = detectHardwareTier(renderer, isTouch);
 const isLightGpu = hwInfo.isLightGpu;
 renderer.setSize(window.innerWidth, window.innerHeight);
-renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, hwInfo.isMobile ? 1.35 : (hwInfo.isLightGpu ? 1.0 : 1.35)));
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, hwInfo.isWeakMobile ? 0.78 : (hwInfo.isMobile ? 0.90 : (hwInfo.isLightGpu ? 1.0 : 1.35))));
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.20;
 renderer.shadowMap.enabled = false;
@@ -376,8 +380,8 @@ renderer.shadowMap.type = hwInfo.isLightGpu ? THREE.PCFShadowMap : THREE.PCFSoft
 const hwBadgeEl = document.getElementById('hw-tier-badge');
 if (hwBadgeEl) {
   const tierName = hwInfo.tier === 'mobile'
-    ? (hwInfo.isWeakMobile ? 'هاتف اقتصادي • محرك ثورة التفاصيل V49 (خامات AO + ظلال أرضية + 45 FPS)' : 'هاتف محمول • محرك جودة الـ PC V49 (HD + ظلال + تفاصيل الشوارع)')
-    : (hwInfo.tier === 'laptop_igpu' ? 'لابتوب بكرت مدمج • وضع التبريد الذكي V48 (45 FPS + تبريد القوائم)' : 'كمبيوتر ببطاقة رسومية مخصصة • وضع HD الكامل');
+    ? (hwInfo.isWeakMobile ? 'هاتف اقتصادي • وضع الأداء الفائق V66 (تخفيف تلقائي + 30 FPS ثابتة)' : 'هاتف محمول • محرك الأداء السلس V66 (توازن جودة وسرعة)')
+    : (hwInfo.tier === 'laptop_igpu' ? 'لابتوب بكرت مدمج • وضع التبريد الذكي V66 (45 FPS + تبريد القوائم)' : 'كمبيوتر ببطاقة رسومية مخصصة • وضع HD الكامل');
   hwBadgeEl.textContent = `⚡ ${tierName}`;
 }
 
@@ -390,7 +394,7 @@ const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x6c96c2);
 scene.fog = new THREE.FogExp2(0x95b2cc, 0.0055);
 
-const camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, 0.28, hwInfo.isMobile ? 360 : 460);
+const camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, 0.28, hwInfo.isWeakMobile ? 145 : (hwInfo.isMobile ? 190 : 460));
 camera.rotation.order = 'YXZ';
 scene.add(camera);
 
@@ -1114,6 +1118,8 @@ const coop = new CoopManager(scene, textures, {
       if (!ev.toSid || ev.toSid === coop.sid) {
         applyLocalPlayerDamage(ev.dmg || 14, !!ev.isBoss);
       }
+    } else if (typeof sudanWorld !== 'undefined' && sudanWorld && sudanWorld.handleRemoteEvent) {
+      sudanWorld.handleRemoteEvent(ev);
     }
   },
   onFuelSync: (idx, byName = '') => {
@@ -1433,6 +1439,10 @@ const CHEAT_DIAL_MAP = {
   '333': 'spawn_box_raksha'
 };
 
+let sudanWorld = null;
+let streetLife = null;
+let realisticDriving = null;
+let culturePack = null;
 const echoPhone = new EchoPhone({
   onOpenChange: (open) => pcControls.setPhoneOpen(open),
   onSpawnVehicle: (type) => {
@@ -1460,6 +1470,129 @@ const echoPhone = new EchoPhone({
     const cheatId = CHEAT_DIAL_MAP[code];
     if (cheatId) psCheats.activate(cheatId);
     else showToast('الرقم غير مسجل (جرّب 999 أو 777 أو 555 أو 333)', '#f87171');
+  },
+  getSudanState: () => (sudanWorld ? sudanWorld.getPhoneSnapshot() : null),
+  onAcceptRide: (id) => sudanWorld?.acceptRide(id),
+  onCancelRide: () => sudanWorld?.cancelRide(),
+  onRefreshRides: () => sudanWorld?.refreshRides(),
+  onTransferFriend: (amt) => sudanWorld?.transferToFriend(amt),
+  onBuyService: (srv) => sudanWorld?.buyBankakService(srv),
+  onSelectRole: (roleId) => sudanWorld?.setRole(roleId),
+  onTriggerRoleAbility: () => sudanWorld?.triggerRoleAbility(),
+  onJumpTime: (target) => sudanWorld?.jumpToPhase(target),
+  getStreetLifeState: () => {
+    if (!streetLife) return null;
+    const fp = vehicles.activeVehicle ? vehicles.activeVehicle.mesh.position : state.pos;
+    return streetLife.getPhoneSnapshot(fp);
+  },
+  onToggleAdhan: (on) => streetLife?.setAdhanEnabled(on),
+  onSetAdhanVolume: (v) => streetLife?.setAdhanVolume(v),
+  onTestAdhan: () => {
+    const fp = vehicles.activeVehicle ? vehicles.activeVehicle.mesh.position : state.pos;
+    streetLife?.triggerAdhan(null, fp, true);
+  },
+  onStopAdhan: () => streetLife?.stopAdhan(true),
+  onAttachAdhanFile: (file) => streetLife?.attachLocalAdhanFile(file),
+  onJumpToPrayer: (id) => streetLife?.jumpToPrayer(id),
+  getRadioState: () => carRadio.getCustomPlaylistInfo(),
+  onAddRadioTracks: async (files) => {
+    const n = await carRadio.addCustomTracks(files);
+    if (n > 0) showToast(`🎵 تم حفظ ${n} أغنية في راديو العربية 108.5 FM!`, '#4ade80');
+  },
+  onNextRadioStation: () => {
+    const st = carRadio.nextStation();
+    showToast(`📻 ${st.name}`, '#fde047');
+  },
+  onNextRadioTrack: () => {
+    const tr = carRadio.nextCustomTrack();
+    if (tr) showToast(`🎵 التالي: ${tr.name}`, '#86efac');
+  }
+});
+
+sudanWorld = new SudanOpenWorldManager(scene, {
+  weather,
+  vehicles,
+  monsters,
+  safeHouse,
+  audio,
+  coop,
+  echoPhone,
+  callbacks: {
+    getCash: () => state.cash,
+    addCash: (amt, reason) => addCash(amt, reason),
+    spendCash: (amt) => { state.cash = Math.max(0, state.cash - amt); updateHUD(); },
+    healPlayer: (hpAdd, armorAdd) => {
+      state.hp = Math.min(state.maxHp, state.hp + hpAdd);
+      state.armor = Math.min(state.maxArmor, state.armor + armorAdd);
+      timeShift.energy = 100;
+      updateHUD();
+    },
+    getPlayerName: () => getPlayerName(),
+    broadcastEvent: (ev) => broadcastStoryEvent(ev),
+    onDrinkTea: () => streetLife?.onDrinkTea(),
+    showToast,
+    showSub
+  }
+});
+
+streetLife = new SudanStreetLifeManager(scene, {
+  weather,
+  audio,
+  carRadio,
+  safeHouse,
+  horrorAtmo,
+  cityDensity,
+  sudanWorld,
+  echoPhone,
+  callbacks: {
+    getCash: () => state.cash,
+    spendCash: (amt) => { state.cash = Math.max(0, state.cash - amt); updateHUD(); },
+    healPlayer: (hpAdd, armorAdd) => {
+      state.hp = Math.min(state.maxHp, state.hp + hpAdd);
+      state.armor = Math.min(state.maxArmor, state.armor + armorAdd);
+      updateHUD();
+    },
+    showToast,
+    showSub
+  }
+});
+
+realisticDriving = new RealisticDrivingManager(scene, {
+  vehicles,
+  vfx,
+  audio,
+  sudanWorld,
+  callbacks: {
+    getCash: () => state.cash,
+    spendCash: (amt) => { state.cash = Math.max(0, state.cash - amt); updateHUD(); },
+    triggerShake: (amt) => { state.shake = Math.max(state.shake || 0, amt); },
+    showToast
+  }
+});
+
+vehicles.onHonk = (veh) => {
+  if (sudanWorld && veh) sudanWorld.onPlayerHonk(veh.mesh.position);
+};
+
+['btn-car-fuel', 'cb-fuel'].forEach((id) => {
+  const b = document.getElementById(id);
+  if (b) b.onclick = () => realisticDriving?.serviceVehicleAtStation(vehicles.activeVehicle);
+});
+
+culturePack = new KhartoumCulturePack(scene, {
+  vehicles,
+  weather,
+  audio,
+  carRadio,
+  sudanWorld,
+  streetLife,
+  echoPhone,
+  callbacks: {
+    getCash: () => state.cash,
+    addCash: (amt, reason) => addCash(amt, reason),
+    spendCash: (amt) => { state.cash = Math.max(0, state.cash - amt); updateHUD(); },
+    showToast,
+    showSub
   }
 });
 
@@ -1542,6 +1675,7 @@ player2 = new SplitScreenPlayer2({
 });
 
 // Load bundled Kushite Relic .GLB + any dropped-in Draco/Mixamo .GLB & .HDR assets!
+if (monsters?.setHardwareTier) monsters.setHardwareTier(hwInfo);
 modelLib.loadAllConfiguredAssets({
   renderer,
   scene,
@@ -1553,11 +1687,12 @@ modelLib.loadAllConfiguredAssets({
   weapons: { applyCustomWeaponModel },
   playerAvatar,
   monsters,
-  coop
+  coop,
+  hwInfo
 });
 
-// Initialize default quality preset (Crisp HD 'high' on both PC & Mobile — Ultra shadows stay intact!)
-setQuality(hwInfo.isWeakMobile ? 'fast' : 'high');
+// Initialize default quality preset (V66: smooth 'fast' preset on mobile, crisp HD 'high' on PC)
+setQuality(hwInfo.isMobile ? 'fast' : 'high');
 
 // ==================== SAFE HOUSE SLEEP (SOLO & CO-OP!) ====================
 function beginSleepAttempt() {
@@ -2653,7 +2788,7 @@ function updateChapter4Siege(dt, elapsed) {
       coop.sendChapter(isTuti ? 6 : 12, state.beaconCharge, true);
     }
     state.waveTimer -= dt;
-    if (state.waveTimer <= 0 && monsters.monsters.length < 8) {
+    if (state.waveTimer <= 0 && monsters.monsters.length < (hwInfo.isWeakMobile ? 5 : 8)) {
       state.waveTimer = 8.5;
       if (isTuti) {
         const sz = -150 + (Math.random() > 0.5 ? 1 : -1) * (8 + Math.random() * 10);
@@ -2808,6 +2943,17 @@ function renderGarageModal() {
     const hex = parseInt(btn.dataset.hex, 16);
     btn.classList.toggle('sel', t.colorHex === hex);
   });
+  document.querySelectorAll('#garage-slogans .q-btn').forEach((btn) => {
+    btn.classList.toggle('sel', (t.slogan || '') === (btn.dataset.slogan || ''));
+  });
+  document.querySelectorAll('#garage-underglow .q-btn').forEach((btn) => {
+    const gHex = parseInt(btn.dataset.glow, 16) || 0;
+    btn.classList.toggle('sel', (Number(t.underglowHex) || 0) === gHex);
+  });
+  const slInp = document.getElementById('gar-custom-slogan');
+  const plInp = document.getElementById('gar-plate-input');
+  if (slInp) slInp.value = t.slogan || '';
+  if (plInp) plInp.value = t.plateNum || '';
 
   const grid = document.getElementById('garage-upgrades-grid');
   grid.innerHTML = '';
@@ -2893,6 +3039,48 @@ document.querySelectorAll('#garage-paints .q-btn').forEach((btn) => {
     renderGarageModal();
   });
 });
+
+document.querySelectorAll('#garage-slogans .q-btn').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    const v = garageTargetVehicle || resolveGarageTargetVehicle();
+    if (!v) return;
+    const slogan = btn.dataset.slogan || '';
+    vehicles.applyTuningToVehicle(v, { slogan });
+    saveTuning();
+    audio.playClick();
+    showToast(slogan ? `🎨 تم تركيب عبارة «${slogan}» على ${v.name}!` : `تمت إزالة العبارة من ${v.name}`, '#fde047');
+    renderGarageModal();
+  });
+});
+
+document.querySelectorAll('#garage-underglow .q-btn').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    const v = garageTargetVehicle || resolveGarageTargetVehicle();
+    if (!v) return;
+    const underglowHex = parseInt(btn.dataset.glow, 16) || 0;
+    vehicles.applyTuningToVehicle(v, { underglowHex });
+    saveTuning();
+    audio.playClick();
+    showToast(underglowHex ? `✨ تم تركيب ليد سفلي (${btn.textContent}) على ${v.name}!` : 'تم إيقاف الليد السفلي', '#38bdf8');
+    renderGarageModal();
+  });
+});
+
+const garApplyDecorBtn = document.getElementById('gar-apply-decor');
+if (garApplyDecorBtn) {
+  garApplyDecorBtn.onclick = () => {
+    const v = garageTargetVehicle || resolveGarageTargetVehicle();
+    if (!v) return;
+    const slogan = (document.getElementById('gar-custom-slogan')?.value || '').trim().slice(0, 24);
+    const rawPlate = (document.getElementById('gar-plate-input')?.value || '').trim().slice(0, 12);
+    const plateNum = rawPlate ? (rawPlate.includes('خ') ? rawPlate : `خ ${rawPlate}`) : '';
+    vehicles.applyTuningToVehicle(v, { slogan, plateNum });
+    saveTuning();
+    audio.play('mission_complete', { volume: 0.7 });
+    showToast(`🎨 تم تثبيت الزينة ولوحة الخرطوم على ${v.name}!`, '#4ade80');
+    renderGarageModal();
+  };
+}
 
 // ==================== CO-OP & SOLO PICKUP TRUCK BED GUNNER ====================
 function enterTruckBed(v) {
@@ -3901,6 +4089,26 @@ function checkInteractables() {
       const actHit = activities.findNearbyAction(state.pos);
       if (actHit) activeAction = { kind: 'activity', ref: actHit, label: actHit.label };
     }
+    // 4c. Check Sudan Open World (Tea Stalls & Hour-Zero Midnight Stashes!)
+    if (!activeAction && sudanWorld) {
+      const swHit = sudanWorld.findNearbyAction(state.pos);
+      if (swHit) activeAction = { kind: 'sudan_ow', ref: swHit, label: swHit.label };
+    }
+    // 4d. Check Sudan Street Life (Free Water Sabeels & Foul/Ta'amiya Carts!)
+    if (!activeAction && streetLife) {
+      const slHit = streetLife.findNearbyAction(state.pos);
+      if (slHit) activeAction = { kind: 'street_life', ref: slHit, label: slHit.label };
+    }
+    // 4e. Check Fuel & Service Stations on foot
+    if (!activeAction && realisticDriving) {
+      const fsHit = realisticDriving.findNearbyFootAction(state.pos);
+      if (fsHit) activeAction = { kind: 'fuel_station', ref: fsHit.ref, label: fsHit.label };
+    }
+    // 4f. Check Al-Nasr Davori Pitch Penalty Challenge
+    if (!activeAction && culturePack) {
+      const cpHit = culturePack.findNearbyAction(state.pos);
+      if (cpHit) activeAction = { kind: 'culture_pack', ref: cpHit, label: cpHit.label };
+    }
     // 5. Check Sudanese Perk Kiosks
     if (!activeAction) {
       const perkAct = perks.findNearby(state.pos, 4.2);
@@ -3945,9 +4153,10 @@ function handleContextInteract() {
     const it = activeAction.ref;
     if (it.kind === 'workshop') {
       state.hp = state.maxHp;
+      vehicles.refuelAndRepairAll(100, 100);
       audio.play('perk_drink', { volume: 0.8 });
       toggleGarageModal(true);
-      showToast('مرحباً بك في ورشة شارع الستين — تم فحص وتجهيز مركباتك!', '#f59e0b');
+      showToast('مرحباً بك في ورشة شارع الستين — تمت صيانة المكنة وتفويل مركباتك 100%!', '#f59e0b');
     } else if (it.kind === 'supermarket') {
       if (state.cash < 110) { showToast('تحتاج 110 CP لشراء مؤن السوبرماركت', '#fca5a5'); return; }
       state.cash -= 110;
@@ -3991,6 +4200,14 @@ function handleContextInteract() {
     const a = activeAction.ref;
     if (a.type === 'act_airdrop') activities.collectAirdrop(true);
     else if (a.type === 'act_race') activities.startRace(a.raceId);
+  } else if (activeAction.kind === 'sudan_ow') {
+    sudanWorld?.handleInteract(activeAction.ref);
+  } else if (activeAction.kind === 'street_life') {
+    streetLife?.handleInteract(activeAction.ref);
+  } else if (activeAction.kind === 'fuel_station') {
+    realisticDriving?.serviceVehicleAtStation(activeAction.ref?.veh, activeAction.ref?.station);
+  } else if (activeAction.kind === 'culture_pack') {
+    culturePack?.handleInteract(activeAction.ref);
   } else if (activeAction.kind === 'house') {
     const h = activeAction.ref;
     if (h.type === 'house_gate') {
@@ -4357,11 +4574,18 @@ function updateDriving(dt, elapsed, pad) {
       state.shake = 0.06;
       gtaAction.onVehicleCrash(impactSpd);
     },
-    { isNight: weather.isNight(), weatherMode: weather.mode, wetness: weather.wetness, traffic, onStuntLand: (airTime) => {
-      gamepad.rumble(240, 0.65, 0.9);
-      state.shake = 0.045;
-      gtaAction.onStuntLanding(airTime, addCash, (xp) => activities.addXp(xp));
-    } }
+    {
+      isNight: weather.isNight(),
+      weatherMode: weather.mode,
+      wetness: weather.wetness,
+      traffic,
+      onSpeedBumpHit: (kmh, v) => realisticDriving?.onSpeedBumpHit(kmh, v),
+      onStuntLand: (airTime) => {
+        gamepad.rumble(240, 0.65, 0.9);
+        state.shake = 0.045;
+        gtaAction.onStuntLanding(airTime, addCash, (xp) => activities.addXp(xp));
+      }
+    }
   );
 
   if (vehState) {
@@ -4370,6 +4594,20 @@ function updateDriving(dt, elapsed, pad) {
     document.getElementById('veh-kmh').textContent = String(vehState.kmh);
     const nFill = document.getElementById('veh-nitro-fill');
     if (nFill) nFill.style.width = `${vehState.nitro}%`;
+    const fFill = document.getElementById('veh-fuel-fill');
+    const fPct = document.getElementById('veh-fuel-pct');
+    if (fFill) {
+      fFill.style.width = `${vehState.fuel}%`;
+      fFill.style.background = vehState.fuel <= 20 ? '#ef4444' : 'linear-gradient(90deg, #d97706, #fbbf24)';
+    }
+    if (fPct) fPct.textContent = `${vehState.fuel}%`;
+    const hFill = document.getElementById('veh-hp-fill');
+    const hPct = document.getElementById('veh-hp-pct');
+    if (hFill) {
+      hFill.style.width = `${vehState.engineHp}%`;
+      hFill.style.background = vehState.engineHp <= 30 ? '#ef4444' : (vehState.engineHp <= 55 ? '#f59e0b' : 'linear-gradient(90deg, #16a34a, #4ade80)');
+    }
+    if (hPct) hPct.textContent = `${vehState.engineHp}%`;
     const wantDriveFov = vehState.nitroActive ? 86 : (72 + Math.min(9, vehState.kmh * 0.075));
     if (Math.abs(camera.fov - wantDriveFov) > 0.15) {
       camera.fov = THREE.MathUtils.lerp(camera.fov, wantDriveFov, Math.min(1, dt * 8));
@@ -4835,7 +5073,7 @@ function startGame(mode = 'story', enableSplit = false) {
   storyDrama.resetForMode(gameMode, state.mission);
 
   if (gameMode === 'freeroam') {
-    weather.setTime(15.2);
+    weather.setTime(8.5);
     physics.setMugranUnlocked(true);
     physics.setBridgeUnlocked(true);
     physics.setOmdurmanUnlocked(true);
@@ -4850,14 +5088,15 @@ function startGame(mode = 'story', enableSplit = false) {
       if (p.type === 'fuel' || p.type === 'intel') { p.collected = true; p.mesh.visible = false; }
     }
     state.cash = Math.max(state.cash, 2500);
-    document.getElementById('chapter-badge').textContent = 'تجوال حر • كامل الخرطوم';
-    document.getElementById('obj-text').textContent = 'جميع الـ 35 حياً والـ 8 كباري والمباني المفتوحة متاحة لك الآن — افتح قائمة Start للخريطة والسباقات والمهمات!';
+    document.getElementById('chapter-badge').textContent = 'حياة الخرطوم • عالم مفتوح + RP';
+    document.getElementById('obj-text').textContent = 'نهار الخرطوم سلمي 100% — افتح التلفون [N] لتطبيق ترحال وبنكك وأدوار Sudan RP، أو اسهر لساعة الصفر 00:00!';
     showSub(
-      'الخرطوم الكبرى الكاملة — تجوال حر',
-      'كل الكباري والأحياء مفتوحة الآن: حي النصر، العمارات، الكلاكلة، الفتيحاب، المريخ والهلال، الحلفايا، بحري، وتوتي! افتح الخريطة [Start/Tab] وحدد أي مسار GPS.',
-      7000,
+      'حياة الخرطوم — عالم مفتوح سلمي + ساعة الصفر 00:00',
+      'المدينة آمنة بالكامل طوال النهار بدون وحوش! افتح التلفون [N] لقبول مشاوير ترحال، الاستثمار في بنكك، اختيار دورك في Sudan RP، وزيارة قعدة ست الشاي.',
+      7500,
       false
     );
+    sudanWorld?.onEnterGameMode('freeroam');
   } else if (gameMode === 'endless') {
     weather.setTime(22.0);
     physics.setMugranUnlocked(true);
@@ -4874,8 +5113,10 @@ function startGame(mode = 'story', enableSplit = false) {
       if (p.type === 'fuel' || p.type === 'intel') { p.collected = true; p.mesh.visible = false; }
     }
     state.cash = 250;
+    sudanWorld?.onEnterGameMode('endless');
     startEndlessWave(1);
   } else {
+    sudanWorld?.onEnterGameMode('story');
     weather.setTime(15.5); // Start at Golden Khartoum Afternoon (15:30)!
     updateMissionHUD();
     const m1 = MAIN_MISSIONS[1];
@@ -5184,6 +5425,11 @@ document.getElementById('btn-trigger-blackout').onclick = () => {
 window.addEventListener('keydown', (e) => {
   keys[e.code] = true;
   if (phase !== 'play' || padModalOpen || state.sleeping) return;
+  if (garageModalOpen) {
+    if (e.code === 'Escape') toggleGarageModal(false);
+    return;
+  }
+  if (culturePack && culturePack.handleKeyDown(e.code)) { e.preventDefault(); return; }
   if (storyDrama.decisionOpen && storyDrama.activeDecision) {
     const opts = storyDrama.activeDecision.options;
     if (e.code === 'Digit1' && opts[0]) storyDrama.chooseDecisionOption(opts[0].key);
@@ -5421,7 +5667,7 @@ let targetFpsCap = (() => {
     const saved = Number(localStorage.getItem(FPS_CAP_KEY));
     if (saved === 30 || saved === 45 || saved === 60) return saved;
   } catch (_) {}
-  return hwInfo.isLightGpu ? 45 : 60;
+  return hwInfo.isWeakMobile ? 30 : (hwInfo.isLightGpu ? 45 : 60);
 })();
 let _lastFrameMs = 0;
 
@@ -5444,10 +5690,14 @@ function setFpsCap(cap, announce = true) {
 setFpsCap(targetFpsCap, false);
 
 
-let cineGradeOn = true;
-canvas.classList.add('cine-vivid');
+let cineGradeOn = !hwInfo.isMobile;
+canvas.classList.toggle('cine-vivid', cineGradeOn);
 const btnCineGrade = document.getElementById('btn-cine-grade');
 if (btnCineGrade) {
+  btnCineGrade.classList.toggle('on-pill', cineGradeOn);
+  btnCineGrade.textContent = cineGradeOn
+    ? '✨ تحسين الألوان والحدة السينمائية: نشط ✓'
+    : '✨ تحسين الألوان والحدة السينمائية: متوقف (أسرع للهاتف)';
   btnCineGrade.onclick = () => {
     cineGradeOn = !cineGradeOn;
     canvas.classList.toggle('cine-vivid', cineGradeOn);
@@ -5754,8 +6004,12 @@ function animate(nowMs = performance.now()) {
     if (isNightNow && !state.wasNight) {
       state.wasNight = true;
       state.flashOn = true;
-      audio.play('siren', { volume: 0.55 });
-      showSub('إنذار الغروب — 19:00', 'حلّ الليل فوق الخرطوم! اختبأ المواطنون وبدأت الأصداء تنتشر في الشوارع. يمكنك النوم في منزلك الآمن لتقديم الوقت للصباح.', 6500, true);
+      if (gameMode === 'freeroam') {
+        showSub('مساء الخرطوم — 19:00', 'حلّ المساء! الشوارع ما زالت آمنة لترحال وقعدة ست الشاي حتى إنذار ساعة الصفر (23:30).', 5500, false);
+      } else {
+        audio.play('siren', { volume: 0.55 });
+        showSub('إنذار الغروب — 19:00', 'حلّ الليل فوق الخرطوم! اختبأ المواطنون وبدأت الأصداء تنتشر في الشوارع. يمكنك النوم في منزلك الآمن لتقديم الوقت للصباح.', 6500, true);
+      }
     } else if (!isNightNow && state.wasNight) {
       state.wasNight = false;
     }
@@ -6008,6 +6262,32 @@ function animate(nowMs = performance.now()) {
     }
     pcControls.update();
     souqSystem.update(dt, state.pos);
+    if (phase === 'play' && sudanWorld) {
+      const swFocus = vehicles.activeVehicle ? vehicles.activeVehicle.mesh.position : state.pos;
+      sudanWorld.update(dt, elapsed, swFocus, { isWeakMobile: hwInfo.isWeakMobile });
+    }
+    if (streetLife) {
+      const slFocus = vehicles.activeVehicle ? vehicles.activeVehicle.mesh.position : state.pos;
+      const isSpr = !vehicles.activeVehicle && !!(keys.ShiftLeft || keys.ShiftRight || touchSprint);
+      streetLife.update(dt, elapsed, slFocus, {
+        active: phase === 'play' && !modalBlocking3D,
+        inVehicle: !!vehicles.activeVehicle,
+        sprinting: isSpr,
+        gameMode
+      });
+    }
+    if (phase === 'play' && realisticDriving) {
+      realisticDriving.update(dt, elapsed, vehicles.activeVehicle);
+    }
+    if (culturePack) {
+      const cpFocus = vehicles.activeVehicle ? vehicles.activeVehicle.mesh.position : state.pos;
+      const curKmh = vehicles.activeVehicle ? Math.round(Math.abs(vehicles.activeVehicle.speed || 0) * 4.2) : 0;
+      culturePack.update(dt, elapsed, cpFocus, {
+        active: phase === 'play' && !modalBlocking3D,
+        activeVeh: vehicles.activeVehicle,
+        kmh: curKmh
+      });
+    }
     perfBooster.update(state.pos);
     echoPhone.setVisible(phase === 'play' && !modalBlocking3D);
     if (phase === 'play' && monsters && monsters.monsters) {

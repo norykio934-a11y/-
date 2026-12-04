@@ -13,7 +13,6 @@ export class PerformanceBooster {
 
   applySmartGraphicsDefaults() {
     if (!this.renderer) return;
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.35));
 
     if (this.scene) {
       let mainLightFound = false;

@@ -973,7 +973,7 @@ export class VehicleManager {
       _bumpHitRear: -1,
       paintMat: paint,
       baseColorHex: colorHex,
-      tuning: { colorHex, turbo: false, armorRam: false },
+      tuning: { colorHex, turbo: false, armorRam: false, slogan: '', plateNum: '', underglowHex: 0 },
       armorRamMesh,
       baseMaxSpeed: isGT ? 32.0 : (isCruiser ? 26.8 : (isTaxi ? 25.0 : (isHilux ? 23.5 : (isBus ? 20.5 : 17.5)))),
       baseAccel: isGT ? 22.5 : (isCruiser ? 17.2 : (isTaxi ? 16.5 : (isHilux ? 14.8 : (isBus ? 11.8 : 13.2)))),
@@ -987,6 +987,8 @@ export class VehicleManager {
       ramCooldown: 0,
       nitro: 100,
       nitroActive: false,
+      fuel: 100,
+      engineHp: 100,
       vy: 0,
       airTime: 0,
       isAirborne: false,
@@ -997,8 +999,129 @@ export class VehicleManager {
   }
 
   getVehicleTuning(v) {
-    if (!v) return { colorHex: 0xe2e6ec, turbo: false, armorRam: false };
+    if (!v) return { colorHex: 0xe2e6ec, turbo: false, armorRam: false, slogan: '', plateNum: '', underglowHex: 0 };
     return v.tuning;
+  }
+
+  _makeDecorTexture(kind, text) {
+    const cv = document.createElement('canvas');
+    cv.width = 256;
+    cv.height = kind === 'plate' ? 96 : 72;
+    const ctx = cv.getContext('2d');
+    if (kind === 'plate') {
+      // Authentic Sudanese Khartoum ('خ') License Plate!
+      ctx.fillStyle = '#f8fafc';
+      ctx.fillRect(0, 0, cv.width, cv.height);
+      ctx.fillStyle = '#15803d';
+      ctx.fillRect(0, 0, cv.width, 26);
+      ctx.strokeStyle = '#0f172a';
+      ctx.lineWidth = 6;
+      ctx.strokeRect(3, 3, cv.width - 6, cv.height - 6);
+      ctx.fillStyle = '#ffffff';
+      ctx.font = 'bold 16px system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('السودان  •  الخرطوم', cv.width / 2, 14);
+      ctx.fillStyle = '#0f172a';
+      ctx.font = '900 38px system-ui, monospace';
+      ctx.fillText(text || 'خ 4821', cv.width / 2, 62);
+    } else {
+      // Sudanese Rear Windshield / Tailgate Slogan Sticker
+      ctx.fillStyle = 'rgba(9, 14, 24, 0.88)';
+      ctx.fillRect(0, 0, cv.width, cv.height);
+      ctx.strokeStyle = '#facc15';
+      ctx.lineWidth = 4;
+      ctx.strokeRect(3, 3, cv.width - 6, cv.height - 6);
+      ctx.fillStyle = '#fde047';
+      ctx.font = 'bold 26px system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(text, cv.width / 2, cv.height / 2 + 1);
+    }
+    const tex = new THREE.CanvasTexture(cv);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.needsUpdate = true;
+    return tex;
+  }
+
+  _applySudanDecor(v) {
+    if (!v || !v.bodyGroup) return;
+    if (!v._decorGroup) {
+      const dg = new THREE.Group();
+      dg.userData.isSudanDecor = true;
+      dg.userData.noMerge = true;
+      dg.userData.neverCull = true;
+      v.bodyGroup.add(dg);
+      v._decorGroup = dg;
+    }
+
+    // Clear previous decor meshes cleanly
+    while (v._decorGroup.children.length > 0) {
+      const ch = v._decorGroup.children.pop();
+      if (ch.material?.map) ch.material.map.dispose();
+      if (ch.material) ch.material.dispose();
+      if (ch.geometry) ch.geometry.dispose();
+    }
+
+    const rearZ = -(v.halfL || 2.3) - 0.05;
+    const isRaksha = v.kind === 'raksha';
+    const isBus = v.kind === 'bus';
+
+    // 1. Sudanese Rear Slogan Sticker
+    const slogan = (v.tuning.slogan || '').trim();
+    if (slogan) {
+      const tex = this._makeDecorTexture('slogan', slogan.slice(0, 26));
+      const w = isRaksha ? 1.05 : (isBus ? 1.85 : 1.38);
+      const h = isRaksha ? 0.30 : (isBus ? 0.46 : 0.34);
+      const y = isRaksha ? 1.48 : (isBus ? 2.10 : 1.18);
+      const m = new THREE.Mesh(
+        new THREE.PlaneGeometry(w, h),
+        new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide })
+      );
+      m.position.set(0, y, rearZ);
+      m.rotation.y = Math.PI;
+      m.userData.isSudanDecor = true;
+      v._decorGroup.add(m);
+    }
+
+    // 2. Custom Khartoum License Plate ('خ')
+    const plate = (v.tuning.plateNum || '').trim();
+    if (plate) {
+      const tex = this._makeDecorTexture('plate', plate.slice(0, 14));
+      const pw = isRaksha ? 0.46 : 0.62;
+      const ph = isRaksha ? 0.19 : 0.24;
+      const py = isRaksha ? 0.56 : (isBus ? 0.68 : 0.58);
+      const m = new THREE.Mesh(
+        new THREE.PlaneGeometry(pw, ph),
+        new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide })
+      );
+      m.position.set(0, py, rearZ - 0.02);
+      m.rotation.y = Math.PI;
+      m.userData.isSudanDecor = true;
+      v._decorGroup.add(m);
+    }
+
+    // 3. Zero-Cost Additive Neon Underglow Plane (No expensive PointLight!)
+    const uHex = Number(v.tuning.underglowHex) || 0;
+    if (uHex > 0) {
+      const uw = (v.halfW || 1.0) * 2.2;
+      const ul = (v.halfL || 2.3) * 1.95;
+      const gm = new THREE.Mesh(
+        new THREE.PlaneGeometry(uw, ul),
+        new THREE.MeshBasicMaterial({
+          color: uHex,
+          transparent: true,
+          opacity: 0.42,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false,
+          side: THREE.DoubleSide
+        })
+      );
+      gm.rotation.x = -Math.PI / 2;
+      gm.position.set(0, 0.075, 0);
+      gm.userData.isSudanDecor = true;
+      v._decorGroup.add(gm);
+    }
   }
 
   applyTuningToVehicle(v, partial) {
@@ -1012,13 +1135,17 @@ export class VehicleManager {
     }
     v.maxSpeed = v.baseMaxSpeed * (v.tuning.turbo ? 1.25 : 1.0);
     v.accel = v.baseAccel * (v.tuning.turbo ? 1.28 : 1.0);
+    this._applySudanDecor(v);
   }
 
   exportAllTunings() {
     const out = {};
     for (let i = 0; i < this.vehicles.length; i++) {
       const v = this.vehicles[i];
-      if (v.tuning.turbo || v.tuning.armorRam || v.tuning.colorHex !== v.baseColorHex) {
+      if (
+        v.tuning.turbo || v.tuning.armorRam || v.tuning.colorHex !== v.baseColorHex ||
+        v.tuning.slogan || v.tuning.plateNum || v.tuning.underglowHex
+      ) {
         out[v.id] = { ...v.tuning };
       }
     }
@@ -1107,7 +1234,7 @@ export class VehicleManager {
           m.needsUpdate = true;
         }
       });
-      v.bodyGroup.children.forEach((ch) => { if (!ch.isSprite) ch.visible = false; });
+      v.bodyGroup.children.forEach((ch) => { if (!ch.isSprite && !ch.userData?.isSudanDecor) ch.visible = false; });
       if (options.hasBuiltInWheels && Array.isArray(v.wheels)) {
         v.wheels.forEach((w) => {
           if (w && w.parent && w.parent !== v.mesh) w.parent.visible = false;
@@ -1409,12 +1536,32 @@ export class VehicleManager {
     return target;
   }
 
+  refuelVehicle(v, target = 100) {
+    if (!v) return;
+    v.fuel = Math.max(0, Math.min(100, target));
+  }
+
+  repairVehicle(v, target = 100) {
+    if (!v) return;
+    v.engineHp = Math.max(0, Math.min(100, target));
+  }
+
+  refuelAndRepairAll(fuelTarget = 100, hpTarget = 100) {
+    for (let i = 0; i < this.vehicles.length; i++) {
+      const v = this.vehicles[i];
+      v.fuel = Math.max(v.fuel ?? 0, fuelTarget);
+      v.engineHp = Math.max(v.engineHp ?? 0, hpTarget);
+      v.nitro = 100;
+    }
+  }
+
   honk() {
     if (!this.activeVehicle || this.hornCd > 0) return;
     this.hornCd = 0.55;
     this.triggerHandAction('horn');
     const rate = this.activeVehicle.kind === 'raksha' ? 1.38 : (this.activeVehicle.kind === 'cruiser' ? 0.85 : 1.0);
     this.audio.play('horn', { volume: 0.72, rate });
+    if (this.onHonk) this.onHonk(this.activeVehicle);
   }
 
   applyRemoteTransform(id, x, z, rotY, speed = 0, steer = 0) {
@@ -1562,7 +1709,7 @@ export class VehicleManager {
     v.suspCorners[3].vel += rearImp + rollImp;
   }
 
-  _stepVehicleSuspension(v, dt, accelDelta, steer, speedFactor, handbrake, revSign, isPlayerMain = true) {
+  _stepVehicleSuspension(v, dt, accelDelta, steer, speedFactor, handbrake, revSign, isPlayerMain = true, onSpeedBumpHit = null) {
     if (!v || !v.suspCorners || !v.suspCfg) return;
     const cfg = v.suspCfg;
     const c = v.suspCorners;
@@ -1585,21 +1732,32 @@ export class VehicleManager {
       let hitF = -1;
       let hitR = -1;
       for (let bi = 0; bi < this.physics.speedBumps.length; bi++) {
-        const [sbx, sbz] = this.physics.speedBumps[bi];
-        if (Math.hypot(fx - sbx, fz - sbz) < 1.35) {
+        const [sbx, sbz, sbry = 0] = this.physics.speedBumps[bi];
+        const cosB = Math.cos(-sbry);
+        const sinB = Math.sin(-sbry);
+        const fdx = fx - sbx, fdz = fz - sbz;
+        const flx = fdx * cosB - fdz * sinB;
+        const flz = fdx * sinB + fdz * cosB;
+        if (Math.abs(flx) < 7.8 && Math.abs(flz) < 0.72) {
           hitF = bi;
-          bumpF = 0.095 * cfg.bumpGain;
+          bumpF = 0.115 * cfg.bumpGain;
         }
-        if (Math.hypot(rx - sbx, rz - sbz) < 1.35) {
+        const rdx = rx - sbx, rdz = rz - sbz;
+        const rlx = rdx * cosB - rdz * sinB;
+        const rlz = rdx * sinB + rdz * cosB;
+        if (Math.abs(rlx) < 7.8 && Math.abs(rlz) < 0.72) {
           hitR = bi;
-          bumpR = 0.095 * cfg.bumpGain;
+          bumpR = 0.115 * cfg.bumpGain;
         }
       }
       if (hitF >= 0 && v._bumpHitFront !== hitF) {
         c[0].vel += spdImp;
         c[1].vel += spdImp;
         if (isPlayerMain && this.audio.playSuspensionThump) {
-          this.audio.playSuspensionThump(Math.min(0.85, Math.abs(v.speed) / 22));
+          this.audio.playSuspensionThump(Math.min(0.95, Math.abs(v.speed) / 18));
+        }
+        if (isPlayerMain && onSpeedBumpHit) {
+          onSpeedBumpHit(Math.round(Math.abs(v.speed) * 4.2), v);
         }
       }
       if (hitR >= 0 && v._bumpHitRear !== hitR) {
@@ -1740,27 +1898,40 @@ export class VehicleManager {
     const { throttle = 0, brake = 0, steer = 0, handbrake = false, nitro = false, camYawOffset = 0 } = controls;
     v.prevSpeed = v.speed;
 
-    const canNitro = !!(nitro && v.nitro > 3 && (throttle > 0.05 || v.speed > 2.5));
+    if (typeof v.fuel !== 'number') v.fuel = 100;
+    if (typeof v.engineHp !== 'number') v.engineHp = 100;
+    const hasFuel = v.fuel > 0.05;
+    const hpFactor = v.engineHp <= 8 ? 0.22 : (v.engineHp < 30 ? 0.56 : (v.engineHp < 55 ? 0.82 : 1.0));
+
+    const canNitro = !!(hasFuel && v.engineHp > 15 && nitro && v.nitro > 3 && (throttle > 0.05 || v.speed > 2.5));
     v.nitroActive = canNitro;
-    const effAccel = canNitro ? v.accel * 1.88 : v.accel;
-    const effMaxSpd = canNitro ? v.maxSpeed * 1.38 : v.maxSpeed;
+    const baseEffAccel = v.accel * hpFactor;
+    const effAccel = canNitro ? baseEffAccel * 1.88 : baseEffAccel;
+    const effMaxSpd = (canNitro ? v.maxSpeed * 1.38 : v.maxSpeed) * hpFactor;
 
     if (canNitro) {
       v.nitro = Math.max(0, v.nitro - 30 * dt);
       v.speed += effAccel * dt;
-    } else if (throttle > 0.05) {
-      v.speed += v.accel * throttle * dt;
+    } else if (throttle > 0.05 && hasFuel) {
+      v.speed += baseEffAccel * throttle * dt;
     } else if (brake > 0.05) {
       const wetGrip = 1.0 - wetness * 0.24;
       if (v.speed > 0.8) v.speed -= v.accel * 2.2 * wetGrip * brake * dt;
-      else v.speed -= v.accel * 0.85 * brake * dt;
+      else if (hasFuel) v.speed -= baseEffAccel * 0.85 * brake * dt;
     } else {
       v.speed *= Math.pow(0.28, dt);
       if (Math.abs(v.speed) < 0.08) v.speed = 0;
     }
 
+    // Realistic Khartoum fuel consumption (Raksha economical, Bus/Cruiser heavier)
+    if (hasFuel && (Math.abs(v.speed) > 0.45 || throttle > 0.08)) {
+      const kindBurn = v.kind === 'raksha' ? 0.52 : (v.kind === 'taxi' ? 0.76 : (v.kind === 'bus' || v.kind === 'cruiser' ? 1.18 : 0.92));
+      const loadMult = (canNitro ? 2.15 : (0.35 + (Math.abs(v.speed) / Math.max(1, v.maxSpeed)) * 0.95));
+      v.fuel = Math.max(0, v.fuel - dt * 0.72 * kindBurn * loadMult);
+    }
+
     if (handbrake && !v.isAirborne) v.speed *= Math.pow(0.14, dt);
-    v.speed = Math.max(v.maxReverse, Math.min(effMaxSpd, v.speed));
+    v.speed = Math.max(v.maxReverse * hpFactor, Math.min(effMaxSpd, v.speed));
 
     const speedFactor = Math.min(1, Math.abs(v.speed) / 4.2);
     const revSign = v.speed >= 0 ? 1 : -1;
@@ -1770,7 +1941,7 @@ export class VehicleManager {
     }
 
     const accelDelta = (v.speed - v.prevSpeed) / Math.max(dt, 0.008);
-    this._stepVehicleSuspension(v, dt, accelDelta, steer, speedFactor, handbrake, revSign, true);
+    this._stepVehicleSuspension(v, dt, accelDelta, steer, speedFactor, handbrake, revSign, true, envState?.onSpeedBumpHit || null);
 
     v.steerVisual = THREE.MathUtils.lerp(v.steerVisual, -steer * 0.44, dt * 11);
     for (const piv of v.frontSteerPivots) piv.rotation.y = v.steerVisual;
@@ -1806,6 +1977,8 @@ export class VehicleManager {
         this.audio.play('crash', { volume: Math.min(0.88, Math.abs(v.speed) / 20) });
         this.physics.spawnBurst(new THREE.Vector3(finalX + fwdX * v.halfL * 0.85, 0.8, finalZ + fwdZ * v.halfL * 0.85), 0xffcc55, 8, 7);
         this._kickSuspension(v, v.speed > 0 ? 2.2 : -1.2, v.speed > 0 ? -1.1 : 2.2, (Math.random() - 0.5) * 0.8);
+        const armorMult = v.tuning?.armorRam ? 0.5 : 1.0;
+        v.engineHp = Math.max(4, (v.engineHp ?? 100) - (Math.abs(v.speed) - 4.5) * 1.65 * armorMult);
         if (onCrashImpact) onCrashImpact(Math.abs(v.speed));
       }
       v.speed *= Math.abs(v.speed) > 5.5 ? 0.25 : 0.45;
@@ -1864,6 +2037,8 @@ export class VehicleManager {
         this.audio.play('crash', { volume: Math.min(0.85, hitCarSpeed / 20) });
         this.physics.spawnBurst(new THREE.Vector3(finalX + fwdX * v.halfL * 0.7, 0.85, finalZ + fwdZ * v.halfL * 0.7), 0xfde047, 7, 6);
         this._kickSuspension(v, 1.9, -0.9, (Math.random() - 0.5) * 1.1);
+        const armorMult = v.tuning?.armorRam ? 0.5 : 1.0;
+        v.engineHp = Math.max(4, (v.engineHp ?? 100) - (hitCarSpeed - 3.8) * 1.35 * armorMult);
         if (onCrashImpact) onCrashImpact(hitCarSpeed);
       }
       v.speed *= 0.35;
@@ -2036,6 +2211,8 @@ export class VehicleManager {
       id: v.id,
       nitro: Math.round(v.nitro),
       nitroActive: !!v.nitroActive,
+      fuel: Math.round(v.fuel ?? 100),
+      engineHp: Math.round(v.engineHp ?? 100),
       driftAmt,
       isAirborne: !!v.isAirborne
     };

@@ -116,6 +116,35 @@ export class CombatVFX {
     });
   }
 
+  // V69: Damaged Vehicle Engine Hood Smoke (Gray at <55% HP, Dark Black at <30% HP)
+  spawnHoodSmoke(worldPos, severity = 0.5) {
+    if (this.puffs.length >= 30) return;
+    const isHeavy = severity >= 0.85;
+    const mat = new THREE.SpriteMaterial({
+      map: this.smokeTex,
+      color: isHeavy ? 0x1c1c20 : 0x7b8089,
+      transparent: true,
+      opacity: isHeavy ? 0.68 : 0.44,
+      depthWrite: false
+    });
+    const sp = new THREE.Sprite(mat);
+    sp.position.set(
+      worldPos.x + (Math.random() - 0.5) * 0.45,
+      worldPos.y,
+      worldPos.z + (Math.random() - 0.5) * 0.45
+    );
+    sp.scale.setScalar(isHeavy ? 0.62 : 0.44);
+    this.scene.add(sp);
+    this.puffs.push({
+      sprite: sp,
+      mat,
+      vel: new THREE.Vector3((Math.random() - 0.5) * 0.7, 1.35 + Math.random() * 0.75, (Math.random() - 0.5) * 0.7),
+      grow: isHeavy ? 2.6 : 1.9,
+      life: isHeavy ? 1.05 : 0.78,
+      maxLife: isHeavy ? 1.05 : 0.78
+    });
+  }
+
   update(dt) {
     for (let i = this.puffs.length - 1; i >= 0; i--) {
       const p = this.puffs[i];

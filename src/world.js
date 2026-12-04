@@ -11,7 +11,7 @@ function loadTex(loader, path, { repeatX = 1, repeatY = 1, srgb = true } = {}) {
     tex.repeat.set(repeatX, repeatY);
   }
   if (srgb) tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 4;
+  tex.anisotropy = _mobileTexMode ? 1 : 4;
   return tex;
 }
 
@@ -399,8 +399,14 @@ export function buildKhartoumWorld(scene, physics, tex, isMobile = false) {
   dashInst.instanceMatrix.needsUpdate = true;
   scene.add(dashInst);
 
-  // Subtle Black-Yellow Speed Bumps on Key Avenues (connected to vehicles suspension!)
-  const bumpCoords = [[228, -32, 0], [228, 36, 0], [0, 32, 0], [0, -76, 0], [0, 128, 0]];
+  // V69 Expanded Black-Yellow Khartoum Speed Bumps across Key Avenues (1 InstancedMesh draw call!)
+  const bumpCoords = [
+    [228, -32, 0], [228, 36, 0], [228, -62, 0],
+    [182, 9, Math.PI / 2], [150, 9, Math.PI / 2],
+    [0, 32, 0], [0, -76, 0], [0, -142, 0], [0, 128, 0],
+    [72, 206, Math.PI / 2],
+    [-254, -172, 0]
+  ];
   const bumpMat = new THREE.MeshStandardMaterial({ map: tex.curbAlbedo, color: 0xfacc15, roughness: 0.72 });
   const bumpInst = new THREE.InstancedMesh(new THREE.BoxGeometry(15.2, 0.055, 0.52), bumpMat, bumpCoords.length);
   bumpCoords.forEach(([bx, bz, ry], i) => {

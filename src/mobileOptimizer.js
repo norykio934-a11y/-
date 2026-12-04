@@ -36,8 +36,8 @@ export function detectHardwareTier(renderer, isTouch) {
     tier = 'desktop_dgpu';
   }
 
-  const isWeakMobileGpu = /powervr|mali-g52|mali-g57|mali-t|mali-4|adreno.*(50[0-9]|51[0-9]|61[0-9])|ge8320|img8322/.test(low);
-  const isWeakMobile = (tier === 'mobile') && (isWeakMobileGpu || memGb <= 4 || cores <= 4);
+  const isWeakMobileGpu = /powervr|mali-g52|mali-g57|mali-g68|mali-g72|mali-t|mali-4|adreno.*(30[0-9]|40[0-9]|50[0-9]|51[0-9]|53[0-9]|61[0-9])|ge832|img832|rogue|b-series/.test(low);
+  const isWeakMobile = (tier === 'mobile') && (isWeakMobileGpu || !low || memGb <= 4 || cores <= 6);
 
   return {
     tier,
@@ -83,11 +83,13 @@ export class MobilePerformanceEngine {
     if (typeof hwInfo === 'boolean') {
       this.tier = hwInfo ? 'mobile' : 'laptop_igpu';
       this.isMobile = hwInfo;
+      this.isWeakMobile = hwInfo;
       this.isLightGpu = true;
       this.gpuName = '';
     } else {
       this.tier = hwInfo?.tier || 'laptop_igpu';
       this.isMobile = this.tier === 'mobile';
+      this.isWeakMobile = !!hwInfo?.isWeakMobile;
       this.isLightGpu = this.tier !== 'desktop_dgpu';
       this.gpuName = hwInfo?.gpuName || '';
     }
@@ -190,7 +192,7 @@ export class MobilePerformanceEngine {
 
   convertObjectMaterialsIfLightGpu(root) {
     const isSoftwareFallback = /swiftshader|llvmpipe|software|basic render/i.test(this.gpuName || '');
-    if (!isSoftwareFallback || !root) return;
+    if ((!isSoftwareFallback && !this.isWeakMobile) || !root) return;
     root.traverse((obj) => {
       if (obj.isMesh && obj.material) {
         if (Array.isArray(obj.material)) {
@@ -427,7 +429,7 @@ export class MobilePerformanceEngine {
     if (this.safeHouse?.gateMesh) this._dynamicRoots.add(this.safeHouse.gateMesh);
 
     const isSoftwareFallback = /swiftshader|llvmpipe|software|basic render/i.test(this.gpuName || '');
-    if (isSoftwareFallback) {
+    if (isSoftwareFallback || this.isWeakMobile) {
       this.scene.traverse((obj) => {
         if (obj.isMesh && obj.material) {
           let inWeapon = false;
@@ -442,8 +444,8 @@ export class MobilePerformanceEngine {
       });
     }
 
-    const detailDist  = this.tier === 'mobile' ? 160 : (this.tier === 'laptop_igpu' ? 185 : 320);
-    const skylineDist = this.tier === 'mobile' ? 350 : (this.tier === 'laptop_igpu' ? 360 : 540);
+    const detailDist  = this.isWeakMobile ? 95  : (this.tier === 'mobile' ? 125 : (this.tier === 'laptop_igpu' ? 185 : 320));
+    const skylineDist = this.isWeakMobile ? 175 : (this.tier === 'mobile' ? 240 : (this.tier === 'laptop_igpu' ? 360 : 540));
 
     // Step A: Merge static city geometries into 180m sector chunks (-85% Draw Calls!)
     this._mergeStaticSectorGeometries(detailDist, skylineDist);
@@ -493,7 +495,7 @@ export class MobilePerformanceEngine {
     }
 
     if (worldRefs && worldRefs.allLamps) {
-      const lampR = this.tier === 'mobile' ? 135 : (this.tier === 'laptop_igpu' ? 180 : 250);
+      const lampR = this.isWeakMobile ? 85 : (this.tier === 'mobile' ? 115 : (this.tier === 'laptop_igpu' ? 180 : 250));
       const lampMaxSq = lampR * lampR;
       for (let i = 0; i < worldRefs.allLamps.length; i++) {
         const bulb = worldRefs.allLamps[i].bulb;

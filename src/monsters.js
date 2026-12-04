@@ -75,6 +75,11 @@ export class MonsterManager {
       : null;
   }
 
+  setHardwareTier(hwInfo) {
+    this.isWeakMobile = !!(hwInfo && hwInfo.isWeakMobile);
+    this.isMobile = !!(hwInfo && hwInfo.isMobile);
+  }
+
   registerCustomModel(slot, url, modelLib) {
     this.customAssets[slot] = { url, modelLib };
     // Retroactively upgrade any already-spawned monsters matching this slot
@@ -102,8 +107,8 @@ export class MonsterManager {
         obj.userData.isDynamicEntity = true;
         if (obj.isSkinnedMesh || obj.isMesh) {
           obj.frustumCulled = false;
-          obj.castShadow = true;
-          obj.receiveShadow = true;
+          obj.castShadow = !this.isWeakMobile;
+          obj.receiveShadow = !this.isWeakMobile;
         }
       });
       monster.bodyPivot.visible = false;
@@ -611,7 +616,6 @@ export class MonsterManager {
         continue;
       }
 
-      if (m.mixer) m.mixer.update(mdt);
       const pos = m.mesh.position;
 
       // Support single player OR multi-player array [ { pos, idx }, ... ] — chase closest target!
@@ -629,6 +633,16 @@ export class MonsterManager {
         dist = Math.hypot(targetPos.x - pos.x, targetPos.z - pos.z);
       }
       if (!targetPos || !Number.isFinite(dist)) continue;
+
+      // V66 Mobile Animation LOD: skip expensive skeletal skinning ticks for far-away monsters
+      if (m.mixer) {
+        if (!this.isWeakMobile || dist < 38) {
+          m.mixer.update(mdt);
+        } else if (dist < 75) {
+          m._animAcc = (m._animAcc || 0) + mdt;
+          if (m._animAcc >= 0.08) { m.mixer.update(m._animAcc); m._animAcc = 0; }
+        }
+      }
 
       if (m.mesh.userData.core) {
         m.mesh.userData.core.rotation.y = elapsed * 3.5;

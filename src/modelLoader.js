@@ -46,8 +46,22 @@ export class ModelLibrary {
           const root = gltf.scene || new THREE.Group();
           root.traverse((obj) => {
             if (obj.isMesh) {
-              obj.castShadow = true;
-              obj.receiveShadow = true;
+              obj.castShadow = !this._weakMobile;
+              obj.receiveShadow = !this._weakMobile;
+              if (this._weakMobile && obj.material) {
+                const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+                for (let mi = 0; mi < mats.length; mi++) {
+                  const m = mats[mi];
+                  if (m && m.isMeshStandardMaterial) {
+                    m.envMapIntensity = 0.55;
+                    if (m.map) m.map.anisotropy = 1;
+                    if (m.normalMap) m.normalMap = null;
+                    if (m.roughnessMap) m.roughnessMap = null;
+                    if (m.metalnessMap) m.metalnessMap = null;
+                    m.needsUpdate = true;
+                  }
+                }
+              }
             }
           });
           root.updateMatrixWorld(true);
@@ -132,7 +146,8 @@ export class ModelLibrary {
   }
 
   // Loads bundled kush_relic.glb + any user-dropped custom Draco/Mixamo .GLB slots seamlessly!
-  async loadAllConfiguredAssets({ renderer, scene, timeShift, glowGoldTex, vehicles, traffic, livingCity, weapons, playerAvatar, monsters, coop }) {
+  async loadAllConfiguredAssets({ renderer, scene, timeShift, glowGoldTex, vehicles, traffic, livingCity, weapons, playerAvatar, monsters, coop, hwInfo = null }) {
+    this._weakMobile = !!(hwInfo && hwInfo.isWeakMobile);
     const cfg = await this.loadManifest();
 
     // 1. Always load bundled Kushite Relic .GLB
@@ -140,8 +155,8 @@ export class ModelLibrary {
 
     if (!cfg || !cfg.slots) return this.loadedCustomSlots;
 
-    // 2. Optional HDRI Sky Environment
-    if (cfg.slots.sky_hdr) {
+    // 2. Optional HDRI Sky Environment (skipped on weak mobile GPUs to save VRAM & fragment bandwidth)
+    if (cfg.slots.sky_hdr && !this._weakMobile) {
       await this.applyOptionalHDRI(renderer, scene, cfg.slots.sky_hdr);
     }
 
