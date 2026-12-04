@@ -26,7 +26,7 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(event.request.url);
   if (url.origin !== self.location.origin) return;
 
-  // لا تخزّن API أو ملفات JSON في الكاش أولاً أبداً
+  // Never intercept serverless API calls or dynamic JSON manifests
   if (url.pathname.startsWith('/api/') || url.pathname.endsWith('.json')) return;
 
   if (
