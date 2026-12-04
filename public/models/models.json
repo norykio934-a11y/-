@@ -1,16 +1,16 @@
 {
-  "description": "Khartoum V64 — Real 3D .GLB Vehicles + 3D Soldier Character (All 7 Weapons)",
+  "description": "Khartoum V65 — Complete 3D Asset Pack (HDRI Sky + Vehicles + Soldier + 3D Weapons + Mutant Zombie & Cave Troll Boss)",
   "slots": {
-    "sky_hdr": "",
+    "sky_hdr": "/models/kloofendal_43d_clear_puresky_1k.hdr",
     "hilux": "/models/vehicles/toyota_hilux_1983.glb",
     "taxi": "/models/vehicles/corolla_taxi.glb",
     "raksha": "/models/vehicles/sudan_raksha.glb",
     "bus": "/models/vehicles/nagoya_city_bus.glb",
-    "akm": "",
-    "shotgun": "",
-    "sniper": "",
+    "akm": "/models/weapons/ak47.glb",
+    "shotgun": "/models/weapons/remington_m870.glb",
+    "sniper": "/models/weapons/barrett_m82.glb",
     "survivor": "/models/soldier.glb",
-    "monster": "",
-    "boss": ""
+    "monster": "/models/monsters/mutant_zombie.glb",
+    "boss": "/models/monsters/cave_troll_boss.glb"
   }
 }
