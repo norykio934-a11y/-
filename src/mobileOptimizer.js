@@ -36,8 +36,8 @@ export function detectHardwareTier(renderer, isTouch) {
     tier = 'desktop_dgpu';
   }
 
-  const isWeakMobileGpu = /powervr|mali-g52|mali-g57|mali-g68|mali-g72|mali-t|mali-4|adreno.*(30[0-9]|40[0-9]|50[0-9]|51[0-9]|53[0-9]|61[0-9])|ge832|img832|rogue|b-series/.test(low);
-  const isWeakMobile = (tier === 'mobile') && (isWeakMobileGpu || !low || memGb <= 4 || cores <= 6);
+  const isWeakMobileGpu = /powervr|mali-g31|mali-g51|mali-g52|mali-g57|mali-g68|mali-g72|mali-g76|mali-t|mali-4|adreno.*(30[0-9]|40[0-9]|50[0-9]|51[0-9]|53[0-9]|61[0-9]|62[0-9])|ge832|img832|rogue|b-series/.test(low);
+  const isWeakMobile = (tier === 'mobile') && (isWeakMobileGpu || !low || memGb <= 6 || cores <= 6);
 
   return {
     tier,
@@ -444,8 +444,8 @@ export class MobilePerformanceEngine {
       });
     }
 
-    const detailDist  = this.isWeakMobile ? 95  : (this.tier === 'mobile' ? 125 : (this.tier === 'laptop_igpu' ? 185 : 320));
-    const skylineDist = this.isWeakMobile ? 175 : (this.tier === 'mobile' ? 240 : (this.tier === 'laptop_igpu' ? 360 : 540));
+    const detailDist  = this.isWeakMobile ? 78  : (this.tier === 'mobile' ? 115 : (this.tier === 'laptop_igpu' ? 185 : 320));
+    const skylineDist = this.isWeakMobile ? 148 : (this.tier === 'mobile' ? 225 : (this.tier === 'laptop_igpu' ? 360 : 540));
 
     // Step A: Merge static city geometries into 180m sector chunks (-85% Draw Calls!)
     this._mergeStaticSectorGeometries(detailDist, skylineDist);
@@ -482,7 +482,7 @@ export class MobilePerformanceEngine {
     if (!focusPos) return;
 
     if (this.vehicles && this.vehicles.updateVisibility) {
-      this.vehicles.updateVisibility(focusPos, this.tier);
+      this.vehicles.updateVisibility(focusPos, this.isWeakMobile ? 'weak_mobile' : this.tier);
     }
 
     const fx = focusPos.x;

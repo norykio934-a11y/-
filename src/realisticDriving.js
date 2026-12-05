@@ -269,13 +269,18 @@ export class RealisticDrivingManager {
     }
   }
 
-  update(dt, elapsed, activeVeh) {
+  update(dt, elapsed, activeVeh, focusPos = null) {
     if (this._lowFuelWarnCd > 0) this._lowFuelWarnCd -= dt;
     if (this._engineWarnCd > 0) this._engineWarnCd -= dt;
     if (this._bumpWarnCd > 0) this._bumpWarnCd -= dt;
 
+    const fp = focusPos || (activeVeh ? activeVeh.mesh.position : null);
+    const cullSq = this._cullDistSq || (110 * 110);
     for (let i = 0; i < this.stations.length; i++) {
-      this.stations[i].pad.rotation.z = elapsed * 0.6;
+      const st = this.stations[i];
+      const vis = !fp || (((fp.x - st.centerPos.x) ** 2 + (fp.z - st.centerPos.z) ** 2) <= cullSq);
+      if (st.mesh.visible !== vis) st.mesh.visible = vis;
+      if (vis) st.pad.rotation.z = elapsed * 0.6;
     }
 
     if (activeVeh && this.vfx?.spawnHoodSmoke) {

@@ -27,9 +27,9 @@ export class WeatherSystem {
     this.audio = audio;
     this.onWeatherChange = onWeatherChange;
 
-    // Real 24-Hour Khartoum Day/Night Clock (V73: Relaxed 2x Longer Day — 24h ≈ 28 real minutes!)
+    // Real 24-Hour Khartoum Day/Night Clock (V78: Relaxed 43-min Day + Pauses smoothly during Adhan!)
     this.timeHours = 15.5;
-    this.hoursPerRealMinute = 0.85;
+    this.hoursPerRealMinute = 0.55;
     this.timeFrozenAtNight = false;
 
     this.mode = 'clear'; // 'clear' | 'haboob' | 'storm' | 'apocalypse'
@@ -264,15 +264,15 @@ export class WeatherSystem {
     return { bg, fog, hemiInt, dirInt, sunAngle };
   }
 
-  update(dt, elapsed, focusPos, active = true, { sheltered = false } = {}) {
+  update(dt, elapsed, focusPos, active = true, { sheltered = false, adhanPlaying = false, isWeakMobile = false } = {}) {
     if (!active) {
       this.audio.setHaboobVolume(0);
       if (this.audio.setRainVolume) this.audio.setRainVolume(0, false);
       return;
     }
 
-    // Advance 24h Khartoum clock smoothly
-    if (!this.timeFrozenAtNight) {
+    // Advance 24h Khartoum clock smoothly (V78: pauses clock during Adhan so Isha NEVER overlaps Maghrib!)
+    if (!this.timeFrozenAtNight && !adhanPlaying) {
       this.timeHours = (this.timeHours + (this.hoursPerRealMinute / 60) * dt) % 24;
     }
 
@@ -367,7 +367,7 @@ export class WeatherSystem {
 
     this.scene.background.copy(baseBg);
     this.scene.fog.color.copy(baseFog);
-    const baseDensity = nightNow ? 0.0132 : 0.0052;
+    const baseDensity = isWeakMobile ? (nightNow ? 0.0145 : 0.0078) : (nightNow ? 0.0132 : 0.0052);
     const targetDensity = baseDensity + this.haboobLevel * 0.032 + this.rainLevel * 0.0075;
     this.scene.fog.density = THREE.MathUtils.lerp(this.scene.fog.density, targetDensity, dt * 1.4);
 

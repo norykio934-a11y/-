@@ -546,8 +546,12 @@ export class KhartoumEconomyV75 {
 
   // ==================== FRAME UPDATE ====================
   update(dt, elapsed, focusPos, { active = true, activeVeh = null } = {}) {
+    const cullSq = this._cullDistSq || (110 * 110);
     for (let i = 0; i < this.showrooms.length; i++) {
-      this.showrooms[i].ring.rotation.z = elapsed * 0.55;
+      const sh = this.showrooms[i];
+      const vis = !focusPos || (((focusPos.x - sh.pos.x) ** 2 + (focusPos.z - sh.pos.z) ** 2) <= cullSq);
+      if (sh.mesh.visible !== vis) sh.mesh.visible = vis;
+      if (vis) sh.ring.rotation.z = elapsed * 0.55;
     }
 
     // Show quick "🚌 خط المواصلات" button in Vehicle HUD when driving any Bus!

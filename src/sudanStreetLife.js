@@ -790,9 +790,20 @@ export class SudanStreetLifeManager {
     const h = this.weather.timeHours;
     const isNight = this.weather.isNight ? this.weather.isNight() : (h >= 19 || h < 5.5);
 
-    // 1. Animate Sabeel & Foul Cart rings
-    for (const s of this.sabeels) s.ring.rotation.z = elapsed * 0.65;
-    for (const c of this.foulCarts) c.ring.rotation.z = -elapsed * 0.65;
+    // 1. V78 Distance-Cull & Animate Sabeel & Foul Carts (saves 30+ Draw Calls on Mobile!)
+    const slCullSq = (this._cullDistSq || (95 * 95));
+    for (let i = 0; i < this.sabeels.length; i++) {
+      const s = this.sabeels[i];
+      const vis = ((focusPos.x - s.pos.x) ** 2 + (focusPos.z - s.pos.z) ** 2) <= slCullSq;
+      if (s.mesh.visible !== vis) s.mesh.visible = vis;
+      if (vis) s.ring.rotation.z = elapsed * 0.65;
+    }
+    for (let i = 0; i < this.foulCarts.length; i++) {
+      const c = this.foulCarts[i];
+      const vis = ((focusPos.x - c.pos.x) ** 2 + (focusPos.z - c.pos.z) ** 2) <= slCullSq;
+      if (c.mesh.visible !== vis) c.mesh.visible = vis;
+      if (vis) c.ring.rotation.z = -elapsed * 0.65;
+    }
 
     // 2. Real Khartoum Temperature Curve & Gentle Thirst/Fullness Mechanics
     // Peaks ~43C at 14:30, cools to ~24C at 05:00, -4.5C during rain
@@ -835,7 +846,7 @@ export class SudanStreetLifeManager {
     // 3. Exact 5 Khartoum Prayer Times Trigger
     if (this._lastClockHour !== null) {
       if (h < this._lastClockHour - 12) this._dayCounter++;
-      if (this.adhanEnabled) {
+      if (this.adhanEnabled && !this.adhanPlaying) {
         for (let i = 0; i < KHARTOUM_PRAYERS.length; i++) {
           const p = KHARTOUM_PRAYERS[i];
           const crossed = (this._lastClockHour < p.hour && h >= p.hour && (h - this._lastClockHour) < 0.8);

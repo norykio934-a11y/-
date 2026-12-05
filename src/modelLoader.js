@@ -49,18 +49,44 @@ export class ModelLibrary {
               obj.castShadow = !this._weakMobile;
               obj.receiveShadow = !this._weakMobile;
               if (this._weakMobile && obj.material) {
-                const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
-                for (let mi = 0; mi < mats.length; mi++) {
-                  const m = mats[mi];
-                  if (m && m.isMeshStandardMaterial) {
-                    m.envMapIntensity = 0.55;
-                    if (m.map) m.map.anisotropy = 1;
-                    if (m.normalMap) m.normalMap = null;
-                    if (m.roughnessMap) m.roughnessMap = null;
-                    if (m.metalnessMap) m.metalnessMap = null;
-                    m.needsUpdate = true;
-                  }
-                }
+                // V78 Mobile Graphics Rescue: Convert dark/heavy PBR MeshStandardMaterial into CRISP BRIGHT Phong/Lambert (3x faster + vivid colors without envMap!)
+                const toFastBright = (m) => {
+                  if (!m || !m.isMeshStandardMaterial) return m;
+                  if (m.map) m.map.anisotropy = 1;
+                  const col = m.color ? m.color.clone() : new THREE.Color(0xffffff);
+                  // Prevent dark metallic-paint blackouts when envMap is disabled on weak phones!
+                  if ((m.metalness || 0) > 0.45 && !m.map) col.lerp(new THREE.Color(0xdbe4f0), 0.25);
+                  const glossy = (m.roughness ?? 1) < 0.48 || !!m.transparent;
+                  const fastM = glossy
+                    ? new THREE.MeshPhongMaterial({
+                        color: col,
+                        map: m.map || null,
+                        emissive: m.emissive ? m.emissive.clone() : new THREE.Color(0x000000),
+                        emissiveMap: m.emissiveMap || null,
+                        emissiveIntensity: m.emissiveIntensity ?? 1.0,
+                        specular: new THREE.Color(0x94a3b8),
+                        shininess: 52,
+                        transparent: !!m.transparent,
+                        opacity: m.opacity ?? 1.0,
+                        side: m.side,
+                        depthWrite: m.depthWrite
+                      })
+                    : new THREE.MeshLambertMaterial({
+                        color: col,
+                        map: m.map || null,
+                        emissive: m.emissive ? m.emissive.clone() : new THREE.Color(0x000000),
+                        emissiveMap: m.emissiveMap || null,
+                        emissiveIntensity: m.emissiveIntensity ?? 1.0,
+                        transparent: !!m.transparent,
+                        opacity: m.opacity ?? 1.0,
+                        side: m.side,
+                        depthWrite: m.depthWrite
+                      });
+                  fastM.name = m.name || '';
+                  return fastM;
+                };
+                if (Array.isArray(obj.material)) obj.material = obj.material.map(toFastBright);
+                else obj.material = toFastBright(obj.material);
               }
             }
           });
@@ -196,6 +222,12 @@ export class ModelLibrary {
         }
         this.loadedCustomSlots.push('Nagoya City Bus GLB');
       } catch (_) {}
+    }
+
+    // V78 Weak-Mobile Frame Rescue: Keep iconic Sudanese Vehicle GLBs (Hilux, Raksha, Taxi, Bus),
+    // but skip ultra-heavy 15k-35k vertex Weapon/Soldier/Zombie GLBs so clean lightweight procedural models run at locked 30-45 FPS!
+    if (this._weakMobile) {
+      return this.loadedCustomSlots;
     }
 
     // 4. Optional Custom First-Person & Third-Person Weapon Models (AKM / Shotgun / Sniper)

@@ -835,9 +835,13 @@ export class SudanOpenWorldManager {
     if (!focusPos) return;
 
     if (this._roleAbilityCd > 0) this._roleAbilityCd = Math.max(0, this._roleAbilityCd - dt);
-    for (const t of this.teaStalls) {
+    const tsCullSq = this._cullDistSq || (95 * 95);
+    for (let i = 0; i < this.teaStalls.length; i++) {
+      const t = this.teaStalls[i];
       if (t.cd > 0) t.cd = Math.max(0, t.cd - dt);
-      t.ring.rotation.z = elapsed * 0.7;
+      const vis = ((focusPos.x - t.pos.x) ** 2 + (focusPos.z - t.pos.z) ** 2) <= tsCullSq;
+      if (t.mesh.visible !== vis) t.mesh.visible = vis;
+      if (vis) t.ring.rotation.z = elapsed * 0.7;
     }
 
     // Rotate stashes

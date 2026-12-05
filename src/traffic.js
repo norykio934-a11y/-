@@ -42,7 +42,15 @@ export class TrafficManager {
     }
 
     if (!this._sharedMats) {
-      this._sharedMats = {
+      this._sharedMats = this.isMobile ? {
+        glass:   new THREE.MeshPhongMaterial({ color: 0x1e3a5f, specular: 0x93c5fd, shininess: 90 }),
+        dark:    new THREE.MeshLambertMaterial({ color: 0x1e2430 }),
+        tireMat: new THREE.MeshLambertMaterial({ color: 0x16181f }),
+        rimMat:  new THREE.MeshLambertMaterial({ color: 0xcbd5e1 }),
+        hlMat:   new THREE.MeshBasicMaterial({ color: 0xf8fafc }),
+        tlMat:   new THREE.MeshBasicMaterial({ color: 0xef4444 }),
+        shadMat: new THREE.MeshBasicMaterial({ map: createContactShadowTexture(), transparent: true, opacity: 0.68, depthWrite: false })
+      } : {
         glass:   new THREE.MeshStandardMaterial({ color: 0x081524, roughness: 0.06, metalness: 0.96 }),
         dark:    new THREE.MeshStandardMaterial({ color: 0x16181f, roughness: 0.82 }),
         tireMat: new THREE.MeshStandardMaterial({ color: 0x101114, roughness: 0.92 }),
@@ -54,7 +62,9 @@ export class TrafficManager {
     }
     const { glass, dark, tireMat, rimMat, hlMat, tlMat, shadMat } = this._sharedMats;
     const g = new THREE.Group();
-    const paint = new THREE.MeshStandardMaterial({ color: colorHex, roughness: 0.22, metalness: 0.62 });
+    const paint = this.isMobile
+      ? new THREE.MeshPhongMaterial({ color: colorHex, specular: 0x94a3b8, shininess: 55 })
+      : new THREE.MeshStandardMaterial({ color: colorHex, roughness: 0.22, metalness: 0.62 });
 
     const wheels = [];
     const lights = [];
@@ -251,7 +261,7 @@ export class TrafficManager {
 
   update(dt, playerPos, playerVehicles, isNight, tierOrMobile = false) {
     const tier = typeof tierOrMobile === 'string' ? tierOrMobile : (tierOrMobile ? 'mobile' : 'laptop_igpu');
-    const cullR = tier === 'mobile' ? 95 : (tier === 'laptop_igpu' ? 165 : 280);
+    const cullR = tier === 'weak_mobile' ? 68 : (tier === 'mobile' ? 92 : (tier === 'laptop_igpu' ? 165 : 280));
     const cullSq = cullR * cullR;
     for (let i = 0; i < this.cars.length; i++) {
       const c = this.cars[i];

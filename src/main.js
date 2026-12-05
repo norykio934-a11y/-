@@ -88,8 +88,18 @@ document.getElementById('btn-install').addEventListener('click', async () => {
 document.getElementById('close-install-modal').addEventListener('click', () => {
   document.getElementById('install-modal').style.display = 'none';
 });
-document.getElementById('dismiss-rot-btn').addEventListener('click', () => {
+document.getElementById('dismiss-rot-btn')?.addEventListener('click', () => {
   document.body.classList.add('hide-rot-bar');
+});
+document.getElementById('btn-force-landscape')?.addEventListener('click', async () => {
+  try {
+    const el = document.documentElement;
+    const req = el.requestFullscreen || el.webkitRequestFullscreen;
+    if (req) await req.call(el, { navigationUI: 'hide' }).catch(() => {});
+    await screen.orientation?.lock?.('landscape').catch(() => {});
+  } catch (_) {}
+  window.AndroidNative?.keepImmersive?.();
+  setTimeout(handleViewportResize, 150);
 });
 
 // ==================== CAREER, PLAYER NAME & LEADERBOARD ====================
@@ -351,8 +361,17 @@ const canvas = document.getElementById('game-canvas');
 const _hasCoarsePtr = !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
 const _isMobileUA = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent || '')
   || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-const isTouch = _isMobileUA || (_hasCoarsePtr && (('ontouchstart' in window) || (navigator.maxTouchPoints > 0)));
+const isNativeApk = !!(window.AndroidNative || (window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform()));
+const isTouch = isNativeApk || _isMobileUA || (_hasCoarsePtr && (('ontouchstart' in window) || (navigator.maxTouchPoints > 0)));
 if (isTouch) document.body.classList.add('is-mobile');
+if (isNativeApk) {
+  document.body.classList.add('is-native-apk');
+  try { window.AndroidNative?.keepImmersive?.(); } catch (_) {}
+}
+function mobileHaptic(ms = 12) {
+  if (!isTouch) return;
+  try { navigator.vibrate?.(ms); } catch (_) {}
+}
 
 let renderer = null;
 try {
@@ -360,7 +379,7 @@ try {
     canvas,
     antialias: !isTouch,
     powerPreference: 'high-performance',
-    precision: 'highp',
+    precision: isTouch ? 'mediump' : 'highp',
     stencil: false
   });
 } catch (_) {
@@ -375,7 +394,7 @@ try {
 const hwInfo = detectHardwareTier(renderer, isTouch);
 const isLightGpu = hwInfo.isLightGpu;
 renderer.setSize(window.innerWidth, window.innerHeight);
-renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, hwInfo.isWeakMobile ? 0.78 : (hwInfo.isMobile ? 0.90 : (hwInfo.isLightGpu ? 1.0 : 1.35))));
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, hwInfo.isWeakMobile ? 0.90 : (hwInfo.isMobile ? 1.02 : (hwInfo.isLightGpu ? 1.0 : 1.35))));
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.20;
 renderer.shadowMap.enabled = false;
@@ -384,8 +403,8 @@ renderer.shadowMap.type = hwInfo.isLightGpu ? THREE.PCFShadowMap : THREE.PCFSoft
 const hwBadgeEl = document.getElementById('hw-tier-badge');
 if (hwBadgeEl) {
   const tierName = hwInfo.tier === 'mobile'
-    ? (hwInfo.isWeakMobile ? 'هاتف اقتصادي • V77 (أصوات سودانية + كاميرا GTA + 30 FPS)' : 'هاتف محمول • V77 (أصوات سودانية + كاميرا GTA)')
-    : (hwInfo.tier === 'laptop_igpu' ? 'لابتوب بكرت مدمج • V77 (أصوات سودانية + كاميرا GTA)' : 'كمبيوتر ببطاقة مخصصة • V77 الكاملة');
+    ? (hwInfo.isWeakMobile ? 'تطبيق الأندرويد V80 • وضع الهواتف الاقتصادية + إذاعة القرآن' : 'تطبيق الأندرويد V80 • شاشة أفقية + إذاعة القرآن')
+    : (hwInfo.tier === 'laptop_igpu' ? 'لابتوب بكرت مدمج • V80 السريع النقي' : 'كمبيوتر ببطاقة مخصصة • V80 الكاملة');
   hwBadgeEl.textContent = `⚡ ${tierName}`;
 }
 
@@ -516,6 +535,7 @@ const weapons = createWeaponsCatalog();
 const wpnOrder = ['akm', 'deagle', 'mp5', 'shotgun', 'pkm', 'sniper', 'rpg'];
 let currentWpn = weapons.akm;
 function playWeaponSfx(wpnId, volume = 0.92, pitchVar = 0.035, suppressed = false) {
+  if (carRadio.isQuranStation()) carRadio.pauseQuranForContext();
   if (audio.playWeaponShot) audio.playWeaponShot(wpnId, volume, pitchVar, suppressed);
   else audio.play(wpnId === 'shotgun' || wpnId === 'sniper' ? wpnId : 'akm', { volume, pitchVar });
 }
@@ -1538,7 +1558,26 @@ const echoPhone = new EchoPhone({
   },
   onCancelBusRoute: () => economyV75?.cancelBusRoute(),
   getVoiceTestList: () => (sudanVoices ? sudanVoices.getTestList() : []),
-  onTestSudanVoice: (key) => sudanVoices?.play(key, { volume: 1.05, showSub: true, force: true })
+  onTestSudanVoice: (key) => sudanVoices?.play(key, { volume: 1.05, showSub: true, force: true }),
+  onTuneQuranRadio: () => {
+    if (streetLife?.adhanPlaying) {
+      showToast('🕌 يُرفع الأذان الآن — تستطيع تشغيل القرآن الكريم بعد انتهاء الأذان', '#6ee7b7');
+      return;
+    }
+    if (sudanWorld && sudanWorld.hourZeroState && sudanWorld.hourZeroState !== 'day') {
+      showToast('📖 تتوقف إذاعة القرآن مؤقتاً أثناء ساعة الصفر 00:00 والقتال', '#fde047');
+      return;
+    }
+    const res = carRadio.tuneToQuranStation();
+    if (res?.ok) {
+      const lbl = document.getElementById('veh-radio-lbl');
+      if (lbl) lbl.textContent = res.station.name;
+      vehicles.setRadioStationLabel(res.station.name, true);
+      showToast('📖 99.0 FM — الشيخ نورين محمد صديق رحمه الله (أواخر البقرة)', '#6ee7b7');
+    } else {
+      showToast('📖 تتوقف إذاعة القرآن تلقائياً أثناء الأذان والقتال', '#fde047');
+    }
+  }
 });
 
 sudanWorld = new SudanOpenWorldManager(scene, {
@@ -1615,6 +1654,25 @@ sudanVoices = new SudanVoiceManagerV77({
   carRadio,
   callbacks: { showSub }
 });
+
+// V80 Respectful Quran Radio Context Guard: never overlaps with Adhan, Hour Zero 00:00, or nearby monster combat!
+carRadio.canPlayQuranCheck = () => {
+  if (streetLife?.adhanPlaying) return false;
+  if (sudanWorld && sudanWorld.hourZeroState && sudanWorld.hourZeroState !== 'day') return false;
+  if (monsters && monsters.monsters) {
+    const fp = vehicles.activeVehicle ? vehicles.activeVehicle.mesh.position : state.pos;
+    for (let i = 0; i < monsters.monsters.length; i++) {
+      const m = monsters.monsters[i];
+      if (!m.dead && m.mesh && m.mesh.position.distanceToSquared(fp) < (48 * 48)) return false;
+    }
+  }
+  return true;
+};
+carRadio.onStationChange = (st) => {
+  const lbl = document.getElementById('veh-radio-lbl');
+  if (lbl && st?.name) lbl.textContent = st.name;
+  if (st?.name) vehicles.setRadioStationLabel(st.name, false);
+};
 
 vehicles.onHonk = (veh) => {
   if (sudanWorld && veh) sudanWorld.onPlayerHonk(veh.mesh.position);
@@ -1699,6 +1757,18 @@ bindClick('btn-start-busline', () => {
     economyV75.startBusRoute('line_nasr_saha', focus, state.yaw);
   }
 });
+
+// V78 Universal Mobile Distance-Cull Radius for all Sudan World Props (-200 Draw Calls on phones!)
+{
+  const propR = hwInfo.isWeakMobile ? 76 : (hwInfo.isMobile ? 105 : 220);
+  const propSq = propR * propR;
+  if (sudanWorld) sudanWorld._cullDistSq = propSq;
+  if (streetLife) streetLife._cullDistSq = propSq;
+  if (realisticDriving) realisticDriving._cullDistSq = propSq;
+  if (culturePack) culturePack._cullDistSq = propSq;
+  if (polishV72) polishV72._cullDistSq = propSq;
+  if (economyV75) economyV75._cullDistSq = propSq;
+}
 
 const pcControls = new PCControlsManager({
   canvas,
@@ -5209,6 +5279,22 @@ function startGame(mode = 'story', enableSplit = false) {
   streetLife?.preloadAdhan?.();
   sudanVoices?.preloadAll?.();
   economyV75?.maybeShowFirstTimeWelcome?.();
+  if (isTouch) {
+    mobileHaptic(18);
+    if (isNativeApk) {
+      window.AndroidNative?.keepImmersive?.();
+    } else if (!document.fullscreenElement && !document.webkitFullscreenElement) {
+      const el = document.documentElement;
+      const req = el.requestFullscreen || el.webkitRequestFullscreen;
+      if (req) {
+        try {
+          const p = req.call(el, { navigationUI: 'hide' });
+          if (p && p.then) p.then(() => screen.orientation?.lock?.('landscape').catch(() => {})).catch(() => {});
+        } catch (_) {}
+      }
+      screen.orientation?.lock?.('landscape').catch(() => {});
+    }
+  }
   document.getElementById('start-screen').style.display = 'none';
   const mmEl = document.getElementById('modes-modal'); if (mmEl) mmEl.style.display = 'none';
   const moEl = document.getElementById('menu-options-modal'); if (moEl) moEl.style.display = 'none';
@@ -6216,7 +6302,11 @@ function animate(nowMs = performance.now()) {
     vehicles.updateRemoteVehicles(dt);
 
     const focusPos = vehicles.activeVehicle ? vehicles.activeVehicle.mesh.position : state.pos;
-    weather.update(dt, elapsed, focusPos, true, { sheltered: !!(vehicles.cockpitMode || safeHouse.isInsideSafeZone(focusPos.x, focusPos.z)) });
+    weather.update(dt, elapsed, focusPos, true, {
+      sheltered: !!(vehicles.cockpitMode || safeHouse.isInsideSafeZone(focusPos.x, focusPos.z)),
+      adhanPlaying: !!(streetLife && streetLife.adhanPlaying),
+      isWeakMobile: hwInfo.isWeakMobile
+    });
 
     // Nightfall Alert Transition (Citizens shelter + flashlight auto-on!)
     if (isNightNow && !state.wasNight) {
@@ -6324,7 +6414,7 @@ function animate(nowMs = performance.now()) {
       }
     }
 
-    traffic.update(dt, focusPos, vehicles.vehicles, isNightNow, hwInfo.tier);
+    traffic.update(dt, focusPos, vehicles.vehicles, isNightNow, hwInfo.isWeakMobile ? 'weak_mobile' : hwInfo.tier);
     if (splitScreen) {
       player2.update(dt, elapsed, focusPos, pickups, isNightNow);
     }
@@ -6500,7 +6590,8 @@ function animate(nowMs = performance.now()) {
       });
     }
     if (phase === 'play' && realisticDriving) {
-      realisticDriving.update(dt, elapsed, vehicles.activeVehicle);
+      const rdFocus = vehicles.activeVehicle ? vehicles.activeVehicle.mesh.position : state.pos;
+      realisticDriving.update(dt, elapsed, vehicles.activeVehicle, rdFocus);
     }
     if (culturePack) {
       const cpFocus = vehicles.activeVehicle ? vehicles.activeVehicle.mesh.position : state.pos;
@@ -6517,7 +6608,8 @@ function animate(nowMs = performance.now()) {
         activeVeh: vehicles.activeVehicle,
         cockpitMode: !!vehicles.cockpitMode,
         nearFuelStation: !!(realisticDriving && realisticDriving.nearbyStation),
-        tirhalWaiting: !!(sudanWorld && sudanWorld.activeRide && sudanWorld.activeRide.stage === 'boarding')
+        tirhalWaiting: !!(sudanWorld && sudanWorld.activeRide && sudanWorld.activeRide.stage === 'boarding'),
+        focusPos: vehicles.activeVehicle ? vehicles.activeVehicle.mesh.position : state.pos
       });
     }
     if (gtaVisuals) {
@@ -6572,6 +6664,11 @@ function animate(nowMs = performance.now()) {
       }
       const danger = minDistSq < 1600 ? Math.max(0, Math.min(1, 1 - Math.sqrt(minDistSq) / 40)) : 0;
       echoPhone.setDangerLevel(danger);
+      if (carRadio.isQuranStation() && (minDistSq < 2304 || (sudanWorld && sudanWorld.hourZeroState !== 'day'))) {
+        if (carRadio.pauseQuranForContext()) {
+          showToast('📖 تم إيقاف إذاعة القرآن مؤقتاً احتراماً للقتال وساعة الصفر', '#fde047');
+        }
+      }
     }
     if (!modalBlocking3D) gfx.render();
   }
@@ -6585,6 +6682,49 @@ function animate(nowMs = performance.now()) {
   }
 }
 animate();
+
+// V79 Android Hardware Back Button Handler (Never kills the game accidentally!)
+let _lastAndroidBackMs = 0;
+window.addEventListener('android-back-button', () => {
+  mobileHaptic(14);
+  if (economyV75?.welcomeOpen) { economyV75.dismissWelcome(); return; }
+  if (polishV72?.photoMode) { polishV72.exitPhotoMode(); return; }
+  if (culturePack?.davori?.active) { culturePack.stopDavori(); return; }
+  if (echoPhone?.isOpen) { echoPhone.toggle(false); return; }
+  if (padModalOpen) { closePadModal(); return; }
+  if (garageModalOpen) { toggleGarageModal(false); return; }
+  if (noteOpen) { closeLoreNote(); return; }
+  if (state.sleeping) { cancelSleep(); return; }
+  if (gtaPauseOpen) { closeGtaPause(); return; }
+
+  const mm = document.getElementById('modes-modal');
+  if (mm && mm.style.display !== 'none') { mm.style.display = 'none'; return; }
+  const mo = document.getElementById('menu-options-modal');
+  if (mo && mo.style.display !== 'none') { mo.style.display = 'none'; return; }
+  const lb = document.getElementById('leaderboard-modal');
+  if (lb && lb.style.display === 'flex') { lb.style.display = 'none'; return; }
+
+  if (phase === 'play') {
+    openGtaPause('map');
+    return;
+  }
+
+  // On Main Menu: double-press Back within 2.2s to exit cleanly
+  const now = performance.now();
+  if (now - _lastAndroidBackMs < 2200) {
+    window.AndroidNative?.exitApp?.();
+  } else {
+    _lastAndroidBackMs = now;
+    showToast('اضغط زر الرجوع مرة أخرى للخروج من اللعبة', '#fde047');
+  }
+});
+
+// Subtle native tactile feedback on touch buttons
+if (isTouch) {
+  ['t-interact', 'dt-horn', 'dt-exit', 'dt-nitro', 't-fire'].forEach((id) => {
+    document.getElementById(id)?.addEventListener('touchstart', () => mobileHaptic(10), { passive: true });
+  });
+}
 
 function handleViewportResize() {
   const w = Math.max(1, window.innerWidth);

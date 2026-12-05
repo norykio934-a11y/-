@@ -32,7 +32,8 @@ export class EchoPhone {
     onStartBusRoute,
     onCancelBusRoute,
     getVoiceTestList,
-    onTestSudanVoice
+    onTestSudanVoice,
+    onTuneQuranRadio
   } = {}) {
     this.callbacks = {
       onOpenChange,
@@ -67,7 +68,8 @@ export class EchoPhone {
       onStartBusRoute,
       onCancelBusRoute,
       getVoiceTestList,
-      onTestSudanVoice
+      onTestSudanVoice,
+      onTuneQuranRadio
     };
 
     this.isOpen = false;
@@ -132,6 +134,30 @@ export class EchoPhone {
       .ep-key-hint { opacity: 0.7; font-size: 11px; }
       @media (pointer: coarse) {
         .ep-key-hint { display: none; }
+      }
+      @media (max-height: 520px) and (orientation: landscape), (pointer: coarse) and (orientation: landscape) {
+        #echo-phone-trigger {
+          top: max(82px, calc(env(safe-area-inset-top) + 74px));
+          left: max(14px, env(safe-area-inset-left));
+          transform: none;
+          padding: 6px 10px;
+          font-size: 11.5px;
+          border-radius: 10px;
+        }
+        #echo-phone-trigger:hover { transform: none; }
+        #echo-phone-shell {
+          right: max(14px, env(safe-area-inset-right));
+          width: min(312px, calc(100vw - 28px));
+          height: calc(100dvh - 14px);
+          border-radius: 18px;
+        }
+        .ep-status { padding: 5px 11px 4px; font-size: 10px; }
+        .ep-screen { padding: 7px 9px; }
+        .ep-grid { gap: 5px; }
+        .ep-app-btn { padding: 7px 4px; font-size: 10.5px; border-radius: 10px; }
+        .ep-app-btn .ico { font-size: 16px; }
+        .ep-nav { padding: 5px 8px; }
+        .ep-nav button { padding: 5px; font-size: 11px; }
       }
 
       #echo-phone-shell {
@@ -891,10 +917,19 @@ export class EchoPhone {
       const rs = this.callbacks.getRadioState ? this.callbacks.getRadioState() : null;
       const isPlaying = rs ? rs.playing : this.radioOn;
       this.radioOn = isPlaying;
+      const isQuranOn = !!(rs && rs.playing && rs.stationIdx === 6);
       this.screenEl.innerHTML = `
+        <div class="ep-card" style="background:linear-gradient(135deg,#064e3b,#0f172a);border-color:#34d399;text-align:center;">
+          <div style="font-size:12.5px;font-weight:900;color:#6ee7b7;">📖 99.0 FM • إذاعة القرآن الكريم — الخرطوم</div>
+          <div style="font-size:11px;color:#fef08a;margin:3px 0;">الشيخ نورين محمد صديق رحمه الله • أواخر سورة البقرة</div>
+          <button class="ep-action-btn" id="ep-quran-btn" style="background:${isQuranOn ? '#dc2626' : '#059669'};">
+            ${isQuranOn ? '⏹ إيقاف التلاوة' : '▶ استماع لتلاوة الشيخ نورين'}
+          </button>
+          <div style="font-size:9.5px;color:#a7f3d0;margin-top:4px;">تتوقف تلقائياً احتراماً عند الأذان وساعة الصفر 00:00 والقتال.</div>
+        </div>
         <div class="ep-card" style="text-align:center;">
-          <div style="font-size:24px;">📻</div>
-          <div style="font-weight:800;color:#fbbf24;margin:4px 0;">راديو الخرطوم وأغانيك السودانية</div>
+          <div style="font-size:20px;">📻</div>
+          <div style="font-weight:800;color:#fbbf24;margin:2px 0;">راديو الخرطوم وأغانيك السودانية</div>
           <div style="font-size:11px;color:#cbd5e1;margin-bottom:4px;">${rs ? rs.stationName : '102.1 FM • لو-فاي النيل'}</div>
           <div class="ep-row">
             <button class="ep-action-btn" id="ep-radio-toggle">${isPlaying ? 'إيقاف الراديو' : '▶ تشغيل الراديو'}</button>
@@ -912,6 +947,16 @@ export class EchoPhone {
           <div style="font-size:10px;color:#94a3b8;margin-top:5px;">تتوقف الموسيقى تلقائياً عند رفع الأذان وتعود بعد انتهائه.</div>
         </div>
       `;
+      this.screenEl.querySelector('#ep-quran-btn').onclick = () => {
+        if (isQuranOn) {
+          this.radioOn = false;
+          this.callbacks.onToggleRadio?.(false);
+        } else {
+          this.radioOn = true;
+          this.callbacks.onTuneQuranRadio?.();
+        }
+        this.openApp('radio');
+      };
       this.screenEl.querySelector('#ep-radio-toggle').onclick = () => {
         this.radioOn = !this.radioOn;
         this.callbacks.onToggleRadio?.(this.radioOn);

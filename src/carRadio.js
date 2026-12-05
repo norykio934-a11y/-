@@ -6,12 +6,13 @@ const RADIO_DB_NAME = 'EchoesKhartoumRadioDB';
 const RADIO_DB_STORE = 'tracks';
 
 const STATIONS = [
-  { id: 0, name: 'الراديو: مغلق',                 short: 'مغلق' },
-  { id: 1, name: '102.1 FM • لو-فاي النيل',        short: 'لو-فاي النيل' },
-  { id: 2, name: '105.0 FM • إيقاع النيلين',       short: 'إيقاع النيلين' },
-  { id: 3, name: '98.4 FM • موجات طوارئ الخرطوم',  short: 'طوارئ 98.4' },
-  { id: 4, name: '104.0 FM • صوت المقرن (غامض)',   short: 'صوت المقرن 104' },
-  { id: 5, name: '108.5 FM • أغانيك السودانية',    short: 'أغانيك MP3' }
+  { id: 0, name: 'الراديو: مغلق',                             short: 'مغلق' },
+  { id: 1, name: '102.1 FM • لو-فاي النيل',                    short: 'لو-فاي النيل' },
+  { id: 2, name: '105.0 FM • إيقاع النيلين',                   short: 'إيقاع النيلين' },
+  { id: 3, name: '98.4 FM • موجات طوارئ الخرطوم',              short: 'طوارئ 98.4' },
+  { id: 4, name: '104.0 FM • صوت المقرن (غامض)',               short: 'صوت المقرن 104' },
+  { id: 5, name: '108.5 FM • أغانيك السودانية',                short: 'أغانيك MP3' },
+  { id: 6, name: '99.0 FM • 📖 القرآن الكريم — الشيخ نورين',    short: 'القرآن الكريم' }
 ];
 
 function openRadioDB() {
@@ -69,6 +70,22 @@ export class CarRadio {
     this.customTracks = []; // { name, url, blob }
     this.customTrackIdx = 0;
     this._customAudioEl = null;
+
+    // V80 Pristine Embedded Quran Radio (Sheikh Noreen Muhammad Siddiq — Surah Al-Baqarah 285-286)
+    this._quranBlobUrl = null;
+    this._quranAudioEl = typeof Audio !== 'undefined' ? new Audio() : null;
+    if (this._quranAudioEl) {
+      this._quranAudioEl.preload = 'auto';
+      this._quranAudioEl.playsInline = true;
+      this._quranAudioEl.loop = false;
+    }
+    this._quranWebSrc = null;
+    this._quranBuffer = null;
+    this._quranModPromise = null;
+    this._quranRepeatTimer = null;
+    this._quranPlayToken = 0;
+    this.canPlayQuranCheck = null;
+
     this._restoreSavedTracks();
   }
 
@@ -132,6 +149,115 @@ export class CarRadio {
     return this.playing && this.stationIdx === 4;
   }
 
+  isQuranStation() {
+    return this.playing && this.stationIdx === 6;
+  }
+
+  async _ensureQuranModule() {
+    if (!this._quranModPromise) {
+      this._quranModPromise = import('./quranAudioData.js').catch(() => null);
+    }
+    return this._quranModPromise;
+  }
+
+  _stopQuranAudio() {
+    this._quranPlayToken++;
+    if (this._quranRepeatTimer) {
+      clearTimeout(this._quranRepeatTimer);
+      this._quranRepeatTimer = null;
+    }
+    if (this._quranAudioEl) {
+      try {
+        this._quranAudioEl.onended = null;
+        this._quranAudioEl.pause();
+        this._quranAudioEl.currentTime = 0;
+      } catch (_) {}
+    }
+    if (this._quranWebSrc) {
+      try { this._quranWebSrc.onended = null; this._quranWebSrc.stop(); } catch (_) {}
+      this._quranWebSrc = null;
+    }
+  }
+
+  async _playQuranStation() {
+    this._stopQuranAudio();
+    const token = this._quranPlayToken;
+    if (this.canPlayQuranCheck && !this.canPlayQuranCheck()) {
+      this.playing = false;
+      return;
+    }
+
+    const mod = await this._ensureQuranModule();
+    if (token !== this._quranPlayToken || !this.playing || this.stationIdx !== 6) return;
+
+    const scheduleRespectfulRepeat = () => {
+      if (token !== this._quranPlayToken || !this.playing || this.stationIdx !== 6) return;
+      // 4-second calm silence before softly repeating the recitation
+      this._quranRepeatTimer = setTimeout(() => {
+        if (token === this._quranPlayToken && this.playing && this.stationIdx === 6) {
+          this._playQuranStation();
+        }
+      }, 4000);
+    };
+
+    // Engine 1 (Preferred — Pure Unmodified Crystal-Clear MP3 Playback via Embedded Blob!)
+    try {
+      if (!this._quranBlobUrl && mod?.decodeQuranNoreenBytes) {
+        const bytes = mod.decodeQuranNoreenBytes();
+        this._quranBlobUrl = URL.createObjectURL(new Blob([bytes], { type: 'audio/mpeg' }));
+      }
+      if (this._quranAudioEl) {
+        this._quranAudioEl.src = this._quranBlobUrl || '/audio/quran_noreen_baqarah.mp3';
+        this._quranAudioEl.volume = 0.80;
+        this._quranAudioEl.currentTime = 0;
+        this._quranAudioEl.onended = scheduleRespectfulRepeat;
+        await this._quranAudioEl.play();
+        return;
+      }
+    } catch (_) {}
+
+    // Engine 2 (Fallback — Clean Direct WebAudio Buffer, zero distortion or FX)
+    try {
+      const ctx = this.audio?.ctx;
+      if (ctx && mod?.decodeQuranNoreenBytes) {
+        if (ctx.state === 'suspended') await ctx.resume().catch(() => {});
+        if (!this._quranBuffer) {
+          const bytes = mod.decodeQuranNoreenBytes();
+          this._quranBuffer = await ctx.decodeAudioData(bytes.buffer.slice(0));
+        }
+        if (token !== this._quranPlayToken || !this.playing || this.stationIdx !== 6) return;
+        const src = ctx.createBufferSource();
+        src.buffer = this._quranBuffer;
+        const g = ctx.createGain();
+        g.gain.setValueAtTime(0.82, ctx.currentTime);
+        src.connect(g);
+        g.connect(ctx.destination);
+        src.onended = scheduleRespectfulRepeat;
+        this._quranWebSrc = src;
+        src.start(0);
+      }
+    } catch (_) {}
+  }
+
+  tuneToQuranStation() {
+    if (this.canPlayQuranCheck && !this.canPlayQuranCheck()) {
+      return { ok: false, station: STATIONS[6] };
+    }
+    this.stationIdx = 6;
+    this.stop();
+    this.start();
+    const stObj = { ...STATIONS[6], name: this.getStationName() };
+    if (this.onStationChange) this.onStationChange(stObj);
+    return { ok: true, station: stObj };
+  }
+
+  pauseQuranForContext() {
+    if (!this.isQuranStation()) return false;
+    this.stop();
+    if (this.onStationChange) this.onStationChange({ ...STATIONS[0], name: STATIONS[0].name });
+    return true;
+  }
+
   _stopCustomAudio() {
     if (this._customAudioEl) {
       try { this._customAudioEl.pause(); } catch (_) {}
@@ -163,10 +289,16 @@ export class CarRadio {
 
   start() {
     if (this.stationIdx === 0) { this.stop(); return; }
+    if (this.stationIdx === 6 && this.canPlayQuranCheck && !this.canPlayQuranCheck()) {
+      this.stop();
+      return;
+    }
     if (this.playing) return;
     this.playing = true;
     this.step = 0;
-    if (this.stationIdx === 5) {
+    if (this.stationIdx === 6) {
+      this._playQuranStation();
+    } else if (this.stationIdx === 5) {
       this._playCurrentCustomTrack();
     } else {
       this._scheduleLoop(this.stationIdx);
@@ -177,15 +309,19 @@ export class CarRadio {
     this.playing = false;
     if (this.timer) { clearInterval(this.timer); this.timer = null; }
     this._stopCustomAudio();
+    this._stopQuranAudio();
   }
 
   nextStation() {
     this.stationIdx = (this.stationIdx + 1) % STATIONS.length;
     if (this.stationIdx === 5 && this.customTracks.length === 0) {
-      // Skip empty custom MP3 station when cycling via keyboard/HUD
+      // Skip empty custom MP3 station straight to 99.0 FM Quran Radio!
+      this.stationIdx = 6;
+    }
+    if (this.stationIdx === 6 && this.canPlayQuranCheck && !this.canPlayQuranCheck()) {
       this.stationIdx = 0;
     }
-    this.audio.play('radio_beep', { volume: 0.35 });
+    if (this.stationIdx !== 6) this.audio.play('radio_beep', { volume: 0.32 });
     this.stop();
     if (this.stationIdx !== 0) this.start();
     const stObj = { ...STATIONS[this.stationIdx], name: this.getStationName() };

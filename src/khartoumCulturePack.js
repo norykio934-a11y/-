@@ -197,6 +197,7 @@ export class KhartoumCulturePack {
 
     g.traverse((o) => { o.userData.noMerge = true; o.userData.neverCull = true; });
     this.root.add(g);
+    this._davoriGroup = g;
 
     // 3D Football (world space for smooth parabolic kicks!)
     const ball = new THREE.Mesh(
@@ -470,7 +471,13 @@ export class KhartoumCulturePack {
     }
 
     if (this._fineCooldown > 0) this._fineCooldown -= dt;
-    if (this._davoriRing) this._davoriRing.rotation.z = elapsed * 0.8;
+    // V78 Distance-Cull Davori Pitch, Traffic Lights & Radars (saves 75+ Draw Calls!)
+    const cpCullSq = this._cullDistSq || (105 * 105);
+    const davVis = this.davori.active || (((focusPos.x - 164) ** 2 + (focusPos.z + 46) ** 2) <= cpCullSq);
+    if (this._davoriGroup && this._davoriGroup.visible !== davVis) this._davoriGroup.visible = davVis;
+    if (this._ballMesh && this._ballMesh.visible !== davVis) this._ballMesh.visible = davVis;
+    if (this._gkMesh && this._gkMesh.visible !== davVis) this._gkMesh.visible = davVis;
+    if (davVis && this._davoriRing) this._davoriRing.rotation.z = elapsed * 0.8;
 
     // 1. Update Davori Penalty Mini-game
     if (this.davori.active) {
@@ -540,6 +547,9 @@ export class KhartoumCulturePack {
     const cycle = 27.0;
     for (let i = 0; i < this.trafficLights.length; i++) {
       const tl = this.trafficLights[i];
+      const tlVis = ((focusPos.x - tl.x) ** 2 + (focusPos.z - tl.z) ** 2) <= cpCullSq;
+      if (tl.mesh.visible !== tlVis) tl.mesh.visible = tlVis;
+      if (!tlVis) continue;
       const t = (elapsed + tl.phaseOffset) % cycle;
       const st = t < 14 ? 'green' : (t < 17 ? 'yellow' : 'red');
       if (st !== tl.state) {
@@ -552,17 +562,17 @@ export class KhartoumCulturePack {
       // V72: Traffic lights glow realistically without deducting any fines!
     }
 
-    // 3. Check Speed Radar Cameras while driving!
-    if (activeVeh) {
-      const vp = activeVeh.mesh.position;
-      for (let i = 0; i < this.radars.length; i++) {
-        const r = this.radars[i];
-        if (r.cd > 0) r.cd -= dt;
-        if (r.cd <= 0 && this._fineCooldown <= 0 && kmh > r.limitKmh) {
-          if (Math.hypot(vp.x - r.x, vp.z - r.z) < 12.5) {
-            r.cd = 30;
-            this._issueTrafficFine(`تجاوز السرعة (${kmh} كم/س)`, 85, r.name);
-          }
+    // 3. Distance-Cull & Check Speed Radar Cameras!
+    for (let i = 0; i < this.radars.length; i++) {
+      const r = this.radars[i];
+      const rVis = ((focusPos.x - r.x) ** 2 + (focusPos.z - r.z) ** 2) <= cpCullSq;
+      if (r.mesh.visible !== rVis) r.mesh.visible = rVis;
+      if (r.cd > 0) r.cd -= dt;
+      if (activeVeh && rVis && r.cd <= 0 && this._fineCooldown <= 0 && kmh > r.limitKmh) {
+        const vp = activeVeh.mesh.position;
+        if (Math.hypot(vp.x - r.x, vp.z - r.z) < 12.5) {
+          r.cd = 30;
+          this._issueTrafficFine(`تجاوز السرعة (${kmh} كم/س)`, 85, r.name);
         }
       }
     }

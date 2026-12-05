@@ -599,14 +599,20 @@ export class VehicleManager {
     } = this._getSharedMaterials();
     const sg = this._sculptGeos;
 
-    // Glossy Showroom Metallic Paint with Lightweight Procedural Sky-Horizon Reflection Map!
-    const paint = new THREE.MeshStandardMaterial({
-      color: colorHex,
-      roughness: 0.14,
-      metalness: 0.78,
-      envMap: this._artTex.carEnvMap,
-      envMapIntensity: 1.75
-    });
+    // Glossy Showroom Paint (V78: Bright fast Phong on Mobile for vivid GTA colors at 3x GPU speed; full PBR on PC!)
+    const paint = this.isMobile
+      ? new THREE.MeshPhongMaterial({
+          color: colorHex,
+          specular: new THREE.Color(0xcbd5e1),
+          shininess: 68
+        })
+      : new THREE.MeshStandardMaterial({
+          color: colorHex,
+          roughness: 0.14,
+          metalness: 0.78,
+          envMap: this._artTex.carEnvMap,
+          envMapIntensity: 1.75
+        });
 
     const wheels = [];
     const frontSteerPivots = [];
@@ -1422,9 +1428,9 @@ export class VehicleManager {
 
   updateVisibility(focusPos, tierOrMobile = false) {
     const tier = typeof tierOrMobile === 'string' ? tierOrMobile : (tierOrMobile ? 'mobile' : 'laptop_igpu');
-    const maxD = tier === 'mobile' ? 95 : (tier === 'laptop_igpu' ? 165 : 290);
+    const maxD = tier === 'weak_mobile' ? 68 : (tier === 'mobile' ? 92 : (tier === 'laptop_igpu' ? 165 : 290));
     const maxSq = maxD * maxD;
-    const intSq = (tier === 'mobile' ? 32 : 44) ** 2;
+    const intSq = (tier === 'weak_mobile' ? 18 : (tier === 'mobile' ? 28 : 44)) ** 2;
     for (let i = 0; i < this.vehicles.length; i++) {
       const v = this.vehicles[i];
       if (v === this.activeVehicle || v === this.gunnerVehicle || v.netTarget) {
@@ -1435,14 +1441,13 @@ export class VehicleManager {
       const dz = focusPos.z - v.mesh.position.z;
       const dSq = dx * dx + dz * dz;
       v.mesh.visible = dSq <= maxSq;
+      // V78 Fix: NEVER un-hide detailed 3D cockpits or fallback interiors on parked GLB vehicles! (saves 60-120 Draw Calls!)
+      const hasMountedCockpit = this._cockpitPool[v.kind]?.owner === v;
+      if (hasMountedCockpit) {
+        this._cockpitPool[v.kind].group.visible = !v.customGlbGroup && dSq <= intSq;
+      }
       if (v.interiorGroup) {
-        const hasMountedCockpit = this._cockpitPool[v.kind]?.owner === v;
-        if (hasMountedCockpit) {
-          this._cockpitPool[v.kind].group.visible = dSq <= intSq;
-          v.interiorGroup.visible = !this._cockpitPool[v.kind].group.visible && dSq <= maxSq;
-        } else {
-          v.interiorGroup.visible = dSq <= intSq;
-        }
+        v.interiorGroup.visible = !v.customGlbGroup && !hasMountedCockpit && dSq <= intSq;
       }
     }
   }

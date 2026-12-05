@@ -403,9 +403,14 @@ export class KhartoumPolishV72 {
   }
 
   // ==================== FRAME UPDATE ====================
-  update(dt, elapsed, { active = true, activeVeh = null, cockpitMode = false, nearFuelStation = false, tirhalWaiting = false } = {}) {
+  update(dt, elapsed, { active = true, activeVeh = null, cockpitMode = false, nearFuelStation = false, tirhalWaiting = false, focusPos = null } = {}) {
+    const fp = focusPos || (activeVeh ? activeVeh.mesh.position : null);
+    const cullSq = this._cullDistSq || (105 * 105);
     for (let i = 0; i < this.washes.length; i++) {
-      this.washes[i].ring.rotation.z = elapsed * 0.75;
+      const w = this.washes[i];
+      const vis = !fp || (((fp.x - w.pos.x) ** 2 + (fp.z - w.pos.z) ** 2) <= cullSq);
+      if (w.mesh.visible !== vis) w.mesh.visible = vis;
+      if (vis) w.ring.rotation.z = elapsed * 0.75;
     }
 
     // Water foam spray effect right after washing

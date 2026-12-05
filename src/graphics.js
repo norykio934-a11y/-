@@ -425,16 +425,16 @@ export class CinematicPipeline {
     const dpr = window.devicePixelRatio || 1;
 
     if (mode === 'fast') {
-      // V66 TRUE WEAK-PHONE TURBO MODE (Adaptive low-overhead DPR + Tighter Far Plane + Zero Shadow/Post Passes!)
-      this.dynamicDpr = this.isWeakMobile ? Math.min(dpr, 0.78) : (this.isMobile ? Math.min(dpr, 0.92) : (this.isLightGpu ? Math.min(dpr, 0.92) : Math.min(dpr, 1.0)));
+      // V78 CRISP WEAK-PHONE TURBO MODE: Sharp 0.90-1.0x clarity (never blurry 0.58!) backed by -200 culled Draw Calls & bright fast shaders!
+      this.dynamicDpr = this.isWeakMobile ? Math.min(dpr, 0.90) : (this.isMobile ? Math.min(dpr, 1.02) : (this.isLightGpu ? Math.min(dpr, 0.96) : Math.min(dpr, 1.05)));
       this.renderer.setPixelRatio(this.dynamicDpr);
-      this.renderer.toneMappingExposure = 1.22;
+      this.renderer.toneMappingExposure = 1.26;
       this.renderer.shadowMap.enabled = false;
       this.sunLight.castShadow = false;
       if (flashlight) flashlight.castShadow = false;
       if (this.bloomPass) this.bloomPass.enabled = false;
       if (this.gradePass) this.gradePass.enabled = false;
-      this.camera.far = this.isWeakMobile ? 145 : (this.isMobile ? 185 : 300);
+      this.camera.far = this.isWeakMobile ? 132 : (this.isMobile ? 175 : 300);
       this.camera.updateProjectionMatrix();
     } else if (mode === 'high') {
       // PC-GRADE CRISP HD MODE WITH REAL-TIME SUN SHADOWS (Default on BOTH Mobile & PC!)
@@ -484,15 +484,15 @@ export class CinematicPipeline {
     this.resize(window.innerWidth, window.innerHeight);
   }
 
-  // V66 Smart Dynamic Resolution Scaler: actively rescues FPS on budget Android GPUs!
+  // V78 Smart Crisp Dynamic Resolution Scaler: keeps text & cars SHARP (0.76+ floor) while locking 30-45 FPS!
   adaptMobileResolution(currentFps) {
     if (!this.isLightGpu || this.mode === 'ultra') return;
     const minFloor  = this.isWeakMobile
-      ? (this.mode === 'high' ? 0.75 : 0.58)
-      : (this.isMobile ? (this.mode === 'high' ? 0.88 : 0.70) : (this.mode === 'high' ? 0.85 : 0.75));
+      ? (this.mode === 'high' ? 0.82 : 0.76)
+      : (this.isMobile ? (this.mode === 'high' ? 0.92 : 0.84) : (this.mode === 'high' ? 0.88 : 0.82));
     const maxTarget = this.isWeakMobile
-      ? (this.mode === 'high' ? 1.05 : 0.85)
-      : (this.isMobile ? (this.mode === 'high' ? 1.25 : 0.98) : (this.mode === 'high' ? 1.0 : 0.90));
+      ? (this.mode === 'high' ? 1.08 : 0.96)
+      : (this.isMobile ? (this.mode === 'high' ? 1.28 : 1.08) : (this.mode === 'high' ? 1.05 : 0.96));
     const lowThresh = this.isWeakMobile ? 24 : 27;
     const highThresh = this.isWeakMobile ? 29 : 46;
     if (currentFps < lowThresh) {
