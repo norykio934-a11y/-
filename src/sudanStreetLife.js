@@ -895,9 +895,10 @@ export class SudanStreetLifeManager {
         for (let i = 0; i < CONDUCTOR_STOPS.length; i++) {
           const st = CONDUCTOR_STOPS[i];
           if (Math.hypot(focusPos.x - st.x, focusPos.z - st.z) < 28) {
-            this._conductorCd = 42 + Math.random() * 20;
+            this._conductorCd = 38 + Math.random() * 18;
             const line = st.lines[Math.floor(Math.random() * st.lines.length)];
-            this.audio?.play('horn', { volume: 0.22, rate: 0.92 });
+            this.audio?.play('horn', { volume: 0.18, rate: 0.92 });
+            this.cb.onStreetConductorVoice?.(st.name);
             this.cb.showSub?.(`🚌 ${st.name}`, line, 4400, false);
             break;
           }

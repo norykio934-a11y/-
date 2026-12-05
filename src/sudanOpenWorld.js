@@ -987,9 +987,9 @@ export class SudanOpenWorldManager {
             r.stage = 'dropoff';
             this._beaconRingMat.color.setHex(0xf59e0b);
             this._beaconBeamMat.color.setHex(0xf59e0b);
-            this.audio?.play('horn', { volume: 0.65 });
-            const greet = PASSENGER_GREETINGS[Math.floor(Math.random() * PASSENGER_GREETINGS.length)];
-            this.cb.showSub?.(`راكب ترحال ← ${r.to.name}`, greet, 4600);
+            this.audio?.play('horn', { volume: 0.45 });
+            this.cb.onTirhalVoice?.('board');
+            this.cb.showSub?.(`🚕 راكب ترحال ← ${r.to.name}`, '«السلام عليكم يا كابتن، كيف الأحوال؟ بالله على الوجهة سريع لو سمحت.»', 4800);
           }
         } else {
           r.stage = 'dropoff';
@@ -1011,7 +1011,9 @@ export class SudanOpenWorldManager {
           this._setBanner('');
           this.cb.addCash?.(totalFare, `🚕 اكتمل مشوار ${r.to.name}`);
           this.logTransaction(`مشوار ترحال: ${r.from.name} ← ${r.to.name}`, totalFare);
-          this.audio?.play('cash', { volume: 0.92 });
+          this.audio?.play('cash', { volume: 0.85 });
+          this.cb.onTirhalVoice?.('arrive');
+          this.cb.showSub?.(`🚕 راكب ترحال — وصلنا ${r.to.name}`, '«تسلم يا أصلي، سواقتك رايقة والله! حوّلت ليك القروش في بنكك.»', 4800);
           this.refreshRides();
         }
       }

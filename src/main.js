@@ -59,6 +59,8 @@ import { RealisticDrivingManager } from './realisticDriving.js';
 import { KhartoumCulturePack } from './khartoumCulturePack.js';
 import { KhartoumPolishV72 } from './khartoumPolishV72.js';
 import { GtaVisualsV74 } from './gtaVisualsV74.js';
+import { KhartoumEconomyV75 } from './khartoumEconomyV75.js';
+import { SudanVoiceManagerV77 } from './sudanVoicesV77.js';
 
 // ==================== PWA SERVICE WORKER & INSTALL ====================
 let deferredInstallPrompt = null;
@@ -382,8 +384,8 @@ renderer.shadowMap.type = hwInfo.isLightGpu ? THREE.PCFShadowMap : THREE.PCFSoft
 const hwBadgeEl = document.getElementById('hw-tier-badge');
 if (hwBadgeEl) {
   const tierName = hwInfo.tier === 'mobile'
-    ? (hwInfo.isWeakMobile ? 'هاتف اقتصادي • رسومات GTA V74 (سلس + 30 FPS ثابتة)' : 'هاتف محمول • رسومات GTA V74 (أرصفة + نخيل + إضاءة)')
-    : (hwInfo.tier === 'laptop_igpu' ? 'لابتوب بكرت مدمج • رسومات GTA V74 (45 FPS)' : 'كمبيوتر ببطاقة مخصصة • رسومات GTA V74 الكاملة');
+    ? (hwInfo.isWeakMobile ? 'هاتف اقتصادي • V77 (أصوات سودانية + كاميرا GTA + 30 FPS)' : 'هاتف محمول • V77 (أصوات سودانية + كاميرا GTA)')
+    : (hwInfo.tier === 'laptop_igpu' ? 'لابتوب بكرت مدمج • V77 (أصوات سودانية + كاميرا GTA)' : 'كمبيوتر ببطاقة مخصصة • V77 الكاملة');
   hwBadgeEl.textContent = `⚡ ${tierName}`;
 }
 
@@ -1455,6 +1457,8 @@ let realisticDriving = null;
 let culturePack = null;
 let polishV72 = null;
 let gtaVisuals = null;
+let economyV75 = null;
+let sudanVoices = null;
 const echoPhone = new EchoPhone({
   onOpenChange: (open) => pcControls.setPhoneOpen(open),
   onSpawnVehicle: (type) => {
@@ -1522,7 +1526,19 @@ const echoPhone = new EchoPhone({
     const tr = carRadio.nextCustomTrack();
     if (tr) showToast(`🎵 التالي: ${tr.name}`, '#86efac');
   },
-  onOpenCamera: () => polishV72?.enterPhotoMode()
+  onOpenCamera: () => polishV72?.enterPhotoMode(),
+  getEconomyState: () => (economyV75 ? economyV75.getPhoneSnapshot() : null),
+  onDealershipAction: (kind) => {
+    const focus = vehicles.activeVehicle ? vehicles.activeVehicle.mesh.position : state.pos;
+    return economyV75 ? economyV75.buyOrSummonVehicle(kind, focus, state.yaw) : { ok: false };
+  },
+  onStartBusRoute: (routeId) => {
+    const focus = vehicles.activeVehicle ? vehicles.activeVehicle.mesh.position : state.pos;
+    economyV75?.startBusRoute(routeId, focus, state.yaw);
+  },
+  onCancelBusRoute: () => economyV75?.cancelBusRoute(),
+  getVoiceTestList: () => (sudanVoices ? sudanVoices.getTestList() : []),
+  onTestSudanVoice: (key) => sudanVoices?.play(key, { volume: 1.05, showSub: true, force: true })
 });
 
 sudanWorld = new SudanOpenWorldManager(scene, {
@@ -1546,6 +1562,10 @@ sudanWorld = new SudanOpenWorldManager(scene, {
     getPlayerName: () => getPlayerName(),
     broadcastEvent: (ev) => broadcastStoryEvent(ev),
     onDrinkTea: () => streetLife?.onDrinkTea(),
+    onTirhalVoice: (kind) => {
+      if (kind === 'board') sudanVoices?.playTirhalBoard();
+      else if (kind === 'arrive') sudanVoices?.playTirhalArrive();
+    },
     showToast,
     showSub
   }
@@ -1568,6 +1588,7 @@ streetLife = new SudanStreetLifeManager(scene, {
       state.armor = Math.min(state.maxArmor, state.armor + armorAdd);
       updateHUD();
     },
+    onStreetConductorVoice: (stopName) => sudanVoices?.playConductorForStop(stopName, 0.85),
     showToast,
     showSub
   }
@@ -1583,12 +1604,21 @@ realisticDriving = new RealisticDrivingManager(scene, {
     getCash: () => state.cash,
     spendCash: (amt) => { state.cash = Math.max(0, state.cash - amt); updateHUD(); },
     triggerShake: (amt) => { state.shake = Math.max(state.shake || 0, amt); },
+    onSpeedBumpVoice: (hasPassenger) => sudanVoices?.playSpeedBumpReaction(hasPassenger),
     showToast
   }
 });
 
+sudanVoices = new SudanVoiceManagerV77({
+  audio,
+  streetLife,
+  carRadio,
+  callbacks: { showSub }
+});
+
 vehicles.onHonk = (veh) => {
   if (sudanWorld && veh) sudanWorld.onPlayerHonk(veh.mesh.position);
+  if (economyV75 && veh) economyV75.onBusHonk(veh);
 };
 
 ['btn-car-fuel', 'cb-fuel'].forEach((id) => {
@@ -1644,6 +1674,30 @@ gtaVisuals = new GtaVisualsV74(scene, {
   weather,
   camera,
   isWeakMobile: hwInfo.isWeakMobile
+});
+
+economyV75 = new KhartoumEconomyV75(scene, {
+  vehicles,
+  audio,
+  sudanWorld,
+  echoPhone,
+  callbacks: {
+    getCash: () => state.cash,
+    addCash: (amt, reason) => addCash(amt, reason),
+    spendCash: (amt) => { state.cash = Math.max(0, state.cash - amt); updateHUD(); },
+    onBusStopVoice: (stopName) => sudanVoices?.playConductorForStop(stopName, 1.05),
+    showToast,
+    showSub
+  }
+});
+
+bindClick('btn-start-busline', () => {
+  if (!economyV75) return;
+  if (economyV75.activeRoute) economyV75.cancelBusRoute();
+  else {
+    const focus = vehicles.activeVehicle ? vehicles.activeVehicle.mesh.position : state.pos;
+    economyV75.startBusRoute('line_nasr_saha', focus, state.yaw);
+  }
 });
 
 const pcControls = new PCControlsManager({
@@ -2905,13 +2959,13 @@ function syncVehicleHudButtons() {
   const v = vehicles.activeVehicle;
   const inCockpit = !!(v && vehicles.cockpitMode);
   document.body.classList.toggle('cockpit-mode', inCockpit);
-  const wantNear = inCockpit ? 0.14 : 0.28;
+  const wantNear = inCockpit ? 0.06 : 0.45;
   if (Math.abs(camera.near - wantNear) > 0.01) { camera.near = wantNear; camera.updateProjectionMatrix(); }
 
   const cBtn = document.getElementById('btn-car-cockpit');
   if (cBtn) {
     cBtn.classList.toggle('cockpit-on', vehicles.cockpitMode);
-    cBtn.textContent = vehicles.cockpitMode ? 'منظور خارجي [P]' : 'منظور داخلي [P]';
+    cBtn.textContent = vehicles.cockpitMode ? '👁️ خارجي' : '👁️ داخلي';
   }
   const dBtn = document.getElementById('btn-car-doors');
   const cbDoors = document.getElementById('cb-doors');
@@ -3190,6 +3244,23 @@ function cycleCarRadioWithHand() {
 document.getElementById('btn-car-cockpit').onclick = () => toggleCameraPerspective();
 document.getElementById('btn-car-doors').onclick = () => toggleVehicleDoorsAction();
 document.getElementById('btn-car-radio').onclick = cycleCarRadioWithHand;
+const _camDistBtn = document.getElementById('btn-car-camdist');
+if (_camDistBtn) {
+  _camDistBtn.onclick = () => {
+    if (vehicles.cockpitMode) toggleCameraPerspective();
+    const res = vehicles.cycleExteriorCamera();
+    audio.playClick();
+    showToast(`📷 ${res.label}`, '#38bdf8');
+  };
+}
+const _moreCarBtn = document.getElementById('btn-car-more');
+if (_moreCarBtn) {
+  _moreCarBtn.onclick = () => {
+    const dr = document.getElementById('veh-more-drawer');
+    if (dr) dr.style.display = dr.style.display === 'none' ? 'flex' : 'none';
+    audio.playClick();
+  };
+}
 document.getElementById('btn-car-workshop').onclick = () => toggleGarageModal(true, vehicles.activeVehicle);
 document.getElementById('cb-exit-cockpit').onclick = () => toggleCameraPerspective();
 document.getElementById('cb-doors').onclick = () => toggleVehicleDoorsAction();
@@ -3212,7 +3283,9 @@ function enterVehicle(v) {
   flashlight.intensity = 0;
   document.getElementById('crosshair-wrap').style.display = 'none';
   document.getElementById('scope-overlay').style.display = 'none';
-  document.getElementById('veh-hud').style.display = 'block';
+  document.getElementById('veh-hud').style.display = 'flex';
+  const _moreDr = document.getElementById('veh-more-drawer');
+  if (_moreDr) _moreDr.style.display = 'none';
   document.getElementById('veh-name').textContent = v.name;
   if (isTouch) {
     document.getElementById('touch-controls').style.display = 'none';
@@ -3235,7 +3308,7 @@ function exitActiveVehicle() {
   state.pitch = 0;
   weaponRig.visible = !state.thirdPerson;
   document.body.classList.remove('cockpit-mode');
-  if (camera.near !== 0.28) { camera.near = 0.28; camera.updateProjectionMatrix(); }
+  if (camera.near !== 0.45) { camera.near = 0.45; camera.updateProjectionMatrix(); }
   document.getElementById('veh-hud').style.display = 'none';
   document.getElementById('crosshair-wrap').style.display = 'block';
   carRadio.stop();
@@ -4160,6 +4233,11 @@ function checkInteractables() {
       const cpHit = culturePack.findNearbyAction(state.pos);
       if (cpHit) activeAction = { kind: 'culture_pack', ref: cpHit, label: cpHit.label };
     }
+    // 4g. Check Sudanese Car Dealership Showrooms (دلالة السيارات)
+    if (!activeAction && economyV75) {
+      const ecHit = economyV75.findNearbyAction(state.pos);
+      if (ecHit) activeAction = { kind: 'economy_v75', ref: ecHit, label: ecHit.label };
+    }
     // 5. Check Sudanese Perk Kiosks
     if (!activeAction) {
       const perkAct = perks.findNearby(state.pos, 4.2);
@@ -4259,6 +4337,8 @@ function handleContextInteract() {
     realisticDriving?.serviceVehicleAtStation(activeAction.ref?.veh, activeAction.ref?.station);
   } else if (activeAction.kind === 'culture_pack') {
     culturePack?.handleInteract(activeAction.ref);
+  } else if (activeAction.kind === 'economy_v75') {
+    economyV75?.handleInteract(activeAction.ref);
   } else if (activeAction.kind === 'house') {
     const h = activeAction.ref;
     if (h.type === 'house_gate') {
@@ -4657,6 +4737,8 @@ function updateDriving(dt, elapsed, pad) {
     state.pos.set(vehState.pos.x, 1.72, vehState.pos.z);
     state.yaw = vehState.rotY + Math.PI;
     document.getElementById('veh-kmh').textContent = String(vehState.kmh);
+    const gEl = document.getElementById('veh-gear');
+    if (gEl && vehState.gear) gEl.textContent = vehState.gear;
     const nFill = document.getElementById('veh-nitro-fill');
     if (nFill) nFill.style.width = `${vehState.nitro}%`;
     const fFill = document.getElementById('veh-fuel-fill');
@@ -4673,11 +4755,7 @@ function updateDriving(dt, elapsed, pad) {
       hFill.style.background = vehState.engineHp <= 30 ? '#ef4444' : (vehState.engineHp <= 55 ? '#f59e0b' : 'linear-gradient(90deg, #16a34a, #4ade80)');
     }
     if (hPct) hPct.textContent = `${vehState.engineHp}%`;
-    const wantDriveFov = vehState.nitroActive ? 86 : (72 + Math.min(9, vehState.kmh * 0.075));
-    if (Math.abs(camera.fov - wantDriveFov) > 0.15) {
-      camera.fov = THREE.MathUtils.lerp(camera.fov, wantDriveFov, Math.min(1, dt * 8));
-      camera.updateProjectionMatrix();
-    }
+    // V76: Exterior GTA Chase FOV & Cockpit FOV are smoothly managed inside vehicles.update() with zero jitter!
     state._lastVehState = vehState;
     if (vehState.kmh > 18 || handbrake) {
       const rearX = vehState.pos.x - Math.sin(vehState.rotY) * 2.1;
@@ -5129,6 +5207,8 @@ function startGame(mode = 'story', enableSplit = false) {
   audio.stopMenuHorrorMusic();
   audio.init();
   streetLife?.preloadAdhan?.();
+  sudanVoices?.preloadAll?.();
+  economyV75?.maybeShowFirstTimeWelcome?.();
   document.getElementById('start-screen').style.display = 'none';
   const mmEl = document.getElementById('modes-modal'); if (mmEl) mmEl.style.display = 'none';
   const moEl = document.getElementById('menu-options-modal'); if (moEl) moEl.style.display = 'none';
@@ -5503,6 +5583,13 @@ window.addEventListener('keydown', (e) => {
     if (e.code === 'Escape') toggleGarageModal(false);
     return;
   }
+  if (economyV75?.welcomeOpen) {
+    if (e.code === 'Space' || e.code === 'Enter' || e.code === 'Escape') {
+      e.preventDefault();
+      economyV75.dismissWelcome();
+    }
+    return;
+  }
   if (polishV72?.photoMode) {
     if (e.code === 'Escape') polishV72.exitPhotoMode();
     else if (e.code === 'Space' || e.code === 'Enter') { e.preventDefault(); polishV72.capturePhoto(); }
@@ -5542,6 +5629,11 @@ window.addEventListener('keydown', (e) => {
     if (e.code === 'KeyZ') polishV72?.toggleSignal('left');
     else if (e.code === 'KeyX') polishV72?.toggleSignal('hazard');
     else if (e.code === 'KeyC') polishV72?.toggleSignal('right');
+    else if (e.code === 'KeyV') {
+      if (vehicles.cockpitMode) toggleCameraPerspective();
+      const res = vehicles.cycleExteriorCamera();
+      showToast(`📷 ${res.label}`, '#38bdf8');
+    }
     return;
   }
 
@@ -5899,7 +5991,9 @@ function animate(nowMs = performance.now()) {
     } else if (phase === 'end' && pad.confirm) {
       location.reload();
     } else if (phase === 'play') {
-      if (storyDrama.decisionOpen) {
+      if (economyV75?.welcomeOpen) {
+        if (pad.confirm || pad.back) economyV75.dismissWelcome();
+      } else if (storyDrama.decisionOpen) {
         storyDrama.handleGamepadInDecision(pad);
       } else if (polishV72?.photoMode) {
         if (pad.back) polishV72.exitPhotoMode();
@@ -6435,6 +6529,13 @@ function animate(nowMs = performance.now()) {
         kmh: gvKmh,
         nitroActive: !!(vehicles.activeVehicle && vehicles.activeVehicle.nitroActive),
         renderer
+      });
+    }
+    if (economyV75) {
+      const ecFocus = vehicles.activeVehicle ? vehicles.activeVehicle.mesh.position : state.pos;
+      economyV75.update(dt, elapsed, ecFocus, {
+        active: phase === 'play' && !modalBlocking3D && !polishV72?.photoMode,
+        activeVeh: vehicles.activeVehicle
       });
     }
     perfBooster.update(state.pos);

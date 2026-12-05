@@ -2847,3 +2847,218 @@ body.is-mobile *::after {
   background: linear-gradient(90deg, #16a34a, #4ade80);
   transition: width 0.15s linear;
 }
+
+/* ==================== V76 ULTRA-SLEEK GTA / FORZA COMPACT VEHICLE HUD ==================== */
+#veh-hud {
+  position: fixed !important;
+  bottom: max(14px, env(safe-area-inset-bottom)) !important;
+  right: max(14px, env(safe-area-inset-right)) !important;
+  left: auto !important;
+  transform: none !important;
+  z-index: 24;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 5px;
+  pointer-events: none;
+}
+.veh-ctx-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 5px;
+  pointer-events: auto;
+}
+.vh-ctx {
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  border-radius: 999px;
+  padding: 5px 12px;
+  font-family: inherit;
+  font-size: 0.72rem;
+  font-weight: 900;
+  cursor: pointer;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.48);
+}
+.veh-more-drawer {
+  display: flex;
+  gap: 5px;
+  padding: 5px 7px;
+  border-radius: 10px;
+  background: rgba(8, 12, 22, 0.9);
+  border: 1px solid rgba(250, 204, 21, 0.35);
+  pointer-events: auto;
+}
+.veh-cluster {
+  width: 238px;
+  padding: 7px 10px;
+  border-radius: 13px;
+  background: rgba(7, 11, 20, 0.76);
+  border: 1px solid rgba(148, 163, 184, 0.24);
+  border-right: 3px solid #f59e0b;
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.5);
+  pointer-events: auto;
+}
+.veh-meta-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-bottom: 4px;
+}
+.veh-meta-line .veh-name {
+  font-size: 0.66rem !important;
+  font-weight: 800;
+  color: #fde047;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 122px;
+}
+.veh-meta-line .veh-radio-lbl {
+  font-size: 0.6rem !important;
+  color: #7dd3fc;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 96px;
+}
+.veh-main-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 6px;
+  direction: ltr;
+}
+.veh-speed-box {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+  min-width: 82px;
+}
+.veh-speed-box b {
+  font-family: 'Cairo', monospace;
+  font-size: 1.72rem;
+  font-weight: 900;
+  color: #ffffff;
+  line-height: 1;
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.75);
+}
+.veh-speed-box small {
+  font-size: 0.56rem;
+  font-weight: 800;
+  color: #38bdf8;
+}
+.veh-gear-tag {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 5px;
+  background: rgba(245, 158, 11, 0.22);
+  border: 1px solid rgba(250, 204, 21, 0.65);
+  color: #fde047;
+  font-family: monospace;
+  font-size: 0.72rem;
+  font-weight: 900;
+  margin-right: 2px;
+}
+.veh-bars-col {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.veh-bar-item {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.vb-lbl {
+  font-size: 0.58rem;
+  font-weight: 900;
+  width: 14px;
+  text-align: center;
+  color: #cbd5e1;
+}
+.vb-pct {
+  font-size: 0.56rem;
+  font-weight: 800;
+  color: #e2e8f0;
+  min-width: 24px;
+  text-align: right;
+}
+.veh-bars-col .veh-nitro-track,
+.veh-bars-col .veh-mini-track {
+  flex: 1;
+  height: 5px !important;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.92);
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  overflow: hidden;
+}
+.veh-quick-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+}
+.vh-ico-btn {
+  padding: 4px 6px;
+  border-radius: 7px;
+  border: 1px solid rgba(148, 163, 184, 0.26);
+  background: rgba(30, 41, 59, 0.72);
+  color: #e2e8f0;
+  font-family: inherit;
+  font-size: 0.64rem;
+  font-weight: 800;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: transform 0.1s, background 0.14s;
+}
+.vh-ico-btn:active { transform: scale(0.92); }
+.vh-ico-btn.vh-pri {
+  background: rgba(245, 158, 11, 0.85);
+  color: #090d16;
+  border-color: #fde047;
+  padding: 4px 8px;
+}
+
+/* Mobile Driving: Sleek compact pill at TOP-CENTER so road & bottom touch controls stay 100% unobstructed! */
+body.is-mobile #veh-hud {
+  top: max(46px, calc(env(safe-area-inset-top) + 40px)) !important;
+  bottom: auto !important;
+  left: 50% !important;
+  right: auto !important;
+  transform: translateX(-50%) !important;
+  align-items: center !important;
+}
+body.is-mobile .veh-cluster {
+  width: min(290px, 86vw);
+  padding: 5px 8px;
+  border-radius: 11px;
+  background: rgba(7, 11, 20, 0.68);
+}
+body.is-mobile .veh-meta-line { display: none; }
+body.is-mobile .veh-speed-box b { font-size: 1.32rem; }
+body.is-mobile .veh-main-row { margin-bottom: 4px; gap: 8px; }
+body.is-mobile .vh-ico-btn { padding: 3px 5px; font-size: 0.6rem; }
+@media (max-width: 900px) {
+  #veh-hud {
+    top: max(46px, calc(env(safe-area-inset-top) + 40px)) !important;
+    bottom: auto !important;
+    left: 50% !important;
+    right: auto !important;
+    transform: translateX(-50%) !important;
+    align-items: center !important;
+  }
+  .veh-cluster {
+    width: min(286px, 86vw);
+    padding: 5px 8px;
+    background: rgba(7, 11, 20, 0.70);
+  }
+  .veh-meta-line { display: none; }
+  .veh-speed-box b { font-size: 1.32rem; }
+  .veh-main-row { margin-bottom: 4px; }
+}

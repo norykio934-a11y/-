@@ -26,7 +26,13 @@ export class EchoPhone {
     onAddRadioTracks,
     onNextRadioStation,
     onNextRadioTrack,
-    onOpenCamera
+    onOpenCamera,
+    getEconomyState,
+    onDealershipAction,
+    onStartBusRoute,
+    onCancelBusRoute,
+    getVoiceTestList,
+    onTestSudanVoice
   } = {}) {
     this.callbacks = {
       onOpenChange,
@@ -55,7 +61,13 @@ export class EchoPhone {
       onAddRadioTracks,
       onNextRadioStation,
       onNextRadioTrack,
-      onOpenCamera
+      onOpenCamera,
+      getEconomyState,
+      onDealershipAction,
+      onStartBusRoute,
+      onCancelBusRoute,
+      getVoiceTestList,
+      onTestSudanVoice
     };
 
     this.isOpen = false;
@@ -511,11 +523,13 @@ export class EchoPhone {
           <button class="ep-app-btn featured" data-app="adhan"><span class="ico">🕌</span>الأذان</button>
           <button class="ep-app-btn featured" data-app="tirhal"><span class="ico">🚕</span>ترحال</button>
           <button class="ep-app-btn featured" data-app="bankak"><span class="ico">💳</span>بنكك</button>
+          <button class="ep-app-btn featured" data-app="rides"><span class="ico">🚘</span>الدلالة</button>
+          <button class="ep-app-btn featured" data-app="busline"><span class="ico">🚌</span>المواصلات</button>
           <button class="ep-app-btn featured" data-app="roles"><span class="ico">🎭</span>أدوار RP</button>
           <button class="ep-app-btn featured" data-app="camera"><span class="ico">📷</span>كاميرا</button>
-          <button class="ep-app-btn" data-app="rides"><span class="ico">🚗</span>طلب عربية</button>
           <button class="ep-app-btn" data-app="messages"><span class="ico">💬</span>الرسائل (${this.messages.length})</button>
           <button class="ep-app-btn" data-app="radio"><span class="ico">📻</span>راديو سلمى</button>
+          <button class="ep-app-btn featured" data-app="voices"><span class="ico">🎙️</span>الأصوات</button>
           <button class="ep-app-btn" data-app="scanner"><span class="ico">👁️</span>كاشف الأصداء</button>
           <button class="ep-app-btn" data-app="torch"><span class="ico">🔦</span>كشاف: ${this.flashlightOn ? 'شغال' : 'مطفي'}</button>
           <button class="ep-app-btn" data-app="dialer"><span class="ico">📞</span>الشفرات</button>
@@ -789,22 +803,90 @@ export class EchoPhone {
         </div>
       `).join('');
     } else if (app === 'rides') {
+      const ec = this.callbacks.getEconomyState ? this.callbacks.getEconomyState() : null;
+      const bal = sw ? sw.cash : 0;
+      if (!ec) {
+        this.screenEl.innerHTML = `<div class="ep-card">دلالة السيارات غير متصلة حالياً.</div>`;
+        return;
+      }
+      const itemsHtml = ec.catalog.map((c) => {
+        const btnLabel = c.owned ? '🚗 استدعاء لأسطولك (مجاناً)' : `💳 شراء (${c.price} CP بنكك)`;
+        const btnStyle = c.owned
+          ? 'background:#16a34a;'
+          : (bal >= c.price ? 'background:#d97706;' : 'background:#334155;color:#cbd5e1;');
+        return `
+          <div class="ep-card ${c.owned ? 'active-role' : ''}">
+            <div style="display:flex;justify-content:space-between;align-items:center;">
+              <b>${c.ico} ${c.name}</b>
+              ${c.owned ? '<span class="ep-badge">ملكك ✓</span>' : `<span style="color:#fde047;font-weight:800;">${c.price} CP</span>`}
+            </div>
+            <div style="color:#cbd5e1;font-size:10.5px;margin-top:3px;">${c.perk}</div>
+            <button class="ep-action-btn" data-deal="${c.kind}" style="${btnStyle}">${btnLabel}</button>
+          </div>
+        `;
+      }).join('');
+
       this.screenEl.innerHTML = `
-        <div class="ep-card">
-          <b>اطلب مركبة لموقعك الحالي</b>
-          <p style="color:#94a3b8;margin:4px 0 6px;">تصلك على أقرب شارع أمامك فوراً.</p>
-          <button class="ep-action-btn" data-veh="hilux">🛻 تويوتا هايلوكس 83</button>
-          <button class="ep-action-btn" data-veh="raksha">🛺 ركشة سودانية</button>
-          <button class="ep-action-btn" data-veh="taxi">🚕 تاكسي كورولا</button>
-          <button class="ep-action-btn" data-veh="bus">🚌 حافلة مواصلات ناغويا</button>
+        <div class="ep-card" style="background:linear-gradient(135deg,#1e3a8a,#0f172a);border-color:#60a5fa;text-align:center;">
+          <div style="font-size:11px;color:#bfdbfe;">🚘 دلالة ومعرض سيارات الخرطوم</div>
+          <div style="font-size:15px;font-weight:900;color:#fff;margin:2px 0;">أسطولك: ${ec.ownedCount} / ${ec.totalCount} مركبة</div>
+          <div style="font-size:10.5px;color:#fde047;">رصيدك في بنكك: ${bal} CP</div>
         </div>
+        ${itemsHtml}
       `;
-      this.screenEl.querySelectorAll('[data-veh]').forEach((b) => {
+      this.screenEl.querySelectorAll('[data-deal]').forEach((b) => {
         b.onclick = () => {
-          this.callbacks.onSpawnVehicle?.(b.dataset.veh);
-          this.toggle(false);
+          const res = this.callbacks.onDealershipAction?.(b.dataset.deal);
+          if (res?.ok) this.toggle(false);
+          else this.openApp('rides');
         };
       });
+    } else if (app === 'busline') {
+      const ec = this.callbacks.getEconomyState ? this.callbacks.getEconomyState() : null;
+      if (!ec) {
+        this.screenEl.innerHTML = `<div class="ep-card">نظام خط المواصلات غير متصل حالياً.</div>`;
+        return;
+      }
+      if (ec.activeRoute) {
+        const ar = ec.activeRoute;
+        this.screenEl.innerHTML = `
+          <div class="ep-card active-role" style="text-align:center;">
+            <div style="font-weight:900;color:#38bdf8;font-size:13px;">🚌 خط المواصلات قيد التشغيل</div>
+            <div style="color:#fff;font-weight:800;margin:4px 0;">${ar.name}</div>
+            <div style="color:#fde047;font-size:11.5px;">المحطة الحالية (${ar.stopIdx + 1}/${ar.totalStops}): ${ar.stopName}</div>
+            <div style="color:#86efac;font-size:11px;margin-top:4px;">إجمالي الأجرة المحصّلة: ${ar.earnedTotal} CP</div>
+            <button class="ep-action-btn" id="ep-cancel-bus" style="background:#dc2626;">إنهاء الخط</button>
+          </div>
+          <div class="ep-card" style="font-size:10.5px;color:#cbd5e1;">
+            توجّه للعمود الأزرق السماوي وقِف أو اضرب بوري <b>[H / L3]</b> لركوب المسافرين وتحصيل الأجرة!
+          </div>
+        `;
+        this.screenEl.querySelector('#ep-cancel-bus').onclick = () => {
+          this.callbacks.onCancelBusRoute?.();
+          this.openApp('busline');
+        };
+      } else {
+        const linesHtml = ec.busRoutes.map((rt) => `
+          <div class="ep-card">
+            <div style="font-weight:800;color:#7dd3fc;">🚌 ${rt.short}</div>
+            <div style="color:#cbd5e1;font-size:10.5px;margin:3px 0;">5 محطات متتالية • مكافأة ختامية +${rt.bonusCp} CP</div>
+            <button class="ep-action-btn" data-busline="${rt.id}" style="background:#0284c7;">بدء الخط بحافلة ناغويا</button>
+          </div>
+        `).join('');
+        this.screenEl.innerHTML = `
+          <div class="ep-card" style="background:linear-gradient(135deg,#0c4a6e,#0f172a);border-color:#38bdf8;text-align:center;">
+            <div style="font-size:14px;font-weight:900;color:#fff;">🚌 خطوط مواصلات الخرطوم</div>
+            <div style="font-size:10.5px;color:#bae6fd;">الخطوط المكتملة: ${ec.routesCompleted} • امتلك الحافلة في الدلالة لـ +30% أرباح!</div>
+          </div>
+          ${linesHtml}
+        `;
+        this.screenEl.querySelectorAll('[data-busline]').forEach((b) => {
+          b.onclick = () => {
+            this.callbacks.onStartBusRoute?.(b.dataset.busline);
+            this.toggle(false);
+          };
+        });
+      }
     } else if (app === 'radio') {
       const rs = this.callbacks.getRadioState ? this.callbacks.getRadioState() : null;
       const isPlaying = rs ? rs.playing : this.radioOn;
@@ -853,6 +935,27 @@ export class EchoPhone {
           this.openApp('radio');
         };
       }
+    } else if (app === 'voices') {
+      const list = this.callbacks.getVoiceTestList ? this.callbacks.getVoiceTestList() : [];
+      const cards = list.map((v) => `
+        <div class="ep-card" style="padding:7px 9px;">
+          <div style="font-weight:800;color:${v.role === 'conductor' ? '#7dd3fc' : '#86efac'};font-size:11.5px;">${v.label}</div>
+          <div style="color:#cbd5e1;font-size:10.5px;margin:2px 0 5px;">${v.text}</div>
+          <button class="ep-action-btn" data-vtest="${v.key}" style="background:${v.role === 'conductor' ? '#0284c7' : '#16a34a'};margin-top:2px;">▶ استمع بالمعالجة الاحترافية</button>
+        </div>
+      `).join('');
+      this.screenEl.innerHTML = `
+        <div class="ep-card" style="background:linear-gradient(135deg,#1e1b4b,#0f172a);border-color:#a78bfa;text-align:center;">
+          <div style="font-size:13.5px;font-weight:900;color:#fff;">🎙️ استوديو الأصوات السودانية (V77)</div>
+          <div style="font-size:10.5px;color:#c4b5fd;">معالجة EQ + ضغط صوت + طابع كل شخصية تلقائياً!</div>
+        </div>
+        ${cards}
+      `;
+      this.screenEl.querySelectorAll('[data-vtest]').forEach((b) => {
+        b.onclick = () => {
+          this.callbacks.onTestSudanVoice?.(b.dataset.vtest);
+        };
+      });
     } else if (app === 'scanner') {
       this.screenEl.innerHTML = `
         <div class="ep-card" style="text-align:center;">

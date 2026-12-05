@@ -259,10 +259,14 @@ export class RealisticDrivingManager {
   }
 
   onSpeedBumpHit(kmh, veh) {
-    // V72: Purely realistic suspension bounce & camera feel — ZERO engine damage & ZERO money deducted!
-    if (!veh || kmh < 42) return;
-    const severity = Math.min(1.0, (kmh - 40) / 60);
+    // V77: Realistic suspension bounce + authentic Sudanese passenger voice reaction (#06) — ZERO damage/fines!
+    if (!veh || kmh < 38) return;
+    const severity = Math.min(1.0, (kmh - 36) / 60);
     this.cb.triggerShake?.(0.018 + severity * 0.025);
+    const hasPassenger = !!(this.sudanWorld && this.sudanWorld.activeRide && this.sudanWorld.activeRide.stage === 'dropoff');
+    if (hasPassenger || kmh >= 50) {
+      this.cb.onSpeedBumpVoice?.(hasPassenger);
+    }
   }
 
   update(dt, elapsed, activeVeh) {

@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { addGlowSprite } from './world.js';
 import { createContactShadowTexture } from './khartoumRealism.js';
 import { getVehicleArtTextures, getSculptedVehicleGeos } from './vehicleArt.js';
+import { buildRakshaProCockpit, buildHilux83ProCockpit, buildBusProCockpit, enhanceStandardCarInterior } from './vehicleInteriorsV76.js';
 
 // ==================== V39 PHOTOREALISTIC SCULPTED VEHICLES (60 FPS MOBILE + LAPTOP) ====================
 // Shared GPU Geometry Pool (saves ~2,400 duplicate geometries across 35 vehicles!)
@@ -395,6 +396,15 @@ export class VehicleManager {
     this._rakshaHands = null;
     this.onCockpitBuilt = null;
 
+    // V76 GTA V Dynamic Exterior Chase Camera State (3 presets: 0=GTA Pro, 1=Close Hero, 2=Wide Cinematic)
+    this.extCamPreset = 0;
+    this._chaseYaw = 0;
+    this._chaseYawInit = false;
+    this._smoothDist = 7.0;
+    this._smoothLookAt = new THREE.Vector3();
+    this._pendRoll = 0;
+    this._pendPitch = 0;
+
     this._spawnInitialFleet();
   }
 
@@ -717,8 +727,9 @@ export class VehicleManager {
       });
 
     } else if (isCruiser || isBus) {
-      // ==================== PHOTOREALISTIC SCULPTED LAND CRUISER 300 V8 ====================
-      cockpitEye.set(0.46, 1.60, 0.12);
+      // ==================== PHOTOREALISTIC SCULPTED LAND CRUISER 300 V8 / BUS ====================
+      if (isBus) cockpitEye.set(0.62, 1.98, 2.02);
+      else cockpitEye.set(0.46, 1.60, 0.12);
       beamMeta = { x: 0.76, y: 0.96, z: 2.50 };
 
       const floor = new THREE.Mesh(vBox(1.94, 0.14, 4.66), darkMat); floor.position.set(0, 0.44, 0);
@@ -792,8 +803,8 @@ export class VehicleManager {
       });
 
     } else if (isHilux) {
-      // ==================== PHOTOREALISTIC SCULPTED TOYOTA HILUX REVO 4x4 ====================
-      cockpitEye.set(0.44, 1.55, 0.14);
+      // ==================== PHOTOREALISTIC SCULPTED TOYOTA HILUX 1983 4x4 ====================
+      cockpitEye.set(0.44, 1.54, 0.10);
       beamMeta = { x: 0.74, y: 0.90, z: 2.54 };
 
       const floor = new THREE.Mesh(vBox(1.90, 0.14, 4.78), darkMat); floor.position.set(0, 0.42, 0);
@@ -870,7 +881,7 @@ export class VehicleManager {
 
     } else {
       // ==================== PHOTOREALISTIC SCULPTED SUDANESE BAJAJ RE RAKSHA ====================
-      cockpitEye.set(0, 1.38, 0.24);
+      cockpitEye.set(0, 1.38, 0.10);
       beamMeta = { x: 0.0, y: 0.88, z: 1.48 };
 
       const floor = new THREE.Mesh(vBox(1.22, 0.10, 2.34), darkMat); floor.position.set(0, 0.34, 0.04);
@@ -1137,6 +1148,10 @@ export class VehicleManager {
     v.tuning = { ...v.tuning, ...partial };
     if (typeof v.tuning.colorHex === 'number' && v.paintMat) {
       v.paintMat.color.setHex(v.tuning.colorHex);
+      const cEntry = this._cockpitPool[v.kind];
+      if (cEntry && cEntry.owner === v && cEntry.cockpitHoodMat) {
+        cEntry.cockpitHoodMat.color.setHex(v.tuning.colorHex);
+      }
     }
     if (v.armorRamMesh) {
       v.armorRamMesh.visible = !!v.tuning.armorRam;
@@ -1261,41 +1276,34 @@ export class VehicleManager {
     return new THREE.Vector3(0, 2.38, -1.45).applyMatrix4(v.mesh.matrixWorld);
   }
 
+  cycleExteriorCamera() {
+    this.extCamPreset = (this.extCamPreset + 1) % 3;
+    const labels = ['كاميرا GTA القياسية', 'كاميرا GTA القريبة', 'كاميرا GTA الواسعة'];
+    return { preset: this.extCamPreset, label: labels[this.extCamPreset] };
+  }
+
   _mountDetailedCockpit(v) {
     if (!v) return;
-    if (v.kind === 'raksha') {
-      if (!this._rakshaHands) {
-        const { skinMat, sleeveMat, watchMat } = this._getSharedMaterials();
-        const rig = buildDriverHandsRig({ skinMat, sleeveMat, watchMat, isRaksha: true });
-        if (this.onCockpitBuilt) this.onCockpitBuilt(rig.root);
-        this._rakshaHands = {
-          handsRig: rig,
-          owner: null,
-          targets: {
-            shoulderL: new THREE.Vector3(0.24, 1.04, 0.14),
-            shoulderR: new THREE.Vector3(-0.24, 1.04, 0.14),
-            barCenter: new THREE.Vector3(0, 0.98, 0.74),
-            hornPos:   new THREE.Vector3(-0.08, 0.99, 0.74),
-            radioPos:  new THREE.Vector3(0.0, 1.05, 0.77)
-          }
-        };
-      }
-      v.bodyGroup.add(this._rakshaHands.handsRig.root);
-      this._rakshaHands.owner = v;
-      return;
-    }
-
+    const mats = this._getSharedMaterials();
     let entry = this._cockpitPool[v.kind];
     if (!entry) {
-      const { dashMat, leatherMat, trimMat, woodMat, chromeMat, darkMat, skinMat, sleeveMat, watchMat, dashScrMat, infoScrMat, rainMat } = this._getSharedMaterials();
-      const cfg = v.kind === 'gt'
-        ? { kind: 'gt', dashZ: 0.66, dashY: 0.68, seatY: 0.36, seatZ: -0.22, driverX: 0.42, eyeY: 1.08, eyeZ: -0.14, cabinW: 1.72, isSport: true }
-        : (v.kind === 'taxi'
-          ? { kind: 'taxi', dashZ: 0.66, dashY: 0.96, seatY: 0.52, seatZ: -0.05, driverX: 0.42, eyeY: 1.28, eyeZ: 0.02, cabinW: 1.64, isSport: false }
-          : (v.kind === 'cruiser'
-            ? { kind: 'cruiser', dashZ: 0.92, dashY: 1.12, seatY: 0.68, seatZ: 0.02, driverX: 0.46, eyeY: 1.60, eyeZ: 0.12, cabinW: 1.78, isSport: false }
-            : { kind: 'hilux', dashZ: 0.92, dashY: 1.08, seatY: 0.64, seatZ: 0.08, driverX: 0.44, eyeY: 1.55, eyeZ: 0.14, cabinW: 1.74, isSport: false }));
-      entry = buildVehicleInterior({ ...cfg, dashMat, leatherMat, trimMat, woodMat, chromeMat, darkMat, skinMat, sleeveMat, watchMat, screenMat: dashScrMat, infoMat: infoScrMat, rainMat });
+      if (v.kind === 'raksha') {
+        entry = buildRakshaProCockpit({ mats, buildHandsRig: buildDriverHandsRig });
+      } else if (v.kind === 'hilux') {
+        entry = buildHilux83ProCockpit({ mats, buildHandsRig: buildDriverHandsRig });
+      } else if (v.kind === 'bus') {
+        entry = buildBusProCockpit({ mats, buildHandsRig: buildDriverHandsRig });
+      } else {
+        const { dashMat, leatherMat, trimMat, woodMat, chromeMat, darkMat, skinMat, sleeveMat, watchMat, dashScrMat, infoScrMat, rainMat } = mats;
+        const cfg = v.kind === 'gt'
+          ? { kind: 'gt', dashZ: 0.66, dashY: 0.68, seatY: 0.36, seatZ: -0.22, driverX: 0.42, eyeY: 1.08, eyeZ: -0.14, cabinW: 1.72, isSport: true }
+          : (v.kind === 'taxi'
+            ? { kind: 'taxi', dashZ: 0.66, dashY: 0.96, seatY: 0.52, seatZ: -0.05, driverX: 0.42, eyeY: 1.28, eyeZ: 0.02, cabinW: 1.64, isSport: false }
+            : { kind: 'cruiser', dashZ: 0.92, dashY: 1.12, seatY: 0.68, seatZ: 0.02, driverX: 0.46, eyeY: 1.60, eyeZ: 0.12, cabinW: 1.78, isSport: false });
+        entry = buildVehicleInterior({ ...cfg, dashMat, leatherMat, trimMat, woodMat, chromeMat, darkMat, skinMat, sleeveMat, watchMat, screenMat: dashScrMat, infoMat: infoScrMat, rainMat });
+        enhanceStandardCarInterior(entry, { ...cfg, mats });
+      }
+      entry.group.userData.isV76Cockpit = true;
       if (this.onCockpitBuilt) this.onCockpitBuilt(entry.group);
       this._cockpitPool[v.kind] = entry;
     }
@@ -1305,9 +1313,12 @@ export class VehicleManager {
     }
     if (v.interiorGroup) v.interiorGroup.visible = false;
     v.bodyGroup.add(entry.group);
-    entry.group.visible = true;
+    entry.group.visible = !!this.cockpitMode || !v.customGlbGroup;
     entry.owner = v;
     v.steeringWheel = entry.steeringWheel;
+    if (entry.cockpitHoodMat && v.paintMat) {
+      entry.cockpitHoodMat.color.copy(v.paintMat.color);
+    }
   }
 
   _positionArmMesh(armMesh, shoulderPos, handPos) {
@@ -1319,16 +1330,24 @@ export class VehicleManager {
   }
 
   _updateDriverHands(v, dt, isNight = false, weatherMode = 'clear') {
-    const entry = v.kind === 'raksha' ? this._rakshaHands : this._cockpitPool[v.kind];
+    const entry = this._cockpitPool[v.kind];
     if (!entry) return;
 
-    // Update animated gear shifter, ambient night LED & storm windshield dew drops inside Cockpit!
+    // Update animated gear shifter, swinging Sudanese Misbaha/Tassel, ambient night LED & rain glass!
     if (entry.shifterPivot) {
       const targetTilt = v.speed < -0.3 ? -0.30 : (v.speed > 0.3 ? 0.24 : -0.04);
       entry.shifterPivot.rotation.x = THREE.MathUtils.lerp(entry.shifterPivot.rotation.x, targetTilt, Math.min(1, dt * 8));
     }
+    if (entry.pendulumPivot && this.cockpitMode) {
+      const wantZ = THREE.MathUtils.clamp((v.suspRoll || 0) * 3.8 + (v.steerVisual || 0) * 0.45, -0.58, 0.58);
+      const wantX = THREE.MathUtils.clamp(-(v.suspPitch || 0) * 3.2, -0.45, 0.45);
+      this._pendRoll = THREE.MathUtils.lerp(this._pendRoll, wantZ, Math.min(1, dt * 6.5));
+      this._pendPitch = THREE.MathUtils.lerp(this._pendPitch, wantX, Math.min(1, dt * 6.5));
+      entry.pendulumPivot.rotation.z = this._pendRoll;
+      entry.pendulumPivot.rotation.x = this._pendPitch;
+    }
     if (entry.ambientLed) entry.ambientLed.visible = isNight;
-    if (entry.rainGlass) entry.rainGlass.visible = this.cockpitMode && (weatherMode === 'storm' || weatherMode === 'apocalypse' || isNight);
+    if (entry.rainGlass) entry.rainGlass.visible = this.cockpitMode && (weatherMode === 'storm' || weatherMode === 'apocalypse');
 
     if (!entry.handsRig) return;
     const showHands = this.cockpitMode && v === this.activeVehicle;
@@ -1444,6 +1463,10 @@ export class VehicleManager {
     this.lastDrivenVehicle = v;
     v.netTarget = null;
     v.mesh.visible = true;
+    this._chaseYaw = v.mesh.rotation.y;
+    this._chaseYawInit = true;
+    this._smoothDist = v.camDist;
+    this._smoothLookAt.set(v.mesh.position.x, v.mesh.position.y + 1.45, v.mesh.position.z);
     this._mountDetailedCockpit(v);
 
     // Mount volumetric night headlight cones cleanly to this car's front lamps!
@@ -1479,9 +1502,10 @@ export class VehicleManager {
     this.headlight.intensity = 0;
     this._beamGroup.visible = false;
 
-    const entry = v.kind === 'raksha' ? this._rakshaHands : this._cockpitPool[v.kind];
+    const entry = this._cockpitPool[v.kind];
     if (entry?.handsRig) entry.handsRig.root.visible = false;
     if (entry?.rainGlass) entry.rainGlass.visible = false;
+    if (entry?.group && v.customGlbGroup) entry.group.visible = false;
 
     if (v.doorPivotL) {
       v.doorOpenL = true;
@@ -2088,10 +2112,10 @@ export class VehicleManager {
 
     const kmh = Math.round(Math.abs(v.speed) * 4.2);
     const spdRatio = Math.abs(v.speed) / v.maxSpeed;
+    const gearStr = v.speed < -0.3 ? 'R' : (kmh < 2 ? 'P' : String(Math.min(5, 1 + Math.floor(spdRatio * 4.6))));
     const nowMs = performance.now();
     if (this.cockpitMode && nowMs - this._lastDashDraw > 85) {
       this._lastDashDraw = nowMs;
-      const gearStr = v.speed < -0.3 ? 'R' : (kmh < 2 ? 'P' : String(Math.min(5, 1 + Math.floor(spdRatio * 4.6))));
       const gearRpm = v.speed < 0.2 ? 0.14 : (0.28 + ((spdRatio * 4.6) % 1) * 0.72);
       const sig = envState?.signals || { left: false, right: false };
       this._renderDashCanvas(kmh, Math.min(1, gearRpm + throttle * 0.12), gearStr, !!v.tuning.turbo || v.kind === 'gt', !!sig.left, !!sig.right);
@@ -2121,16 +2145,22 @@ export class VehicleManager {
       }
     }
 
+    const activeCockpit = this._cockpitPool[v.kind];
     if (this.cockpitMode) {
       v.bodyGroup.updateMatrixWorld(true);
-      // Hide opaque GLB shell (Hilux/Taxi/Bus/Raksha) & exterior dark windshield while inside cockpit!
       if (!v._cockpitGlassAdjusted) {
         v._cockpitGlassAdjusted = true;
-        if (v.customGlbGroup) {
-          v.customGlbGroup.visible = false;
+        if (v.customGlbGroup) v.customGlbGroup.visible = false;
+        if (activeCockpit?.group) {
+          activeCockpit.group.visible = true;
+          if (activeCockpit.cockpitHoodMat && v.paintMat) {
+            activeCockpit.cockpitHoodMat.color.copy(v.paintMat.color);
+          }
         }
-        v.bodyGroup.traverse((ch) => {
-          if (ch.userData?.isCockpitHood) {
+        v.bodyGroup.children.forEach((ch) => {
+          if (ch.userData?.isV76Cockpit || ch.userData?.isSudanDecor || ch === this._beamGroup) return;
+          if (ch === v.customGlbGroup) return;
+          if (ch.userData?.isCockpitHood && !activeCockpit?.cockpitHoodMat) {
             ch.userData.wasVisibleBeforeCockpit = ch.visible;
             ch.visible = true;
           } else if (ch.isMesh && ch.material && ch.position.z > 0.45 && ch.position.y > 0.7 && ch.geometry?.type === 'PlaneGeometry') {
@@ -2140,10 +2170,9 @@ export class VehicleManager {
         });
       }
 
-      // Subtle driver head inertia (leans into corners & acceleration for realistic feel)
       const headShiftX = THREE.MathUtils.clamp(v.suspRoll * 0.22, -0.04, 0.04);
-      const headShiftY = THREE.MathUtils.clamp((v.suspHeave || 0) * 0.35, -0.055, 0.055);
-      const headShiftZ = THREE.MathUtils.clamp(-v.suspPitch * 0.25, -0.035, 0.035);
+      const headShiftY = THREE.MathUtils.clamp((v.suspHeave || 0) * 0.32, -0.05, 0.05);
+      const headShiftZ = THREE.MathUtils.clamp(-v.suspPitch * 0.22, -0.035, 0.035);
       this._tmpCamPos.set(
         v.cockpitEye.x + headShiftX,
         v.cockpitEye.y + headShiftY,
@@ -2151,20 +2180,20 @@ export class VehicleManager {
       ).applyMatrix4(v.bodyGroup.matrixWorld);
       camera.position.copy(this._tmpCamPos);
 
-      // Wider cockpit FOV (68 deg) + tight near plane so dashboard, steering wheel & full road horizon are visible together!
-      if (camera.near > 0.06 || Math.abs(camera.fov - 68) > 0.5) {
-        if (this._savedExteriorFov == null) this._savedExteriorFov = camera.fov;
+      const wantCockpitFov = canNitro ? 75 : (70 + Math.min(3.5, spdRatio * 3.5));
+      if (camera.near > 0.07 || Math.abs(camera.fov - wantCockpitFov) > 0.25) {
+        if (this._savedExteriorFov == null) this._savedExteriorFov = 68;
         camera.near = 0.06;
-        camera.fov = 68;
+        camera.fov = THREE.MathUtils.lerp(camera.fov, wantCockpitFov, Math.min(1, dt * 8));
         camera.updateProjectionMatrix();
       }
 
-      // Natural look-into-turn + balanced horizon pitch (shows both gauges/wheel at bottom and full road ahead)
-      const apexLook = THREE.MathUtils.clamp(v.steerVisual * 0.34, -0.22, 0.22);
+      const apexLook = THREE.MathUtils.clamp(v.steerVisual * 0.32, -0.22, 0.22);
       const lookYaw = THREE.MathUtils.clamp(camYawOffset + apexLook, -1.45, 1.45);
+      const pitchDrop = v.kind === 'raksha' ? 1.15 : (v.kind === 'bus' ? 1.35 : 0.92);
       this._tmpLocalTgt.set(
         v.cockpitEye.x + Math.sin(lookYaw) * 18,
-        v.cockpitEye.y - 0.58,
+        v.cockpitEye.y - pitchDrop,
         v.cockpitEye.z + Math.cos(lookYaw) * 18
       );
       this._tmpLookAt.copy(this._tmpLocalTgt).applyMatrix4(v.bodyGroup.matrixWorld);
@@ -2172,43 +2201,73 @@ export class VehicleManager {
     } else {
       if (v._cockpitGlassAdjusted) {
         v._cockpitGlassAdjusted = false;
-        if (v.customGlbGroup) {
-          v.customGlbGroup.visible = true;
-        }
-        v.bodyGroup.traverse((ch) => {
+        if (v.customGlbGroup) v.customGlbGroup.visible = true;
+        if (activeCockpit?.group && v.customGlbGroup) activeCockpit.group.visible = false;
+        v.bodyGroup.children.forEach((ch) => {
           if ('wasVisibleBeforeCockpit' in ch.userData) {
             ch.visible = ch.userData.wasVisibleBeforeCockpit;
           }
         });
       }
-      if (camera.near < 0.15 || (this._savedExteriorFov != null && Math.abs(camera.fov - this._savedExteriorFov) > 0.5)) {
-        camera.near = 0.25;
-        if (this._savedExteriorFov != null) camera.fov = this._savedExteriorFov;
-        camera.updateProjectionMatrix();
+
+      // ==================== V76 GTA V DYNAMIC CINEMATIC EXTERIOR CHASE CAMERA ====================
+      if (!this._chaseYawInit) {
+        this._chaseYaw = v.mesh.rotation.y;
+        this._chaseYawInit = true;
       }
-      const camAngle = v.mesh.rotation.y + camYawOffset;
+      const targetYaw = v.mesh.rotation.y;
+      let yawDiff = targetYaw - this._chaseYaw;
+      while (yawDiff > Math.PI) yawDiff -= Math.PI * 2;
+      while (yawDiff < -Math.PI) yawDiff += Math.PI * 2;
+      const lagRate = handbrake ? 2.4 : (v.speed < -1.5 ? 2.2 : (3.3 + spdRatio * 3.8));
+      this._chaseYaw += yawDiff * Math.min(1, dt * lagRate);
+
+      const distMult = this.extCamPreset === 1 ? 0.78 : (this.extCamPreset === 2 ? 1.22 : 0.94);
+      const heightMult = this.extCamPreset === 1 ? 0.80 : (this.extCamPreset === 2 ? 1.08 : 0.86);
+
+      const camAngle = this._chaseYaw + camYawOffset;
       const backX = -Math.sin(camAngle);
       const backZ = -Math.cos(camAngle);
-      const dynamicDist = v.camDist + speedFactor * 0.85;
+      const revExtra = v.speed < -1.5 ? 0.65 : 0;
+      const dynamicDist = v.camDist * distMult + spdRatio * 1.15 + (canNitro ? 0.85 : 0) + revExtra;
+
       let safeDist = dynamicDist;
-      for (let step = 2.0; step <= dynamicDist; step += 0.9) {
+      for (let step = 2.0; step <= dynamicDist; step += 0.85) {
         if (this.physics.isBlockedPoint(v.mesh.position.x + backX * step, v.mesh.position.z + backZ * step, 0.45)) {
-          safeDist = Math.max(2.2, step - 0.6);
+          safeDist = Math.max(2.4, step - 0.65);
           break;
         }
       }
+      const distRate = safeDist < this._smoothDist ? 14.0 : 5.0;
+      this._smoothDist = THREE.MathUtils.lerp(this._smoothDist, safeDist, Math.min(1, dt * distRate));
+
+      const camH = (this._smoothDist < 4.5 ? v.camHeight * 0.82 : v.camHeight) * heightMult + (v.speed < -1.5 ? 0.35 : 0) - spdRatio * 0.14;
       this._tmpCamPos.set(
-        v.mesh.position.x + backX * safeDist,
-        v.mesh.position.y + (safeDist < 4.5 ? v.camHeight * 0.85 : v.camHeight),
-        v.mesh.position.z + backZ * safeDist
+        v.mesh.position.x + backX * this._smoothDist,
+        v.mesh.position.y + Math.max(1.45, camH),
+        v.mesh.position.z + backZ * this._smoothDist
       );
-      camera.position.lerp(this._tmpCamPos, Math.min(1, dt * 9.5));
+      camera.position.lerp(this._tmpCamPos, Math.min(1, dt * 11.0));
+
+      const rightX = Math.cos(v.mesh.rotation.y);
+      const rightZ = -Math.sin(v.mesh.rotation.y);
+      const turnLead = -v.steerVisual * 1.65 * speedFactor;
+      const lookFwd = v.kind === 'bus' ? 7.2 : (v.kind === 'raksha' ? 4.4 : 5.6);
+      const lookY = v.kind === 'bus' ? 2.15 : (v.kind === 'raksha' ? 1.32 : 1.48);
       this._tmpLookAt.set(
-        v.mesh.position.x + Math.sin(v.mesh.rotation.y) * 5.8,
-        v.mesh.position.y + 1.55,
-        v.mesh.position.z + Math.cos(v.mesh.rotation.y) * 5.8
+        v.mesh.position.x + Math.sin(v.mesh.rotation.y) * lookFwd + rightX * turnLead,
+        v.mesh.position.y + lookY,
+        v.mesh.position.z + Math.cos(v.mesh.rotation.y) * lookFwd + rightZ * turnLead
       );
-      camera.lookAt(this._tmpLookAt);
+      this._smoothLookAt.lerp(this._tmpLookAt, Math.min(1, dt * 12.5));
+      camera.lookAt(this._smoothLookAt);
+
+      const wantExtFov = canNitro ? 83 : (65 + Math.min(10, spdRatio * 10));
+      if (camera.near < 0.25 || Math.abs(camera.fov - wantExtFov) > 0.2) {
+        camera.near = 0.45;
+        camera.fov = THREE.MathUtils.lerp(camera.fov, wantExtFov, Math.min(1, dt * 6.5));
+        camera.updateProjectionMatrix();
+      }
     }
 
     return {
@@ -2217,6 +2276,7 @@ export class VehicleManager {
       speed: v.speed,
       steer,
       kmh,
+      gear: gearStr,
       id: v.id,
       nitro: Math.round(v.nitro),
       nitroActive: !!v.nitroActive,
