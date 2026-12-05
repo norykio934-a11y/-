@@ -311,9 +311,10 @@ jobs:
           cd android
           chmod +x gradlew
           if [ -n "$KEYSTORE_BASE64" ] && [ -n "$KEYSTORE_PASSWORD" ] && [ -n "$KEY_ALIAS" ] && [ -n "$KEY_PASSWORD" ]; then
-            echo "$KEYSTORE_BASE64" | base64 -d > app/release-keystore.jks
+            KEYSTORE_PATH="$(pwd)/app/release-keystore.jks"
+            echo "$KEYSTORE_BASE64" | tr -d '\n\r ' | base64 -d > "$KEYSTORE_PATH"
             ./gradlew assembleRelease --no-daemon --stacktrace \
-              -Pandroid.injected.signing.store.file=release-keystore.jks \
+              -Pandroid.injected.signing.store.file="$KEYSTORE_PATH" \
               -Pandroid.injected.signing.store.password="$KEYSTORE_PASSWORD" \
               -Pandroid.injected.signing.key.alias="$KEY_ALIAS" \
               -Pandroid.injected.signing.key.password="$KEY_PASSWORD"
