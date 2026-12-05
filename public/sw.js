@@ -1,4 +1,4 @@
-const CACHE_NAME = 'echoes-khartoum-v77-sudan-voices';
+const CACHE_NAME = 'echoes-khartoum-v80-quran-noreen';
 const CORE_ASSETS = [
   '/',
   '/index.html',
