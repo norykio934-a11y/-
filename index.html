@@ -8,7 +8,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="الأصداء 3D" />
-  <title>الأصداء: الخرطوم 00:00 — V77 الأصوات السودانية الحقيقية</title>
+  <title>الأصداء: الخرطوم 00:00 — V80 إذاعة القرآن الكريم (الشيخ نورين)</title>
   <meta name="description" content="أول لعبة عالم مفتوح سودانية ثلاثية الأبعاد في الخرطوم الكبرى! نهار سلمي بترحال وبنكك والدلالة وخط المواصلات والأذان ودافوري حي النصر، وليالي ساعة الصفر 00:00 أونلاين ومع يد البلايستيشن!" />
   <meta property="og:type" content="website" />
   <meta property="og:locale" content="ar_SD" />
@@ -56,10 +56,15 @@
     <div class="scope-info">OPTIC 2.5X • KHARTOUM</div>
   </div>
 
-  <!-- Non-blocking Portrait Orientation Tip -->
-  <div id="portrait-bar">
-    <span>اقلب الهاتف بالوضع الأفقي (Landscape) لتجربة 3D احترافية</span>
-    <button id="dismiss-rot-btn" type="button">إخفاء</button>
+  <!-- V79 Strict Full-Screen Landscape Orientation Guard (Auto-hides in Landscape & Native APK locks sensorLandscape!) -->
+  <div id="portrait-bar" role="dialog" aria-label="الوضع الأفقي مطلوب">
+    <div class="rot-card">
+      <div class="rot-phone-ico" aria-hidden="true">📱</div>
+      <div class="rot-title">اقلب الهاتف بالوضع الأفقي</div>
+      <div class="rot-sub">لعبة «الأصداء: الخرطوم 00:00» مصمّمة للشاشة الأفقية الكاملة (Landscape) لراحة التحكم ووضوح الرؤية.</div>
+      <button id="btn-force-landscape" type="button" class="rot-action-btn">تفعيل الوضع الأفقي وملء الشاشة ⛶</button>
+      <button id="dismiss-rot-btn" type="button" class="rot-skip-btn">متابعة مؤقتاً</button>
+    </div>
   </div>
 
   <!-- Minimalist AAA Crosshair + Hitmarker -->
@@ -648,7 +653,7 @@
         <div class="horror-footer">
           <span>ECHOES: KHARTOUM 00:00</span>
           <span>•</span>
-          <span>V53 • Pro-Cockpit</span>
+          <span>V80 • Pro Mobile APK</span>
         </div>
       </div>
     </div>
