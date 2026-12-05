@@ -8,7 +8,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="الأصداء 3D" />
-  <title>الأصداء: الخرطوم 00:00 — V81 إصلاح قلتشات الأندرويد والمنظور الداخلي</title>
+  <title>الأصداء: الخرطوم 00:00 — V87 شريان الشمال والولاية الشمالية (البركل • مروي • دنقلا)</title>
   <meta name="description" content="أول لعبة عالم مفتوح سودانية ثلاثية الأبعاد في الخرطوم الكبرى! نهار سلمي بترحال وبنكك والدلالة وخط المواصلات والأذان ودافوري حي النصر، وليالي ساعة الصفر 00:00 أونلاين ومع يد البلايستيشن!" />
   <meta property="og:type" content="website" />
   <meta property="og:locale" content="ar_SD" />
@@ -166,173 +166,238 @@
     </div>
   </div>
 
-  <!-- ==================== UNIFIED GTA V PAUSE MENU (PLAYSTATION START / TAB / ESC) ==================== -->
-  <div id="gta-pause-modal" style="display:none;">
-    <div class="gta-pause-shell">
-      <div class="gta-pause-header">
-        <div class="gta-pause-brand">
-          <span class="gta-pause-logo">الأصداء: الخرطوم 00:00</span>
-          <span class="rank-pill" id="rank-badge">رتبة 1 • ناجي حي النصر</span>
-          <span class="gta-status-chip" id="weather-badge">سماء صافية</span>
-          <span class="gta-status-chip" id="fps-badge">60 FPS</span>
-        </div>
-        <div class="gta-pause-head-r">
-          <span class="cash-pill cash-lg"><b id="mis-cash">150</b> CP</span>
-          <span style="display:none;" id="shop-cash">150</span>
-          <button class="btn-sec btn-auto" id="close-pause-btn" type="button">استئناف اللعب [Start / ○]</button>
-        </div>
-      </div>
-
-      <div class="gta-pause-tabs" id="gta-pause-tabs">
-        <span class="gta-bumper-hint">L1</span>
-        <button class="gta-tab active" data-gtab="map" id="gtab-btn-map" type="button">الخريطة والمسار GPS</button>
-        <button class="gta-tab" data-gtab="missions" id="open-missions-btn" type="button">المهمات والنشاطات</button>
-        <button class="gta-tab" data-gtab="shop" id="open-shop-btn" type="button">المتجر والتسليح</button>
-        <button class="gta-tab" data-gtab="settings" id="gtab-btn-settings" type="button">الإعدادات والتحكم</button>
-        <button class="gta-tab" data-gtab="cheats" id="gtab-btn-cheats" type="button">شفرات اليد 🎮</button>
-        <span class="gta-bumper-hint">R1</span>
-      </div>
-
-      <div class="gta-tab-pane active" id="gtab-map">
-        <div class="gta-map-toolbar">
-          <div class="gta-map-route-info" id="gps-route-readout">اضغط على أي مكان في الخريطة (أو حرّك العصا واضغط ✕) لحساب مسار GPS على الشوارع</div>
-          <div class="gta-map-actions">
-            <button class="hud-btn alt" id="btn-map-zoom-in" type="button">تقريب +</button>
-            <button class="hud-btn alt" id="btn-map-zoom-out" type="button">تبعيد -</button>
-            <button class="hud-btn alt" id="btn-map-center" type="button">موقعي</button>
-            <button class="hud-btn" id="btn-fast-travel-home" type="button">انتقال للمنزل</button>
-            <button class="btn-sec btn-auto" id="btn-clear-pin" type="button">مسح المسار [□]</button>
+  <!-- ==================== V84 AAA MOBILE-FIRST SPLIT-RAIL IN-GAME MENU ==================== -->
+  <div id="gta-pause-modal" dir="rtl" style="display:none;">
+    <div class="gta-pause-shell v84-shell">
+      <!-- Right Vertical Navigation Rail (Ergonomic Thumb Navigation for Landscape Phones & Desktop) -->
+      <aside class="v84-rail">
+        <div class="v84-rail-brand">
+          <div class="gta-pause-logo">الأصداء: الخرطوم</div>
+          <div class="v84-rail-wallet">
+            <span class="cash-pill v84-cash"><b id="mis-cash">150</b> <small>CP</small></span>
+            <span style="display:none;" id="shop-cash">150</span>
           </div>
+          <span class="rank-pill v84-rank" id="rank-badge">رتبة 1 • ناجي حي النصر</span>
         </div>
-        <div class="gta-map-stage">
-          <canvas id="full-map-canvas" width="880" height="470"></canvas>
+
+        <nav class="gta-pause-tabs v84-nav" id="gta-pause-tabs">
+          <span class="gta-bumper-hint pc-pad-only">L1</span>
+          <button class="gta-tab active" data-gtab="map" id="gtab-btn-map" type="button">
+            <span class="v84-tab-ico">🗺️</span>
+            <span class="v84-tab-txt">الخريطة والـ GPS</span>
+          </button>
+          <button class="gta-tab" data-gtab="missions" id="open-missions-btn" type="button">
+            <span class="v84-tab-ico">🎯</span>
+            <span class="v84-tab-txt">المهمات والنشاطات</span>
+          </button>
+          <button class="gta-tab" data-gtab="shop" id="open-shop-btn" type="button">
+            <span class="v84-tab-ico">🔫</span>
+            <span class="v84-tab-txt">المتجر والتسليح</span>
+          </button>
+          <button class="gta-tab" data-gtab="settings" id="gtab-btn-settings" type="button">
+            <span class="v84-tab-ico">⚙️</span>
+            <span class="v84-tab-txt">الإعدادات والطقس</span>
+          </button>
+          <button class="gta-tab" data-gtab="cheats" id="gtab-btn-cheats" type="button">
+            <span class="v84-tab-ico">⚡</span>
+            <span class="v84-tab-txt">الشفرات السريعة</span>
+          </button>
+          <span class="gta-bumper-hint pc-pad-only">R1</span>
+        </nav>
+
+        <div class="v84-rail-footer">
+          <button class="v84-resume-btn" id="close-pause-btn" type="button">▶ استئناف اللعب</button>
+          <button class="v84-home-btn" id="btn-pause-main-menu" type="button">🏠 القائمة الرئيسية</button>
         </div>
-        <div class="ft-hubs-bar">
-          <span>التنقل السريع:</span>
-          <button class="hud-btn alt ft-hub-btn" data-hub="home" type="button">حي النصر (منزلك)</button>
-          <button class="hud-btn alt ft-hub-btn" data-hub="nile" type="button">شارع النيل</button>
-          <button class="hud-btn alt ft-hub-btn" data-hub="downtown" type="button">وسط الخرطوم / الواحة</button>
-          <button class="hud-btn alt ft-hub-btn" data-hub="airport" type="button">مطار الخرطوم</button>
-          <button class="hud-btn alt ft-hub-btn" data-hub="saha" type="button">الساحة الخضراء</button>
-          <button class="hud-btn alt ft-hub-btn" data-hub="soba" type="button">سوبا شرق</button>
-          <button class="hud-btn alt ft-hub-btn" data-hub="bahri" type="button">الخرطوم بحري</button>
-          <button class="hud-btn alt ft-hub-btn" data-hub="sitteen" type="button">شارع الستين / المعمورة</button>
-          <button class="hud-btn alt ft-hub-btn" data-hub="safia" type="button">الصافية وكافوري</button>
-          <button class="hud-btn alt ft-hub-btn" data-hub="omd" type="button">أم درمان / الإستاد</button>
-          <button class="hud-btn alt ft-hub-btn" data-hub="amarat" type="button">العمارات ش15</button>
-          <button class="hud-btn alt ft-hub-btn" data-hub="kalakla" type="button">الكلاكلة اللفة</button>
-          <button class="hud-btn alt ft-hub-btn" data-hub="mohandeseen" type="button">المهندسين / الفتيحاب</button>
-          <button class="hud-btn alt ft-hub-btn" data-hub="merrikh" type="button">إستاد المريخ</button>
-          <button class="hud-btn alt ft-hub-btn" data-hub="halfaya" type="button">الحلفايا / كرري</button>
-        </div>
-      </div>
+      </aside>
 
-      <div class="gta-tab-pane" id="gtab-missions">
-        <div class="mis-section-title">المهمة الرئيسية الحالية</div>
-        <div id="main-mission-card" class="active-mis-card"></div>
+      <!-- Left Main Content Stage -->
+      <main class="v84-main">
+        <!-- Ultra-Slim Top Telemetry Strip (Saves Vertical Space on Mobile!) -->
+        <header class="gta-pause-header v84-topbar">
+          <div class="gta-pause-brand v84-chips">
+            <span class="gta-status-chip" id="weather-badge">سماء صافية</span>
+            <span class="gta-status-chip v84-fps" id="fps-badge">60 FPS</span>
+          </div>
+          <div class="gta-pause-head-r v84-top-actions">
+            <button class="v84-top-pill" id="btn-pause-open-highways" type="button">🛣️ الولايات والسفر</button>
+          </div>
+        </header>
 
-        <div class="mis-section-title">القرارات المصيرية (3 نهايات) وإذاعة صوت المقرن 104 FM</div>
-        <div id="story-drama-card" class="active-mis-card"></div>
-
-        <div class="mis-section-title">نشاطات العالم المفتوح (سباقات، تاكسي، عقود صيد، إنزال جوي)</div>
-        <div id="activities-grid" class="shop-grid" style="grid-template-columns:repeat(2,1fr);margin-bottom:10px;"></div>
-
-        <div class="mis-section-title">مهمات جانبية ومهمات داخلية سينمائية (18 مهمة)</div>
-        <div id="side-missions-grid" class="shop-grid" style="grid-template-columns:repeat(2,1fr);"></div>
-
-        <div class="mis-section-title">تطوير المنزل الآمن (الحوش والغرفة)</div>
-        <div id="house-upgrades-grid" class="shop-grid" style="grid-template-columns:repeat(2,1fr);"></div>
-
-        <div class="mis-section-title" style="margin-top:12px;">🛡 الدفاعات العسكرية للمنزل الآمن (رشاشات آلية، سياج كهربائي، حراس، وطاقة شمسية — V46)</div>
-        <div class="base-siege-cta-row">
-          <button class="hud-btn" id="btn-start-base-siege" type="button" style="background:linear-gradient(90deg,#dc2626,#ea580c);color:#fff;flex:1;">🔥 ابدأ معركة حصار المنزل (3 موجات دفاعية • +750 CP)</button>
-          <button class="hud-btn alt" id="btn-tp-safehouse" type="button">🏠 انتقال فوري للمنزل</button>
-        </div>
-        <div id="base-defense-grid" class="shop-grid" style="grid-template-columns:repeat(2,1fr);margin-top:8px;"></div>
-      </div>
-
-      <div class="gta-tab-pane" id="gtab-shop">
-        <div class="shop-sub" style="margin-bottom:8px;">ذراع البليستيشن: الأسهم للتنقل بين الأسلحة • ✕ شراء أو تجهيز • L1/R1 لتبديل التبويبات</div>
-        <div class="shop-grid" id="shop-grid"></div>
-      </div>
-
-      <div class="gta-tab-pane" id="gtab-settings">
-        <div class="gta-settings-grid">
-          <div class="gta-set-card">
-            <div class="mis-section-title" style="margin-top:0;">جودة الرسوميات والأداء</div>
-            <div id="hw-tier-badge" class="hw-tier-badge">محرك الأداء التلقائي: جاري الفحص...</div>
-            <div class="row" style="gap:6px;margin-top:8px;">
-              <button class="q-btn" id="pq-fast" type="button">❄️ أداء بارد</button>
-              <button class="q-btn sel" id="pq-high" type="button">HD متوازن</button>
-              <button class="q-btn" id="pq-ultra" type="button">Ultra ظلال</button>
-            </div>
-            <div class="mis-section-title" style="margin-top:10px;">❄️ سقف الفريمات وتبريد المروحة (V48)</div>
-            <div class="row" style="gap:6px;margin-top:6px;">
-              <button class="q-btn" id="fps-cap-30" type="button">❄️ 30 FPS (هادئ جداً)</button>
-              <button class="q-btn sel" id="fps-cap-45" type="button">⚡ 45 FPS (متوازن)</button>
-              <button class="q-btn" id="fps-cap-60" type="button">🔥 60 FPS (أقصى سرعة)</button>
-            </div>
-            <button class="hud-btn alt" id="btn-eco-cool" type="button" style="width:100%;margin-top:6px;border:1px solid rgba(56,189,248,0.6);color:#bae6fd;">❄️ تفعيل وضع التبريد الصامت (للهواتف الضعيفة واللابتوب)</button>
-            <button class="hud-btn alt on-pill" id="btn-cine-grade" type="button" style="width:100%;margin-top:6px;">✨ تحسين الألوان والحدة السينمائية (صفر لاق): نشط ✓</button>
-            <div class="row" style="gap:6px;margin-top:6px;">
-              <button class="hud-btn" id="btn-tp-mugran" type="button" style="flex:1;background:linear-gradient(90deg,#d97706,#b45309);color:#fff;">🏛 المقرن وبرج الفاتح (م1)</button>
-              <button class="hud-btn" id="btn-tp-souq" type="button" style="flex:1;background:linear-gradient(90deg,#15803d,#166534);color:#fff;">🏬 السوق العربي والجامعة (م2)</button>
-            </div>
-            <div class="mis-section-title" style="margin-top:12px;">تغيير وقت اليوم والإضاءة الليلية</div>
-            <div class="row" style="gap:6px;margin-top:6px;">
-              <button class="q-btn" id="time-day-btn" type="button">☀️ نهار (14:00)</button>
-              <button class="q-btn" id="time-sunset-btn" type="button">🌇 غروب (17:45)</button>
-              <button class="q-btn" id="time-night-btn" type="button">🌃 ليل مضيء (21:00)</button>
-            </div>
-            <button class="hud-btn alt" id="btn-trigger-blackout" type="button" style="width:100%;margin-top:8px;border:1px solid rgba(239,68,68,0.5);color:#fca5a5;">⚡ تجربة انقطاع الكهرباء والرعب (00:00)</button>
-            <div class="mis-section-title" style="margin-top:12px;">🌦 التحكم بالطقس والأجواء التفاعلية (V47)</div>
-            <div class="row" style="gap:6px;margin-top:6px;flex-wrap:wrap;">
-              <button class="q-btn sel" id="w-clear-btn" type="button">☀️ صافي</button>
-              <button class="q-btn" id="w-haboob-btn" type="button">🌪 هبوب رملي</button>
-              <button class="q-btn" id="w-storm-btn" type="button">🌧 مطر وبرق</button>
-              <button class="q-btn" id="w-apoc-btn" type="button">⛈ عاصفة الصدع</button>
-            </div>
-            <div class="row" style="gap:6px;margin-top:6px;">
-              <button class="q-btn" id="w-bolt-btn" type="button" style="border-color:rgba(125,211,252,0.7);color:#bae6fd;">⚡ صاعقة الآن</button>
-              <button class="q-btn" id="w-auto-btn" type="button">🔄 طقس تلقائي: متوقف</button>
-            </div>
-            <div class="mis-section-title" style="margin-top:12px;">⚔️ حلبة تحدي الزعماء المباشر (V45)</div>
-            <div class="row" style="gap:6px;margin-top:6px;">
-              <button class="q-btn" id="btn-summon-warden" type="button" style="border-color:rgba(56,189,248,0.65);color:#7dd3fc;">🛡 استدعاء حارس عملاق</button>
-              <button class="q-btn" id="btn-summon-boss" type="button" style="border-color:rgba(239,68,68,0.75);color:#fca5a5;">👑 استدعاء ملِك الصدع</button>
-            </div>
-            <div class="mis-section-title" style="margin-top:14px;">خيارات اللعب والصوت</div>
-            <div class="gta-set-btns">
-              <button class="hud-btn alt" id="cam-hud-btn" type="button">تبديل المنظور (1st / 3rd)</button>
-              <button class="hud-btn alt" id="ts-hud-btn" type="button">تفعيل شق الزمن الكوشي [T]</button>
-              <button class="hud-btn alt" id="mic-hud-btn" type="button">الدردشة الصوتية</button>
-              <button class="hud-btn alt on-pill" id="vo-hud-btn" type="button">صوت الراديو العربي</button>
-              <button class="hud-btn alt" id="fs-btn" type="button">ملء الشاشة</button>
-              <button class="hud-btn pad-btn" id="pad-hud-badge" type="button">إعدادات وبرمجة ذراع البليستيشن</button>
+        <!-- TAB 1: MAXIMIZED INTERACTIVE MAP + FLOATING CONTROLS + SWIPEABLE QUICK TRAVEL -->
+        <div class="gta-tab-pane active v84-map-pane" id="gtab-map">
+          <div class="gta-map-stage v84-map-stage">
+            <canvas id="full-map-canvas" width="880" height="470"></canvas>
+            <div class="gta-map-route-info v84-map-readout" id="gps-route-readout">المس أي نقطة في الخريطة لتحديد مسار GPS</div>
+            <div class="gta-map-actions v84-map-floats">
+              <button class="v84-fab" id="btn-map-zoom-in" type="button" title="تقريب">＋</button>
+              <button class="v84-fab" id="btn-map-zoom-out" type="button" title="تبعيد">－</button>
+              <button class="v84-fab" id="btn-map-center" type="button" title="موقعي">🎯</button>
+              <button class="v84-fab v84-fab-home" id="btn-fast-travel-home" type="button" title="العودة للمنزل">🏠</button>
+              <button class="v84-fab v84-fab-clear" id="btn-clear-pin" type="button" title="مسح المسار">✕</button>
             </div>
           </div>
+          <div class="ft-hubs-bar v84-hubs-scroll">
+            <span class="v84-hubs-lbl">⚡ انتقال سريع:</span>
+            <button class="hud-btn alt ft-hub-btn" data-hub="home" type="button">🏠 حي النصر</button>
+            <button class="hud-btn alt ft-hub-btn v84-hub-state" data-hub="madani" type="button">🌾 ود مدني (الجزيرة)</button>
+            <button class="hud-btn alt ft-hub-btn v84-hub-state" data-hub="sennar_dam" type="button">🌊 خزان سنار</button>
+            <button class="hud-btn alt ft-hub-btn v84-hub-state" data-hub="singa" type="button">🏙️ سنجة (سنار)</button>
+            <button class="hud-btn alt ft-hub-btn v84-hub-state" data-hub="shendi" type="button">🌴 شندي</button>
+            <button class="hud-btn alt ft-hub-btn v84-hub-state" data-hub="bagrawiya" type="button">🏛️ البجراوية</button>
+            <button class="hud-btn alt ft-hub-btn v84-hub-state" data-hub="atbara" type="button">🚂 عطبرة (نهر النيل)</button>
+            <button class="hud-btn alt ft-hub-btn v84-hub-state" data-hub="um_hassan" type="button">⛽ أم الحسن (شريان الشمال)</button>
+            <button class="hud-btn alt ft-hub-btn v84-hub-state" data-hub="barkal" type="button">🏔️ جبل البركل ومروي</button>
+            <button class="hud-btn alt ft-hub-btn v84-hub-state" data-hub="dongola" type="button">🌴 دنقلا (الشمالية)</button>
+            <button class="hud-btn alt ft-hub-btn" data-hub="nile" type="button">🌊 شارع النيل</button>
+            <button class="hud-btn alt ft-hub-btn" data-hub="downtown" type="button">🏙️ السوق / الواحة</button>
+            <button class="hud-btn alt ft-hub-btn" data-hub="airport" type="button">✈️ المطار</button>
+            <button class="hud-btn alt ft-hub-btn" data-hub="saha" type="button">🌳 الساحة الخضراء</button>
+            <button class="hud-btn alt ft-hub-btn" data-hub="soba" type="button">⚡ سوبا شرق</button>
+            <button class="hud-btn alt ft-hub-btn" data-hub="bahri" type="button">🏭 بحري كوبر</button>
+            <button class="hud-btn alt ft-hub-btn" data-hub="sitteen" type="button">🛣️ الستين / المعمورة</button>
+            <button class="hud-btn alt ft-hub-btn" data-hub="safia" type="button">🏘️ الصافية وكافوري</button>
+            <button class="hud-btn alt ft-hub-btn" data-hub="omd" type="button">🏟️ أم درمان</button>
+            <button class="hud-btn alt ft-hub-btn" data-hub="amarat" type="button">🏢 العمارات ش15</button>
+            <button class="hud-btn alt ft-hub-btn" data-hub="kalakla" type="button">📍 الكلاكلة</button>
+            <button class="hud-btn alt ft-hub-btn" data-hub="mohandeseen" type="button">📡 المهندسين</button>
+            <button class="hud-btn alt ft-hub-btn" data-hub="merrikh" type="button">⚽ إستاد المريخ</button>
+            <button class="hud-btn alt ft-hub-btn" data-hub="halfaya" type="button">🌉 الحلفايا / كرري</button>
+          </div>
+        </div>
 
-          <div class="gta-set-card">
-            <div class="mis-section-title" style="margin-top:0;">إحصائيات الرحلة في الخرطوم الكبرى</div>
-            <div class="gta-stats-list">
-              <div class="gta-stat-row"><span>الأعداء المقضي عليهم</span><b id="c-kills">0</b></div>
-              <div class="gta-stat-row"><span>التسجيلات الصوتية المكتشفة</span><b id="c-notes">0/12</b></div>
-              <div class="gta-stat-row"><span>الاتجاه الحالي</span><b id="compass-dir">شمال • 000°</b></div>
-              <div class="gta-stat-row" style="display:none;"><span id="compass-scale"></span></div>
+        <!-- TAB 2: MISSIONS, ACTIVITIES & SAFEHOUSE -->
+        <div class="gta-tab-pane v84-scroll-pane" id="gtab-missions">
+          <div class="v84-section-card">
+            <div class="mis-section-title v84-sec-hdr">🎯 المهمة الرئيسية الحالية</div>
+            <div id="main-mission-card" class="active-mis-card"></div>
+          </div>
+
+          <div class="v84-section-card">
+            <div class="mis-section-title v84-sec-hdr">📻 القرارات المصيرية وصوت المقرن 104 FM</div>
+            <div id="story-drama-card" class="active-mis-card"></div>
+          </div>
+
+          <div class="v84-section-card">
+            <div class="mis-section-title v84-sec-hdr">🏁 نشاطات العالم المفتوح</div>
+            <div id="activities-grid" class="shop-grid v84-grid"></div>
+          </div>
+
+          <div class="v84-section-card">
+            <div class="mis-section-title v84-sec-hdr">📋 المهمات الجانبية والداخلية</div>
+            <div id="side-missions-grid" class="shop-grid v84-grid"></div>
+          </div>
+
+          <div class="v84-section-card">
+            <div class="mis-section-title v84-sec-hdr">🏠 تطوير المنزل الآمن والدفاعات</div>
+            <div id="house-upgrades-grid" class="shop-grid v84-grid"></div>
+            <div class="base-siege-cta-row v84-cta-row">
+              <button class="hud-btn" id="btn-start-base-siege" type="button" style="background:linear-gradient(135deg,#dc2626,#ea580c);color:#fff;flex:1;">🔥 معركة حصار المنزل (+750 CP)</button>
+              <button class="hud-btn alt" id="btn-tp-safehouse" type="button">🏠 انتقال للمنزل</button>
             </div>
-            <div class="mis-section-title" style="margin-top:14px;">أزرار ذراع البليستيشن (نظام GTA V)</div>
-            <div class="shop-sub" style="line-height:1.7;">
-              <b>Start / Options</b>: فتح قائمة GTA والخريطة • <b>L1 / R1</b>: التنقل بين التبويبات<br/>
-              <b>العصا اليسرى + ✕</b>: تحديد مسار GPS على الخريطة • <b>□</b>: مسح المسار • <b>L2 / R2</b>: تقريب وتبعيد الخريطة
+            <div id="base-defense-grid" class="shop-grid v84-grid" style="margin-top:8px;"></div>
+          </div>
+        </div>
+
+        <!-- TAB 3: ARMORY & SHOP -->
+        <div class="gta-tab-pane v84-scroll-pane" id="gtab-shop">
+          <div class="shop-sub pc-pad-only" style="margin-bottom:8px;">ذراع البليستيشن: الأسهم للتنقل بين الأسلحة • ✕ شراء أو تجهيز • L1/R1 لتبديل التبويبات</div>
+          <div class="shop-grid v84-shop-grid" id="shop-grid"></div>
+        </div>
+
+        <!-- TAB 4: PRO CATEGORIZED MOBILE SETTINGS & WEATHER -->
+        <div class="gta-tab-pane v84-scroll-pane" id="gtab-settings">
+          <div class="gta-settings-grid v84-set-grid">
+            <!-- Card 1: Performance & Graphics -->
+            <div class="gta-set-card v84-card">
+              <div class="mis-section-title v84-sec-hdr">⚡ الرسوميات والأداء</div>
+              <div id="hw-tier-badge" class="hw-tier-badge">محرك الأداء التلقائي: جاري الفحص...</div>
+              <div class="v84-seg-lbl">مستوى الجودة</div>
+              <div class="v84-seg-row">
+                <button class="q-btn" id="pq-fast" type="button">❄️ بارد وسريع</button>
+                <button class="q-btn sel" id="pq-high" type="button">HD متوازن</button>
+                <button class="q-btn" id="pq-ultra" type="button">Ultra ظلال</button>
+              </div>
+              <div class="v84-seg-lbl">سقف الفريمات (FPS)</div>
+              <div class="v84-seg-row">
+                <button class="q-btn" id="fps-cap-30" type="button">30 FPS هادئ</button>
+                <button class="q-btn sel" id="fps-cap-45" type="button">45 FPS متوازن</button>
+                <button class="q-btn" id="fps-cap-60" type="button">60 FPS أقصى</button>
+              </div>
+              <div class="v84-stack-btns">
+                <button class="hud-btn alt v84-toggle-btn" id="btn-eco-cool" type="button">❄️ وضع التبريد الصامت للهواتف الاقتصادية</button>
+                <button class="hud-btn alt on-pill v84-toggle-btn" id="btn-cine-grade" type="button">✨ تحسين الألوان والحدة السينمائية: نشط ✓</button>
+              </div>
+            </div>
+
+            <!-- Card 2: Time & Weather -->
+            <div class="gta-set-card v84-card">
+              <div class="mis-section-title v84-sec-hdr">🌦️ الوقت والأجواء</div>
+              <div class="v84-seg-lbl">توقيت الخرطوم</div>
+              <div class="v84-seg-row">
+                <button class="q-btn" id="time-day-btn" type="button">☀️ نهار</button>
+                <button class="q-btn" id="time-sunset-btn" type="button">🌇 غروب</button>
+                <button class="q-btn" id="time-night-btn" type="button">🌃 ليل</button>
+              </div>
+              <div class="v84-seg-lbl">حالة الطقس</div>
+              <div class="v84-seg-row v84-seg-4">
+                <button class="q-btn sel" id="w-clear-btn" type="button">☀️ صافي</button>
+                <button class="q-btn" id="w-haboob-btn" type="button">🌪️ هبوب</button>
+                <button class="q-btn" id="w-storm-btn" type="button">🌧️ مطر</button>
+                <button class="q-btn" id="w-apoc-btn" type="button">⛈️ عاصفة</button>
+              </div>
+              <div class="v84-seg-row" style="margin-top:6px;">
+                <button class="q-btn" id="w-bolt-btn" type="button" style="border-color:rgba(125,211,252,0.55);color:#bae6fd;">⚡ صاعقة</button>
+                <button class="q-btn" id="w-auto-btn" type="button">🔄 تلقائي: متوقف</button>
+              </div>
+              <button class="hud-btn alt v84-danger-btn" id="btn-trigger-blackout" type="button">⚡ تجربة انقطاع الكهرباء وساعة الصفر (00:00)</button>
+            </div>
+
+            <!-- Card 3: Controls, Camera & Audio -->
+            <div class="gta-set-card v84-card">
+              <div class="mis-section-title v84-sec-hdr">🎛️ الكاميرا والصوت والتحكم</div>
+              <div class="gta-set-btns v84-btn-grid">
+                <button class="hud-btn alt" id="cam-hud-btn" type="button">👁️ تبديل المنظور</button>
+                <button class="hud-btn alt" id="ts-hud-btn" type="button">⏳ شق الزمن</button>
+                <button class="hud-btn alt on-pill" id="vo-hud-btn" type="button">📻 صوت الراديو</button>
+                <button class="hud-btn alt" id="mic-hud-btn" type="button">🎙️ الدردشة الصوتية</button>
+                <button class="hud-btn alt v84-web-only" id="fs-btn" type="button">⛶ ملء الشاشة</button>
+                <button class="hud-btn pad-btn" id="pad-hud-badge" type="button">🎮 ضبط ذراع التحكم</button>
+              </div>
+              <div class="v84-seg-lbl" style="margin-top:10px;">انتقال سريع للمعالم</div>
+              <div class="v84-seg-row">
+                <button class="hud-btn" id="btn-tp-mugran" type="button" style="flex:1;background:linear-gradient(135deg,#d97706,#b45309);color:#fff;">🏛️ برج الفاتح</button>
+                <button class="hud-btn" id="btn-tp-souq" type="button" style="flex:1;background:linear-gradient(135deg,#15803d,#166534);color:#fff;">🏬 السوق العربي</button>
+              </div>
+            </div>
+
+            <!-- Card 4: Stats & Boss Arena -->
+            <div class="gta-set-card v84-card">
+              <div class="mis-section-title v84-sec-hdr">📊 إحصائياتك وتحدي الزعماء</div>
+              <div class="gta-stats-list v84-stats-tiles">
+                <div class="gta-stat-row v84-stat-tile"><span>الأعداء</span><b id="c-kills">0</b></div>
+                <div class="gta-stat-row v84-stat-tile"><span>التسجيلات</span><b id="c-notes">0/12</b></div>
+                <div class="gta-stat-row v84-stat-tile"><span>الاتجاه</span><b id="compass-dir">شمال</b></div>
+                <div class="gta-stat-row" style="display:none;"><span id="compass-scale"></span></div>
+              </div>
+              <div class="v84-seg-lbl" style="margin-top:10px;">⚔️ استدعاء زعيم للتحدي</div>
+              <div class="v84-seg-row">
+                <button class="q-btn" id="btn-summon-warden" type="button" style="border-color:rgba(56,189,248,0.65);color:#7dd3fc;">🛡️ حارس عملاق</button>
+                <button class="q-btn" id="btn-summon-boss" type="button" style="border-color:rgba(239,68,68,0.75);color:#fca5a5;">👑 ملِك الصدع</button>
+              </div>
+              <div class="shop-sub pc-pad-only" style="margin-top:10px;line-height:1.6;">
+                <b>Start</b>: القائمة • <b>L1/R1</b>: التبويبات • <b>العصا + ✕</b>: تحديد GPS • <b>L2/R2</b>: تقريب الخريطة
+              </div>
             </div>
           </div>
         </div>
-      </div>
 
-      <div class="gta-tab-pane" id="gtab-cheats">
-        <div class="ps-cheats-banner" id="ps-cheats-status">أدخل أي تتابع بأزرار يد البليستيشن (PS3/PS4/PS5) مباشرة أثناء اللعب — أو فعّل أي شفرة هنا بالأسهم + ✕!</div>
-        <div class="ps-cheats-grid" id="ps-cheats-grid"></div>
-      </div>
+        <!-- TAB 5: QUICK CHEATS -->
+        <div class="gta-tab-pane v84-scroll-pane" id="gtab-cheats">
+          <div class="ps-cheats-banner v84-cheats-tip" id="ps-cheats-status">اضغط على أي شفرة لتفعيلها فوراً أثناء اللعب!</div>
+          <div class="ps-cheats-grid v84-cheats-grid" id="ps-cheats-grid"></div>
+        </div>
+      </main>
     </div>
   </div>
 
@@ -653,7 +718,7 @@
         <div class="horror-footer">
           <span>ECHOES: KHARTOUM 00:00</span>
           <span>•</span>
-          <span>V81 • Pro Mobile APK</span>
+          <span>V87 • Shiryān Al-Shamāl & Dongola</span>
         </div>
       </div>
     </div>
