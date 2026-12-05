@@ -1,4 +1,4 @@
-name: Build V62 Android APK (Echoes of Khartoum)
+name: Build V80 Pro Android APK (Echoes of Khartoum)
 
 on:
   workflow_dispatch:
@@ -12,10 +12,10 @@ jobs:
       - name: Checkout Repository
         uses: actions/checkout@v4
 
-      - name: Setup Node.js 20
+      - name: Setup Node.js 22
         uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: '22'
 
       - name: Setup Java 21
         uses: actions/setup-java@v4
@@ -23,99 +23,316 @@ jobs:
           distribution: 'temurin'
           java-version: '21'
 
-      - name: Locate Android SDK & Build Tools
-        id: sdk
-        run: |
-          SDK_DIR="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-$HOME/Android/Sdk}}"
-          BT_DIR=$(find "$SDK_DIR/build-tools" -mindepth 1 -maxdepth 1 2>/dev/null | sort -V | tail -n 1)
-          echo "sdk=$SDK_DIR" >> "$GITHUB_OUTPUT"
-          echo "bt=$BT_DIR" >> "$GITHUB_OUTPUT"
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
 
-      - name: Build Vite Web Bundle
+      - name: Build Vite Production Web Bundle
         run: |
-          npm install
+          npm install --no-audit --no-fund --legacy-peer-deps
           npm run build
 
-      - name: Initialize Capacitor Android & Apply Official Icon
+      - name: Initialize Capacitor 7 Android & Icons
         run: |
-          npm install @capacitor/core @capacitor/cli @capacitor/android
+          npm install --no-audit --no-fund --legacy-peer-deps @capacitor/core@^7 @capacitor/cli@^7 @capacitor/android@^7
+          rm -rf android
           npx cap add android
-          mkdir -p assets
-          if [ -f "public/icons/icon-1024.png" ]; then
+          if [ -f public/icons/icon-1024.png ]; then
+            mkdir -p assets
             cp public/icons/icon-1024.png assets/icon-only.png
             cp public/icons/icon-1024.png assets/icon-foreground.png
+            cp public/icons/icon-1024.png assets/splash.png
+            cp public/icons/icon-1024.png assets/splash-dark.png
+            npx --yes @capacitor/assets generate --android --assetPath assets \
+              --iconBackgroundColor '#05070e' \
+              --iconBackgroundColorDark '#05070e' \
+              --splashBackgroundColor '#05070e' \
+              --splashBackgroundColorDark '#05070e' || true
           fi
-          npx --yes @capacitor/assets generate --android --assetPath assets || true
-          npx cap sync android
-          node -e '
-            const fs = require("fs");
-            const p = "android/app/build.gradle";
-            if (fs.existsSync(p)) {
-              let c = fs.readFileSync(p, "utf8");
-              if (!c.includes("exclude group: '\''org.jetbrains.kotlin'\'', module: '\''kotlin-stdlib-jdk7'\''")) {
-                c += "\nconfigurations.all {\n  exclude group: '\''org.jetbrains.kotlin'\'', module: '\''kotlin-stdlib-jdk7'\''\n  exclude group: '\''org.jetbrains.kotlin'\'', module: '\''kotlin-stdlib-jdk8'\''\n}\n";
-                fs.writeFileSync(p, c);
+
+      - name: Configure Strict Landscape, Immersive Fullscreen & Audio Autoplay
+        run: |
+          node --input-type=module - <<'EOF'
+          import fs from 'node:fs';
+          import path from 'node:path';
+
+          const appDir = path.resolve('android', 'app');
+          const mainDir = path.join(appDir, 'src', 'main');
+          const manifestPath = path.join(mainDir, 'AndroidManifest.xml');
+          const stylesPath = path.join(mainDir, 'res', 'values', 'styles.xml');
+          const stylesV28Path = path.join(mainDir, 'res', 'values-v28', 'styles.xml');
+          const buildGradlePath = path.join(appDir, 'build.gradle');
+
+          // 1. Patch AndroidManifest.xml (sensorLandscape + hardwareAccelerated + largeHeap)
+          if (fs.existsSync(manifestPath)) {
+            let xml = fs.readFileSync(manifestPath, 'utf8');
+            xml = xml.replace(/<application\b([^>]*)>/, (_, attrs) => {
+              let a = attrs;
+              const setAttr = (name, val) => {
+                const re = new RegExp(`android:${name}="[^"]*"`);
+                if (re.test(a)) a = a.replace(re, `android:${name}="${val}"`);
+                else a += `\n        android:${name}="${val}"`;
+              };
+              setAttr('hardwareAccelerated', 'true');
+              setAttr('largeHeap', 'true');
+              setAttr('supportsRtl', 'true');
+              setAttr('usesCleartextTraffic', 'true');
+              return `<application${a}>`;
+            });
+            xml = xml.replace(/<activity\b([^>]*MainActivity[^>]*)>/, (_, attrs) => {
+              let a = attrs;
+              const setAttr = (name, val) => {
+                const re = new RegExp(`android:${name}="[^"]*"`);
+                if (re.test(a)) a = a.replace(re, `android:${name}="${val}"`);
+                else a += `\n            android:${name}="${val}"`;
+              };
+              setAttr('screenOrientation', 'sensorLandscape');
+              setAttr('resizeableActivity', 'false');
+              setAttr('configChanges', 'orientation|keyboardHidden|keyboard|screenSize|locale|smallestScreenSize|screenLayout|uiMode');
+              return `<activity${a}>`;
+            });
+            const perms = [
+              'android.permission.INTERNET',
+              'android.permission.ACCESS_NETWORK_STATE',
+              'android.permission.WAKE_LOCK',
+              'android.permission.VIBRATE',
+              'android.permission.MODIFY_AUDIO_SETTINGS'
+            ];
+            for (const p of perms) {
+              if (!xml.includes(p)) {
+                xml = xml.replace('</manifest>', `    <uses-permission android:name="${p}" />\n</manifest>`);
               }
             }
-          '
+            fs.writeFileSync(manifestPath, xml, 'utf8');
+            console.log('Patched AndroidManifest.xml');
+          }
+
+          // 2. Dark Fullscreen Launch Styles (+ API 28+ Notch Cutout)
+          fs.mkdirSync(path.dirname(stylesPath), { recursive: true });
+          fs.writeFileSync(stylesPath, `<?xml version="1.0" encoding="utf-8"?>
+          <resources>
+              <style name="AppTheme" parent="Theme.AppCompat.Light.DarkActionBar">
+                  <item name="colorPrimary">#05070e</item>
+                  <item name="colorPrimaryDark">#05070e</item>
+                  <item name="colorAccent">#f59e0b</item>
+                  <item name="android:windowBackground">#05070e</item>
+                  <item name="android:windowFullscreen">true</item>
+              </style>
+              <style name="AppTheme.NoActionBar" parent="Theme.AppCompat.DayNight.NoActionBar">
+                  <item name="windowActionBar">false</item>
+                  <item name="windowNoTitle">true</item>
+                  <item name="android:windowBackground">#05070e</item>
+                  <item name="android:windowFullscreen">true</item>
+                  <item name="android:windowContentOverlay">@null</item>
+                  <item name="android:statusBarColor">@android:color/transparent</item>
+                  <item name="android:navigationBarColor">@android:color/transparent</item>
+              </style>
+              <style name="AppTheme.NoActionBarLaunch" parent="AppTheme.NoActionBar">
+                  <item name="android:background">#05070e</item>
+                  <item name="android:windowBackground">#05070e</item>
+                  <item name="android:windowFullscreen">true</item>
+              </style>
+          </resources>
+          `.trim() + '\n', 'utf8');
+
+          fs.mkdirSync(path.dirname(stylesV28Path), { recursive: true });
+          fs.writeFileSync(stylesV28Path, `<?xml version="1.0" encoding="utf-8"?>
+          <resources>
+              <style name="AppTheme.NoActionBar" parent="Theme.AppCompat.DayNight.NoActionBar">
+                  <item name="windowActionBar">false</item>
+                  <item name="windowNoTitle">true</item>
+                  <item name="android:windowBackground">#05070e</item>
+                  <item name="android:windowFullscreen">true</item>
+                  <item name="android:windowContentOverlay">@null</item>
+                  <item name="android:statusBarColor">@android:color/transparent</item>
+                  <item name="android:navigationBarColor">@android:color/transparent</item>
+                  <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
+              </style>
+              <style name="AppTheme.NoActionBarLaunch" parent="AppTheme.NoActionBar">
+                  <item name="android:background">#05070e</item>
+                  <item name="android:windowBackground">#05070e</item>
+                  <item name="android:windowFullscreen">true</item>
+                  <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
+              </style>
+          </resources>
+          `.trim() + '\n', 'utf8');
+          console.log('Wrote styles.xml & values-v28/styles.xml');
+
+          // 3. Upgrade MainActivity.java (Pure Android SDK APIs - zero extra AndroidX import errors)
+          function findMainActivity(dir) {
+            for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+              const full = path.join(dir, entry.name);
+              if (entry.isDirectory()) {
+                const hit = findMainActivity(full);
+                if (hit) return hit;
+              } else if (entry.name === 'MainActivity.java') {
+                return full;
+              }
+            }
+            return null;
+          }
+          const mainActPath = findMainActivity(path.join(mainDir, 'java'));
+          if (mainActPath) {
+            const existing = fs.readFileSync(mainActPath, 'utf8');
+            const pkgMatch = existing.match(/^package\s+([^;]+);/m);
+            const pkgName = pkgMatch ? pkgMatch[1].trim() : 'com.sudan.echoes.khartoum0000';
+            const javaSrc = `package ${pkgName};
+
+          import android.content.pm.ActivityInfo;
+          import android.graphics.Color;
+          import android.os.Build;
+          import android.os.Bundle;
+          import android.view.View;
+          import android.view.Window;
+          import android.view.WindowInsets;
+          import android.view.WindowInsetsController;
+          import android.view.WindowManager;
+          import android.webkit.JavascriptInterface;
+          import android.webkit.WebSettings;
+          import android.webkit.WebView;
+          import com.getcapacitor.BridgeActivity;
+
+          public class MainActivity extends BridgeActivity {
+
+              private class AndroidNativeBridge {
+                  @JavascriptInterface
+                  public void exitApp() {
+                      runOnUiThread(() -> finishAffinity());
+                  }
+
+                  @JavascriptInterface
+                  public void keepImmersive() {
+                      runOnUiThread(() -> applyImmersiveFullscreen());
+                  }
+
+                  @JavascriptInterface
+                  public boolean isNativeApk() {
+                      return true;
+                  }
+              }
+
+              @Override
+              public void onCreate(Bundle savedInstanceState) {
+                  setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
+                  super.onCreate(savedInstanceState);
+
+                  Window window = getWindow();
+                  window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+                  window.addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN);
+                  if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                      WindowManager.LayoutParams lp = window.getAttributes();
+                      lp.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
+                      window.setAttributes(lp);
+                  }
+                  applyImmersiveFullscreen();
+
+                  if (this.bridge != null && this.bridge.getWebView() != null) {
+                      WebView wv = this.bridge.getWebView();
+                      wv.setBackgroundColor(Color.parseColor("#05070e"));
+                      wv.setOverScrollMode(View.OVER_SCROLL_NEVER);
+                      wv.setHapticFeedbackEnabled(true);
+                      WebSettings settings = wv.getSettings();
+                      settings.setMediaPlaybackRequiresUserGesture(false);
+                      settings.setDomStorageEnabled(true);
+                      settings.setDatabaseEnabled(true);
+                      settings.setAllowFileAccess(true);
+                      settings.setCacheMode(WebSettings.LOAD_DEFAULT);
+                      wv.addJavascriptInterface(new AndroidNativeBridge(), "AndroidNative");
+                  }
+              }
+
+              @Override
+              public void onResume() {
+                  super.onResume();
+                  setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
+                  applyImmersiveFullscreen();
+              }
+
+              @Override
+              public void onWindowFocusChanged(boolean hasFocus) {
+                  super.onWindowFocusChanged(hasFocus);
+                  if (hasFocus) {
+                      applyImmersiveFullscreen();
+                  }
+              }
+
+              @Override
+              @SuppressWarnings("deprecation")
+              public void onBackPressed() {
+                  if (this.bridge != null && this.bridge.getWebView() != null) {
+                      this.bridge.getWebView().evaluateJavascript(
+                          "window.dispatchEvent(new CustomEvent('android-back-button'));",
+                          null
+                      );
+                  } else {
+                      super.onBackPressed();
+                  }
+              }
+
+              @SuppressWarnings("deprecation")
+              private void applyImmersiveFullscreen() {
+                  Window window = getWindow();
+                  if (window == null) return;
+                  if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                      window.setDecorFitsSystemWindows(false);
+                      WindowInsetsController controller = window.getInsetsController();
+                      if (controller != null) {
+                          controller.hide(WindowInsets.Type.statusBars() | WindowInsets.Type.navigationBars());
+                          controller.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+                      }
+                  } else {
+                      View decor = window.getDecorView();
+                      decor.setSystemUiVisibility(
+                          View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+                              | View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+                              | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+                              | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+                              | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+                              | View.SYSTEM_UI_FLAG_FULLSCREEN
+                      );
+                  }
+              }
+          }
+          `.trim() + '\n';
+            fs.writeFileSync(mainActPath, javaSrc, 'utf8');
+            console.log('Upgraded MainActivity.java for ' + pkgName);
+          }
+
+          // 4. Patch android/app/build.gradle version
+          if (fs.existsSync(buildGradlePath)) {
+            let gradle = fs.readFileSync(buildGradlePath, 'utf8');
+            gradle = gradle.replace(/versionCode\s+\d+/, 'versionCode 80');
+            gradle = gradle.replace(/versionName\s+"[^"]+"/, 'versionName "1.0.80"');
+            fs.writeFileSync(buildGradlePath, gradle, 'utf8');
+            console.log('Patched android/app/build.gradle');
+          }
+          EOF
+          npx cap sync android
 
       - name: Assemble Android APK
-        run: |
-          cd android
-          chmod +x gradlew
-          ./gradlew assembleRelease
-
-      - name: Align, Sign (V1+V2+V3) & Verify Final APK
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
-          BT_DIR: ${{ steps.sdk.outputs.bt }}
         run: |
-          set -e
-          mkdir -p build-output
-          RAW_APK=$(find android/app/build/outputs/apk/release -name "*.apk" | head -n 1)
-          [ -n "$RAW_APK" ] || RAW_APK=$(find android/app/build/outputs/apk/debug -name "*.apk" | head -n 1)
-          ALIGNED_APK="build-output/aligned.apk"
-          SIGNED_APK="build-output/Echoes-of-Khartoum-V62.apk"
-
-          "$BT_DIR/zipalign" -p -f 4 "$RAW_APK" "$ALIGNED_APK"
-
-          if [ -n "$KEYSTORE_BASE64" ]; then
-            CLEAN_B64=$(printf '%s' "$KEYSTORE_BASE64" | tr -d '[:space:]')
-            printf '%s' "$CLEAN_B64" | base64 -d > build-output/release-key.jks
-            KS_FILE="build-output/release-key.jks"
-            KS_PASS="${KEYSTORE_PASSWORD}"
-            ALIAS_NAME="${KEY_ALIAS:-echoeskey}"
-            KEY_PASS="${KEY_PASSWORD:-$KS_PASS}"
+          cd android
+          chmod +x gradlew
+          if [ -n "$KEYSTORE_BASE64" ] && [ -n "$KEYSTORE_PASSWORD" ] && [ -n "$KEY_ALIAS" ] && [ -n "$KEY_PASSWORD" ]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > app/release-keystore.jks
+            ./gradlew assembleRelease --no-daemon --stacktrace \
+              -Pandroid.injected.signing.store.file=release-keystore.jks \
+              -Pandroid.injected.signing.store.password="$KEYSTORE_PASSWORD" \
+              -Pandroid.injected.signing.key.alias="$KEY_ALIAS" \
+              -Pandroid.injected.signing.key.password="$KEY_PASSWORD"
           else
-            KS_FILE="build-output/fallback-key.jks"
-            KS_PASS="KhartoumFallback2026"
-            ALIAS_NAME="echoeskey"
-            KEY_PASS="$KS_PASS"
-            keytool -genkeypair -v -keystore "$KS_FILE" -storetype PKCS12 \
-              -keyalg RSA -keysize 2048 -validity 10000 -alias "$ALIAS_NAME" \
-              -storepass "$KS_PASS" -keypass "$KEY_PASS" \
-              -dname "CN=Khartoum, OU=Game, O=Echoes, L=Khartoum, ST=Khartoum, C=SD"
+            ./gradlew assembleDebug --no-daemon --stacktrace
           fi
 
-          "$BT_DIR/apksigner" sign \
-            --ks "$KS_FILE" \
-            --ks-type PKCS12 \
-            --ks-pass "pass:$KS_PASS" \
-            --ks-key-alias "$ALIAS_NAME" \
-            --key-pass "pass:$KEY_PASS" \
-            --v1-signing-enabled true \
-            --v2-signing-enabled true \
-            --v3-signing-enabled true \
-            --out "$SIGNED_APK" \
-            "$ALIGNED_APK"
-
-          "$BT_DIR/apksigner" verify --verbose "$SIGNED_APK"
-
-      - name: Upload V62 Android APK
+      - name: Upload V80 Pro Android APK
         uses: actions/upload-artifact@v4
         with:
-          name: Echoes-Khartoum-0000-V62-APK
-          path: build-output/Echoes-of-Khartoum-V62.apk
+          name: Echoes-Khartoum-0000-V80-Android-APK
+          if-no-files-found: error
+          path: |
+            android/app/build/outputs/apk/release/*.apk
+            android/app/build/outputs/apk/debug/*.apk
