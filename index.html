@@ -8,7 +8,20 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="الأصداء 3D" />
-  <title>الأصداء: الخرطوم 00:00 — رسومات GTA الكاملة V74</title>
+  <title>الأصداء: الخرطوم 00:00 — V77 الأصوات السودانية الحقيقية</title>
+  <meta name="description" content="أول لعبة عالم مفتوح سودانية ثلاثية الأبعاد في الخرطوم الكبرى! نهار سلمي بترحال وبنكك والدلالة وخط المواصلات والأذان ودافوري حي النصر، وليالي ساعة الصفر 00:00 أونلاين ومع يد البلايستيشن!" />
+  <meta property="og:type" content="website" />
+  <meta property="og:locale" content="ar_SD" />
+  <meta property="og:site_name" content="الأصداء: الخرطوم 00:00" />
+  <meta property="og:title" content="🇸🇩 الأصداء: الخرطوم 00:00 — أول لعبة عالم مفتوح سودانية 3D" />
+  <meta property="og:description" content="استكشف الخرطوم وأم درمان وبحري وحي النصر، زيّن ركشتك وبوكسك، اشتغل ترحال وخط مواصلات، اسمع أذان الخرطوم، والعب دافوري أو قاتل وحوش ساعة الصفر 00:00 مجاناً على الهاتف والكمبيوتر!" />
+  <meta property="og:image" content="/icons/icon-512.png" />
+  <meta property="og:image:width" content="512" />
+  <meta property="og:image:height" content="512" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="🇸🇩 الأصداء: الخرطوم 00:00 — عالم مفتوح سوداني 3D" />
+  <meta name="twitter:description" content="ترحال، بنكك، دلالة السيارات، خط المواصلات، دافوري حي النصر، وساعة الصفر 00:00 — العبها مجاناً الآن!" />
+  <meta name="twitter:image" content="/icons/icon-512.png" />
   <link rel="manifest" href="/manifest.json" />
   <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png" />
   <link rel="apple-touch-icon" href="/icons/icon-192.png" />
@@ -466,32 +479,63 @@
   </div>
   <div id="drift-combo-pill" dir="rtl" style="display:none;">🔥 تفحيط متواصل • +0 CP</div>
 
-  <div id="veh-hud" style="display:none;">
-    <div class="panel veh-card">
-      <div class="veh-top-row">
+  <div id="veh-hud" style="display:none;" dir="rtl">
+    <!-- Dynamic Context Service Pills (appear ONLY when near Fuel Station / Car Wash / Workshop / Bus!) -->
+    <div class="veh-ctx-row">
+      <button class="vh-ctx" id="btn-car-fuel" type="button" style="display:none;background:#16a34a;color:#fff;">⛽ تفويل/صيانة</button>
+      <button class="vh-ctx" id="btn-car-wash" type="button" style="display:none;background:#0284c7;color:#fff;">🚿 مغسلة (30 CP)</button>
+      <button class="vh-ctx" id="btn-car-workshop" type="button" style="display:none;background:#f59e0b;color:#09090b;">🔧 ورشة التعديل</button>
+      <button class="vh-ctx" id="btn-start-busline" type="button" style="display:none;background:#0284c7;color:#fff;">🚌 خط المواصلات</button>
+    </div>
+
+    <!-- Expandable Extra Controls Mini-Popover (Doors / Bed / Taxi) -->
+    <div class="veh-more-drawer" id="veh-more-drawer" style="display:none;">
+      <button class="vh-ico-btn" id="btn-car-doors" type="button">الأبواب [O]</button>
+      <button class="vh-ico-btn" id="btn-to-bed" type="button">الصندوق [U]</button>
+      <button class="vh-ico-btn" id="btn-start-taxi" type="button">🚕 تاكسي</button>
+    </div>
+
+    <!-- V76 Ultra-Sleek GTA / Forza Compact Telemetry Cluster -->
+    <div class="veh-cluster">
+      <div class="veh-meta-line">
         <span class="veh-name" id="veh-name">بوكس هايلوكس 4x4</span>
-        <span class="veh-radio-lbl" id="veh-radio-lbl">102.1 FM • لو-فاي النيل</span>
+        <span class="veh-radio-lbl" id="veh-radio-lbl">102.1 FM</span>
       </div>
-      <div class="veh-speed"><b id="veh-kmh">0</b> <small>KM/H</small></div>
-      <div class="veh-nitro-wrap"><span>NITRO</span><div class="veh-nitro-track"><div id="veh-nitro-fill"></div></div></div>
-      <div class="veh-real-gauges">
-        <div class="veh-mini-g"><span>⛽</span><div class="veh-mini-track"><div id="veh-fuel-fill"></div></div><b id="veh-fuel-pct">100%</b></div>
-        <div class="veh-mini-g"><span>🔧</span><div class="veh-mini-track"><div id="veh-hp-fill"></div></div><b id="veh-hp-pct">100%</b></div>
+
+      <div class="veh-main-row">
+        <div class="veh-speed-box">
+          <span class="veh-gear-tag" id="veh-gear">P</span>
+          <b id="veh-kmh">0</b>
+          <small>KM/H</small>
+        </div>
+
+        <div class="veh-bars-col">
+          <div class="veh-bar-item">
+            <span class="vb-lbl" style="color:#38bdf8;">N₂</span>
+            <div class="veh-nitro-track"><div id="veh-nitro-fill"></div></div>
+          </div>
+          <div class="veh-bar-item">
+            <span class="vb-lbl">⛽</span>
+            <div class="veh-mini-track"><div id="veh-fuel-fill"></div></div>
+            <b class="vb-pct" id="veh-fuel-pct">100%</b>
+          </div>
+          <div class="veh-bar-item">
+            <span class="vb-lbl">🔧</span>
+            <div class="veh-mini-track"><div id="veh-hp-fill"></div></div>
+            <b class="vb-pct" id="veh-hp-pct">100%</b>
+          </div>
+        </div>
       </div>
-      <div class="veh-actions-row">
-        <button class="hud-btn" id="btn-car-cockpit" type="button">منظور داخلي [P]</button>
-        <button class="hud-btn alt" id="btn-car-doors" type="button">الأبواب [O]</button>
-        <button class="hud-btn alt" id="btn-car-radio" type="button">راديو [J]</button>
-        <button class="hud-btn" id="btn-to-bed" type="button">الصندوق [U]</button>
-        <button class="hud-btn alt" id="btn-start-taxi" type="button">🚕 تاكسي</button>
-        <button class="hud-btn sig-btn" id="btn-sig-left" type="button" title="غمّاز يسار [Z]">◀</button>
-        <button class="hud-btn sig-btn" id="btn-sig-haz" type="button" title="فلشر انتظار [X]">⚠</button>
-        <button class="hud-btn sig-btn" id="btn-sig-right" type="button" title="غمّاز يمين [C]">▶</button>
-        <button class="hud-btn" id="btn-car-wash" type="button" style="display:none;background:#0284c7;color:#fff;">🚿 مغسلة (30 CP)</button>
-        <button class="hud-btn" id="btn-car-fuel" type="button" style="display:none;background:#16a34a;color:#fff;">⛽ تفويل/صيانة</button>
-        <button class="hud-btn" id="btn-car-workshop" type="button" style="display:none;background:#f59e0b;color:#09090b;">🔧 ورشة التعديل</button>
+
+      <div class="veh-quick-strip">
+        <button class="vh-ico-btn vh-pri" id="btn-car-cockpit" type="button" title="منظور داخلي [P]">👁️ داخلي</button>
+        <button class="vh-ico-btn" id="btn-car-camdist" type="button" title="مسافة كاميرا GTA [V]">📷</button>
+        <button class="vh-ico-btn" id="btn-car-radio" type="button" title="تغيير الراديو [J]">📻</button>
+        <button class="vh-ico-btn sig-btn" id="btn-sig-left" type="button" title="غمّاز يسار [Z]">◀</button>
+        <button class="vh-ico-btn sig-btn" id="btn-sig-haz" type="button" title="فلشر [X]">⚠</button>
+        <button class="vh-ico-btn sig-btn" id="btn-sig-right" type="button" title="غمّاز يمين [C]">▶</button>
+        <button class="vh-ico-btn" id="btn-car-more" type="button" title="خيارات إضافية">⋯</button>
       </div>
-      <div class="veh-hint">[Shift/R1] نيترو • [Space/□] تفحيط • [Z/X/C أو L1/○/R3] غمّاز وفلشر • [H/L3] بوري • [N/↑] تلفون • [E/△] نزول</div>
     </div>
   </div>
 
