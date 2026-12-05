@@ -61,6 +61,12 @@ import { KhartoumPolishV72 } from './khartoumPolishV72.js';
 import { GtaVisualsV74 } from './gtaVisualsV74.js';
 import { KhartoumEconomyV75 } from './khartoumEconomyV75.js';
 import { SudanVoiceManagerV77 } from './sudanVoicesV77.js';
+import { OpeningIntroV82 } from './openingIntroV82.js';
+import { SudanHighwaysEngine } from './states/sudanHighwaysEngine.js';
+import { buildState01Jazirah } from './states/state01Jazirah.js';
+import { buildState02Sennar } from './states/state02Sennar.js';
+import { buildState03RiverNile } from './states/state03RiverNile.js';
+import { buildState04Northern } from './states/state04Northern.js';
 
 // ==================== PWA SERVICE WORKER & INSTALL ====================
 let deferredInstallPrompt = null;
@@ -403,8 +409,8 @@ renderer.shadowMap.type = hwInfo.isLightGpu ? THREE.PCFShadowMap : THREE.PCFSoft
 const hwBadgeEl = document.getElementById('hw-tier-badge');
 if (hwBadgeEl) {
   const tierName = hwInfo.tier === 'mobile'
-    ? (hwInfo.isWeakMobile ? 'تطبيق الأندرويد V81 • رسوم نقية بدون قلتشات + إذاعة القرآن' : 'تطبيق الأندرويد V81 • شاشة أفقية + رسوم نقية')
-    : (hwInfo.tier === 'laptop_igpu' ? 'لابتوب بكرت مدمج • V81 السريع النقي' : 'كمبيوتر ببطاقة مخصصة • V81 الكاملة');
+    ? (hwInfo.isWeakMobile ? 'تطبيق الأندرويد V87 • شريان الشمال ودنقلا' : 'تطبيق الأندرويد V87 • شريان الشمال ⇄ البركل ودنقلا')
+    : (hwInfo.tier === 'laptop_igpu' ? 'لابتوب بكرت مدمج • V87 شريان الشمال' : 'كمبيوتر ببطاقة مخصصة • V87 شريان الشمال');
   hwBadgeEl.textContent = `⚡ ${tierName}`;
 }
 
@@ -1479,6 +1485,8 @@ let polishV72 = null;
 let gtaVisuals = null;
 let economyV75 = null;
 let sudanVoices = null;
+let openingIntro = null;
+let highwaysEngine = null;
 const echoPhone = new EchoPhone({
   onOpenChange: (open) => pcControls.setPhoneOpen(open),
   onSpawnVehicle: (type) => {
@@ -1577,7 +1585,12 @@ const echoPhone = new EchoPhone({
     } else {
       showToast('📖 تتوقف إذاعة القرآن تلقائياً أثناء الأذان والقتال', '#fde047');
     }
-  }
+  },
+  getHighwaysState: () => (highwaysEngine ? highwaysEngine.getPhoneSnapshot() : null),
+  onStartHighwayTrip: (tripId) => highwaysEngine?.startHighwayTrip(tripId),
+  onCancelHighwayTrip: () => highwaysEngine?.cancelHighwayTrip(),
+  onHighwayFastTravel: (ptId) => highwaysEngine?.teleportToFastPoint(ptId),
+  onHighwaySetGps: (ptId) => highwaysEngine?.setGpsToPoint(ptId)
 });
 
 sudanWorld = new SudanOpenWorldManager(scene, {
@@ -1654,6 +1667,69 @@ sudanVoices = new SudanVoiceManagerV77({
   carRadio,
   callbacks: { showSub }
 });
+
+openingIntro = new OpeningIntroV82({
+  audio,
+  callbacks: {
+    onComplete: (mode) => {
+      if (phase !== 'play') return;
+      if (mode === 'freeroam') {
+        showSub(
+          'حياة الخرطوم وولاية الجزيرة — عالم مفتوح',
+          'افتح التلفون [N] ← «الولايات» للانطلاق في طريق الخرطوم – ود مدني القومي، أو جرّب ترحال وبنكك وإذاعة القرآن 99.0 FM.',
+          6800,
+          false
+        );
+      } else if (mode === 'story') {
+        const m1 = MAIN_MISSIONS[1];
+        if (m1) showSub(m1.speaker, m1.brief, 6800, true);
+      }
+      economyV75?.maybeShowFirstTimeWelcome?.();
+    }
+  }
+});
+
+highwaysEngine = new SudanHighwaysEngine(scene, {
+  physics,
+  textures,
+  vehicles,
+  audio,
+  isMobile: isTouch,
+  isWeakMobile: hwInfo.isWeakMobile,
+  callbacks: {
+    addCash: (amt, reason) => addCash(amt, reason),
+    healPlayerFull: () => { state.hp = state.maxHp; updateHUD(); },
+    setWaypoint: (wx, wz) => {
+      state.customWaypoint = { x: wx, z: wz };
+      refreshGpsRoute(true);
+    },
+    teleportPlayerOrVehicle: (wx, wz, rotY = 0) => {
+      if (vehicles.activeVehicle) {
+        vehicles.activeVehicle.mesh.position.set(wx, 0, wz);
+        vehicles.activeVehicle.mesh.rotation.y = rotY;
+        vehicles.activeVehicle.speed = 0;
+        state.pos.set(wx, state.eyeH, wz);
+      } else {
+        state.pos.set(wx, state.eyeH, wz);
+        state.yaw = rotY + Math.PI;
+        // Also bring a vehicle nearby if player fast-traveled on foot to the highway!
+        const nearest = vehicles.findNearest(state.pos, 30);
+        if (!nearest && vehicles.vehicles[0]) {
+          vehicles.vehicles[0].mesh.position.set(wx + 5.5, 0, wz + 2);
+          vehicles.vehicles[0].mesh.rotation.y = rotY;
+          vehicles.vehicles[0].speed = 0;
+        }
+      }
+      refreshGpsRoute(true);
+    },
+    showToast,
+    showSub
+  }
+});
+highwaysEngine.mountState(buildState01Jazirah);
+highwaysEngine.mountState(buildState02Sennar);
+highwaysEngine.mountState(buildState03RiverNile);
+highwaysEngine.mountState(buildState04Northern);
 
 // V80 Respectful Quran Radio Context Guard: never overlaps with Adhan, Hour Zero 00:00, or nearby monster combat!
 carRadio.canPlayQuranCheck = () => {
@@ -2088,6 +2164,35 @@ function toggleMapModal(force) { toggleGtaPause('map', force); }
 
 document.getElementById('open-pause-btn').onclick = () => toggleGtaPause('map');
 document.getElementById('close-pause-btn').onclick = () => closeGtaPause();
+document.getElementById('btn-pause-open-highways')?.addEventListener('click', () => {
+  audio.playClick();
+  closeGtaPause();
+  echoPhone.setVisible(true);
+  echoPhone.toggle(true);
+  echoPhone.openApp('highways');
+});
+document.getElementById('btn-pause-main-menu')?.addEventListener('click', () => {
+  audio.playClick();
+  saveStoryProgress();
+  if (openingIntro?.active) openingIntro.skip();
+  if (vehicles.activeVehicle) exitActiveVehicle();
+  if (vehicles.gunnerVehicle) exitTruckBed();
+  if (timeShift.active) timeShift.toggle();
+  carRadio.stop();
+  closeGtaPause();
+  phase = 'menu';
+  document.body.classList.remove('cutscene', 'cockpit-mode');
+  ['hud', 'veh-hud', 'drive-touch', 'touch-controls', 'crosshair-wrap', 'scope-overlay', 'interact-prompt', 'bed-hud'].forEach((id) => {
+    const el = document.getElementById(id);
+    if (el) el.style.display = 'none';
+  });
+  echoPhone.setVisible(false);
+  const ss = document.getElementById('start-screen');
+  if (ss) ss.style.display = 'flex';
+  const rBtn = document.getElementById('btn-resume');
+  if (rBtn && loadStorySave()) rBtn.style.display = 'flex';
+  showToast('تم حفظ تقدمك والعودة للقائمة الرئيسية', '#fde047');
+});
 document.getElementById('open-map-btn').onclick = () => toggleGtaPause('map');
 document.getElementById('close-map-modal').onclick = () => closeGtaPause();
 document.getElementById('gta-pause-modal').addEventListener('click', (e) => {
@@ -2125,6 +2230,32 @@ window.addEventListener('mousemove', (e) => {
   }
 });
 window.addEventListener('mouseup', () => { mapDragging = false; });
+
+// V84 Smooth 1-Finger Touch Panning on Mobile Map Canvas
+fullMapEl.addEventListener('touchstart', (e) => {
+  if (!e.touches || e.touches.length !== 1) return;
+  const t = e.touches[0];
+  mapDragging = true; mapDragMoved = false;
+  mapDragStartX = t.clientX; mapDragStartY = t.clientY;
+  mapStartCamX = gtaMapView.camX; mapStartCamZ = gtaMapView.camZ;
+}, { passive: true });
+fullMapEl.addEventListener('touchmove', (e) => {
+  if (!mapDragging || !gtaPauseOpen || gtaActiveTab !== 'map' || !e.touches || e.touches.length !== 1) return;
+  const t = e.touches[0];
+  const dx = t.clientX - mapDragStartX;
+  const dy = t.clientY - mapDragStartY;
+  if (Math.hypot(dx, dy) > 8) mapDragMoved = true;
+  if (mapDragMoved) {
+    e.preventDefault();
+    const rect = fullMapEl.getBoundingClientRect();
+    const spanX = 1100 / Math.max(0.75, gtaMapView.zoom);
+    const spanZ = 1500 / Math.max(0.75, gtaMapView.zoom);
+    gtaMapView.camX = mapStartCamX - (dx / Math.max(1, rect.width)) * spanX;
+    gtaMapView.camZ = mapStartCamZ - (dy / Math.max(1, rect.height)) * spanZ;
+    redrawOpenMap();
+  }
+}, { passive: false });
+fullMapEl.addEventListener('touchend', () => { mapDragging = false; }, { passive: true });
 
 fullMapEl.addEventListener('wheel', (e) => {
   e.preventDefault();
@@ -2181,7 +2312,16 @@ const FAST_TRAVEL_HUBS = {
   kalakla:     { name: 'الكلاكلة اللفة وجنوب الخرطوم',    pos: () => new THREE.Vector3(0, 1.72, 372), yaw: 0, reqOmd: false },
   mohandeseen: { name: 'المهندسين والفتيحاب وبرج الإذاعة',pos: () => new THREE.Vector3(-254, 1.72, -72), yaw: 0, reqOmd: true },
   merrikh:     { name: 'أمبدة وإستاد المريخ (القلعة الحمراء)', pos: () => new THREE.Vector3(-436, 1.72, -236), yaw: Math.PI / 2, reqOmd: true },
-  halfaya:     { name: 'حلفاية الملوك وكبري الحلفايا',    pos: () => new THREE.Vector3(202, 1.72, -436), yaw: Math.PI / 2, reqOmd: false }
+  halfaya:     { name: 'حلفاية الملوك وكبري الحلفايا',    pos: () => new THREE.Vector3(202, 1.72, -436), yaw: Math.PI / 2, reqOmd: false },
+  madani:      { name: 'الميناء البري — مدينة ود مدني (ولاية الجزيرة)', pos: () => new THREE.Vector3(490, 1.72, 1018), yaw: Math.PI, reqOmd: false, stateFastId: 'fp_wad_madani' },
+  sennar_dam:  { name: 'خزان سنار التاريخي (1925م)', pos: () => new THREE.Vector3(490, 1.72, 1812), yaw: Math.PI, reqOmd: false, stateFastId: 'fp_sennar_dam' },
+  singa:       { name: 'الميناء البري — مدينة سنجة (ولاية سنار)', pos: () => new THREE.Vector3(490, 1.72, 1994), yaw: Math.PI, reqOmd: false, stateFastId: 'fp_singa_port' },
+  shendi:      { name: 'استراحة وطلمبة شندي (نهر النيل)', pos: () => new THREE.Vector3(202, 1.72, -712), yaw: 0, reqOmd: false, stateFastId: 'fp_shendi_rest' },
+  bagrawiya:   { name: 'أهرامات البجراوية — مملكة مروي', pos: () => new THREE.Vector3(202, 1.72, -955), yaw: 0, reqOmd: false, stateFastId: 'fp_bagrawiya' },
+  atbara:      { name: 'الميناء البري — عطبرة (نهر النيل)', pos: () => new THREE.Vector3(202, 1.72, -1492), yaw: 0, reqOmd: false, stateFastId: 'fp_atbara_port' },
+  um_hassan:   { name: 'استراحة أم الحسن — شريان الشمال', pos: () => new THREE.Vector3(-254, 1.72, -772), yaw: 0, reqOmd: false, stateFastId: 'fp_um_hassan' },
+  barkal:      { name: 'جبل البركل وكريمة وخزان مروي', pos: () => new THREE.Vector3(-80, 1.72, -1195), yaw: Math.PI / 2, reqOmd: false, stateFastId: 'fp_jebel_barkal' },
+  dongola:     { name: 'الميناء البري — دنقلا (الولاية الشمالية)', pos: () => new THREE.Vector3(-254, 1.72, -1592), yaw: 0, reqOmd: false, stateFastId: 'fp_dongola_port' }
 };
 function fastTravelTo(hubKey) {
   const hub = FAST_TRAVEL_HUBS[hubKey];
@@ -2192,6 +2332,12 @@ function fastTravelTo(hubKey) {
   }
   if (vehicles.activeVehicle) exitActiveVehicle();
   if (vehicles.gunnerVehicle) exitTruckBed();
+  if (hub.stateFastId && highwaysEngine) {
+    toggleMapModal(false);
+    highwaysEngine.teleportToFastPoint(hub.stateFastId);
+    audio.play('sleep_chime', { volume: 0.55 });
+    return;
+  }
   state.pos.copy(hub.pos());
   state.yaw = hub.yaw;
   state.pitch = 0;
@@ -5278,7 +5424,6 @@ function startGame(mode = 'story', enableSplit = false) {
   audio.init();
   streetLife?.preloadAdhan?.();
   sudanVoices?.preloadAll?.();
-  economyV75?.maybeShowFirstTimeWelcome?.();
   if (isTouch) {
     mobileHaptic(18);
     if (isNativeApk) {
@@ -5330,12 +5475,6 @@ function startGame(mode = 'story', enableSplit = false) {
     state.cash = Math.max(state.cash, 2500);
     document.getElementById('chapter-badge').textContent = 'حياة الخرطوم • عالم مفتوح + RP';
     document.getElementById('obj-text').textContent = 'نهار الخرطوم سلمي 100% — افتح التلفون [N] لتطبيق ترحال وبنكك وأدوار Sudan RP، أو اسهر لساعة الصفر 00:00!';
-    showSub(
-      'حياة الخرطوم — عالم مفتوح سلمي + ساعة الصفر 00:00',
-      'المدينة آمنة بالكامل طوال النهار بدون وحوش! افتح التلفون [N] لقبول مشاوير ترحال، الاستثمار في بنكك، اختيار دورك في Sudan RP، وزيارة قعدة ست الشاي.',
-      7500,
-      false
-    );
     sudanWorld?.onEnterGameMode('freeroam');
   } else if (gameMode === 'endless') {
     weather.setTime(22.0);
@@ -5359,10 +5498,21 @@ function startGame(mode = 'story', enableSplit = false) {
     sudanWorld?.onEnterGameMode('story');
     weather.setTime(15.5); // Start at Golden Khartoum Afternoon (15:30)!
     updateMissionHUD();
-    const m1 = MAIN_MISSIONS[1];
-    showSub(m1.speaker, m1.brief, 7200, true);
   }
   updateHUD();
+
+  // V82 Cinematic Opening Camera Swoop (skipped only in 2-player splitscreen!)
+  if (!splitScreen && openingIntro) {
+    openingIntro.start({
+      mode: gameMode,
+      playerPos: state.pos,
+      playerYaw: state.yaw,
+      thirdPerson: state.thirdPerson,
+      physics
+    });
+  } else {
+    economyV75?.maybeShowFirstTimeWelcome?.();
+  }
 }
 
 function triggerEnd(win) {
@@ -6199,8 +6349,9 @@ function animate(nowMs = performance.now()) {
   }
 
   const isNightNow = weather.isNight();
-  const focusNow = vehicles.activeVehicle ? vehicles.activeVehicle.mesh.position : state.pos;
-  skyDome.update(elapsed, phase === 'menu' ? camera.position : focusNow, weather, camera.far);
+  const introRunning = !!(phase === 'play' && openingIntro && openingIntro.active);
+  const focusNow = introRunning ? camera.position : (vehicles.activeVehicle ? vehicles.activeVehicle.mesh.position : state.pos);
+  skyDome.update(elapsed, (phase === 'menu' || introRunning) ? camera.position : focusNow, weather, camera.far);
   updateWorldAmbience(worldRefs, elapsed, isNightNow, weather, scene);
   realism.update(elapsed, phase === 'menu' ? MENU_FOCUS_POS : focusNow, isNightNow);
   interiors.update(elapsed, phase === 'menu' ? MENU_FOCUS_POS : focusNow);
@@ -6297,7 +6448,29 @@ function animate(nowMs = performance.now()) {
     if (state.sleepAnimTimer <= 0) executeMorningWakeup(false);
   }
 
-  if (phase === 'play' && !storyDrama.decisionOpen && !gtaPauseOpen && !shopOpen && !noteOpen && !missionModalOpen && !mapModalOpen && !garageModalOpen && !padModalOpen && !state.sleeping) {
+  if (introRunning) {
+    weaponRig.visible = false;
+    playerAvatar.update(dt, {
+      visible: true,
+      pos: state.pos,
+      yaw: state.yaw,
+      pitch: 0,
+      moving: false,
+      sprinting: false,
+      crouch: false,
+      ads: false,
+      onGround: true,
+      weaponId: currentWpn.id,
+      reloading: false
+    });
+    weather.update(dt, elapsed, camera.position, true, {
+      sheltered: false,
+      adhanPlaying: true,
+      isWeakMobile: hwInfo.isWeakMobile
+    });
+    traffic.update(dt, camera.position, vehicles.vehicles, isNightNow, hwInfo.isWeakMobile ? 'weak_mobile' : hwInfo.tier);
+    openingIntro.update(dt, camera, pad);
+  } else if (phase === 'play' && !storyDrama.decisionOpen && !gtaPauseOpen && !shopOpen && !noteOpen && !missionModalOpen && !mapModalOpen && !garageModalOpen && !padModalOpen && !state.sleeping) {
     // 1. Always update remote vehicles FIRST (even if local player drives another car!)
     vehicles.updateRemoteVehicles(dt);
 
@@ -6630,8 +6803,15 @@ function animate(nowMs = performance.now()) {
         activeVeh: vehicles.activeVehicle
       });
     }
+    if (highwaysEngine) {
+      const hwFocus = vehicles.activeVehicle ? vehicles.activeVehicle.mesh.position : state.pos;
+      highwaysEngine.update(dt, elapsed, hwFocus, {
+        active: phase === 'play' && !modalBlocking3D && !polishV72?.photoMode && !introRunning,
+        activeVeh: vehicles.activeVehicle
+      });
+    }
     perfBooster.update(state.pos);
-    echoPhone.setVisible(phase === 'play' && !modalBlocking3D);
+    echoPhone.setVisible(phase === 'play' && !modalBlocking3D && !introRunning);
     const psBar = document.getElementById('ps-pad-bar');
     if (psBar) {
       if (gamepad.connected && phase === 'play' && !modalBlocking3D && !polishV72?.photoMode) {
@@ -6687,6 +6867,7 @@ animate();
 let _lastAndroidBackMs = 0;
 window.addEventListener('android-back-button', () => {
   mobileHaptic(14);
+  if (openingIntro?.active) { openingIntro.skip(); return; }
   if (economyV75?.welcomeOpen) { economyV75.dismissWelcome(); return; }
   if (polishV72?.photoMode) { polishV72.exitPhotoMode(); return; }
   if (culturePack?.davori?.active) { culturePack.stopDavori(); return; }

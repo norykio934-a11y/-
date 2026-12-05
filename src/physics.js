@@ -80,6 +80,7 @@ export class PhysicsWorld {
     };
 
     this.safeGateBox = { minX: 245.75, maxX: 246.65, minZ: 5.6, maxZ: 14.4 };
+    this.dynamicZones = []; // V83: National Highways & 18 Sudanese States dynamic walkable/driveable zones
 
     this.shellGeo = new THREE.CylinderGeometry(0.009, 0.009, 0.034, 6);
     this.shellMat = new THREE.MeshStandardMaterial({ color: 0xeab308, metalness: 0.92, roughness: 0.22 });
@@ -89,6 +90,12 @@ export class PhysicsWorld {
     this.shockGeo = new THREE.SphereGeometry(1, 16, 12);
     this.sparkMats = new Map();
     this.lineMats = new Map();
+  }
+
+  addDynamicZone(id, box, districtLabel = '') {
+    if (!box) return;
+    this.zones[id] = box;
+    this.dynamicZones.push({ id, box, label: districtLabel });
   }
 
   setMugranUnlocked(open) { this.mugranUnlocked = !!open; }
@@ -174,6 +181,9 @@ export class PhysicsWorld {
       this.zones.omd_bridge, this.zones.omdurman, this.zones.shambat_bridge,
       this.zones.omdurman_north
     );
+    for (let i = 0; i < this.dynamicZones.length; i++) {
+      list.push(this.dynamicZones[i].box);
+    }
     return list;
   }
 
@@ -345,6 +355,14 @@ export class PhysicsWorld {
   }
 
   getDistrictName(x, z) {
+    // V83: Check dynamic state/highway zones first (Al-Jazirah, Wad Madani, and future states #2..#18!)
+    for (let i = this.dynamicZones.length - 1; i >= 0; i--) {
+      const dz = this.dynamicZones[i];
+      const b = dz.box;
+      if (dz.label && x >= b.minX && x <= b.maxX && z >= b.minZ && z <= b.maxZ) {
+        return dz.label;
+      }
+    }
     if (x >= 245.8 && x <= 274 && z >= -2 && z <= 22) return 'المنزل الآمن • حي النصر مربع 26';
     if (x <= -386 && z <= -176) return 'أمبدة • إستاد المريخ (القلعة الحمراء) وسوق ليبيا';
     if (x <= -222 && z <= -388) return 'كرري والثورات • شمال أم درمان';

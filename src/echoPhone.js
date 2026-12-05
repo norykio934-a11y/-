@@ -33,7 +33,12 @@ export class EchoPhone {
     onCancelBusRoute,
     getVoiceTestList,
     onTestSudanVoice,
-    onTuneQuranRadio
+    onTuneQuranRadio,
+    getHighwaysState,
+    onStartHighwayTrip,
+    onCancelHighwayTrip,
+    onHighwayFastTravel,
+    onHighwaySetGps
   } = {}) {
     this.callbacks = {
       onOpenChange,
@@ -69,7 +74,12 @@ export class EchoPhone {
       onCancelBusRoute,
       getVoiceTestList,
       onTestSudanVoice,
-      onTuneQuranRadio
+      onTuneQuranRadio,
+      getHighwaysState,
+      onStartHighwayTrip,
+      onCancelHighwayTrip,
+      onHighwayFastTravel,
+      onHighwaySetGps
     };
 
     this.isOpen = false;
@@ -551,6 +561,7 @@ export class EchoPhone {
           <button class="ep-app-btn featured" data-app="bankak"><span class="ico">💳</span>بنكك</button>
           <button class="ep-app-btn featured" data-app="rides"><span class="ico">🚘</span>الدلالة</button>
           <button class="ep-app-btn featured" data-app="busline"><span class="ico">🚌</span>المواصلات</button>
+          <button class="ep-app-btn featured" data-app="highways"><span class="ico">🛣️</span>الولايات</button>
           <button class="ep-app-btn featured" data-app="roles"><span class="ico">🎭</span>أدوار RP</button>
           <button class="ep-app-btn featured" data-app="camera"><span class="ico">📷</span>كاميرا</button>
           <button class="ep-app-btn" data-app="messages"><span class="ico">💬</span>الرسائل (${this.messages.length})</button>
@@ -980,6 +991,83 @@ export class EchoPhone {
           this.openApp('radio');
         };
       }
+    } else if (app === 'highways') {
+      const hw = this.callbacks.getHighwaysState ? this.callbacks.getHighwaysState() : null;
+      if (!hw) {
+        this.screenEl.innerHTML = `<div class="ep-card">شبكة الطرق القومية غير متصلة حالياً.</div>`;
+        return;
+      }
+      const activeBox = hw.activeTrip ? `
+        <div class="ep-card" style="background:linear-gradient(135deg,#064e3b,#0f172a);border-color:#34d399;">
+          <div style="font-weight:900;color:#6ee7b7;font-size:12px;">🚌 رحلة سفرية نشطة (${hw.activeTrip.stopIdx}/${hw.activeTrip.stopsCount})</div>
+          <div style="font-size:11px;color:#fef08a;margin:3px 0;">المحطة القادمة: ${hw.activeTrip.stopName}</div>
+          <button class="ep-action-btn" id="ep-hw-cancel" style="background:#dc2626;">إلغاء الرحلة السفرية</button>
+        </div>
+      ` : '';
+
+      const tripCards = hw.trips.map((t) => `
+        <div class="ep-card" style="padding:7px 9px;">
+          <div style="font-weight:800;color:#fde047;font-size:11.5px;">🚌 ${t.short}</div>
+          <div style="font-size:10px;color:#cbd5e1;margin:2px 0 5px;">${t.stopsCount} محطات سفرية • الأرباح: <b style="color:#4ade80;">+${t.totalReward} CP</b></div>
+          <button class="ep-action-btn" data-hw-trip="${t.id}" style="background:#059669;">▶ ابدأ الرحلة السفرية الآن</button>
+        </div>
+      `).join('');
+
+      const fpCards = hw.fastPoints.map((fp) => `
+        <div class="ep-card" style="padding:7px 9px;">
+          <div style="font-weight:800;color:#7dd3fc;font-size:11px;">📍 ${fp.name}</div>
+          <div style="font-size:10px;color:#94a3b8;margin-bottom:5px;">${fp.sub}</div>
+          <div class="ep-row">
+            <button class="ep-action-btn" data-hw-gps="${fp.id}" style="background:#0284c7;">مسار GPS</button>
+            <button class="ep-action-btn" data-hw-go="${fp.id}" style="background:#d97706;">انطلاق سريع 🚗</button>
+          </div>
+        </div>
+      `).join('');
+
+      const stRows = hw.states.map((s) => `
+        <div style="display:flex;justify-content:space-between;align-items:center;padding:3px 6px;border-radius:6px;font-size:10.5px;${s.status === 'open' ? 'background:rgba(16,185,129,0.2);border:1px solid rgba(52,211,153,0.45);' : 'opacity:0.65;'}">
+          <span style="color:${s.status === 'open' ? '#6ee7b7' : '#cbd5e1'};font-weight:${s.status === 'open' ? '800' : '600'};">${s.status === 'open' ? '✅' : '🔒'} ${s.name} (${s.capital})</span>
+          <span style="font-size:9.5px;color:${s.status === 'open' ? '#fde047' : '#94a3b8'};">${s.status === 'open' ? 'مفتوحة' : 'قريباً'}</span>
+        </div>
+      `).join('');
+
+      this.screenEl.innerHTML = `
+        <div class="ep-card" style="background:linear-gradient(135deg,#0c4a6e,#0f172a);border-color:#38bdf8;text-align:center;">
+          <div style="font-weight:900;color:#7dd3fc;font-size:12.5px;">🛣️ طرق السودان القومية والولايات</div>
+          <div style="font-size:10.5px;color:#fde047;margin-top:2px;">المفتوح حالياً: ${hw.openCount} / ${hw.totalStates} ولاية • ${hw.states.filter((s) => s.status === 'open').map((s) => s.capital).join(' + ')}</div>
+        </div>
+        ${activeBox}
+        ${tripCards}
+        <div class="ep-card" style="padding:7px 9px;">
+          <div style="font-weight:800;color:#fbbf24;font-size:11px;margin-bottom:5px;">⚡ الوصول السريع للولايات والطرق القومية</div>
+          ${fpCards}
+        </div>
+        <div class="ep-card" style="padding:7px 9px;">
+          <div style="font-weight:800;color:#e2e8f0;font-size:11px;margin-bottom:5px;">🇸🇩 خارطة الـ 18 ولاية</div>
+          <div style="display:flex;flex-direction:column;gap:3px;">${stRows}</div>
+        </div>
+      `;
+
+      const cBtn = this.screenEl.querySelector('#ep-hw-cancel');
+      if (cBtn) cBtn.onclick = () => { this.callbacks.onCancelHighwayTrip?.(); this.openApp('highways'); };
+      this.screenEl.querySelectorAll('[data-hw-trip]').forEach((b) => {
+        b.onclick = () => {
+          this.callbacks.onStartHighwayTrip?.(b.dataset.hwTrip);
+          this.toggle(false);
+        };
+      });
+      this.screenEl.querySelectorAll('[data-hw-gps]').forEach((b) => {
+        b.onclick = () => {
+          this.callbacks.onHighwaySetGps?.(b.dataset.hwGps);
+          this.toggle(false);
+        };
+      });
+      this.screenEl.querySelectorAll('[data-hw-go]').forEach((b) => {
+        b.onclick = () => {
+          this.callbacks.onHighwayFastTravel?.(b.dataset.hwGo);
+          this.toggle(false);
+        };
+      });
     } else if (app === 'voices') {
       const list = this.callbacks.getVoiceTestList ? this.callbacks.getVoiceTestList() : [];
       const cards = list.map((v) => `

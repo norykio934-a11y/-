@@ -57,15 +57,49 @@ const ROAD_EDGES = [
 
 const NODE_MAP = new Map(ROAD_NODES.map((n) => [n.id, n]));
 const ADJ = new Map();
-ROAD_NODES.forEach((n) => ADJ.set(n.id, []));
-ROAD_EDGES.forEach(([a, b, req]) => {
+const EXTRA_LANDS = [];
+const EXTRA_LABELS = [];
+const WORLD_CLAMP = { minX: -410, maxX: 450, minZ: -410, maxZ: 350 };
+
+function linkRoadEdge(a, b, req) {
   const na = NODE_MAP.get(a);
   const nb = NODE_MAP.get(b);
   if (!na || !nb) return;
   const w = Math.hypot(na.x - nb.x, na.z - nb.z);
+  if (!ADJ.has(a)) ADJ.set(a, []);
+  if (!ADJ.has(b)) ADJ.set(b, []);
   ADJ.get(a).push({ to: b, w, req: req || null });
   ADJ.get(b).push({ to: a, w, req: req || null });
-});
+}
+
+ROAD_NODES.forEach((n) => ADJ.set(n.id, []));
+ROAD_EDGES.forEach(([a, b, req]) => linkRoadEdge(a, b, req));
+
+export function registerHighwayMapData({ nodes = [], edges = [], lands = [], labels = [], bounds = null } = {}) {
+  for (const n of nodes) {
+    if (!n || !n.id || NODE_MAP.has(n.id)) continue;
+    ROAD_NODES.push(n);
+    NODE_MAP.set(n.id, n);
+    ADJ.set(n.id, []);
+  }
+  for (const e of edges) {
+    if (!Array.isArray(e) || e.length < 2) continue;
+    ROAD_EDGES.push(e);
+    linkRoadEdge(e[0], e[1], e[2]);
+  }
+  for (const l of lands) EXTRA_LANDS.push(l);
+  for (const lb of labels) EXTRA_LABELS.push(lb);
+  if (bounds) {
+    if (typeof bounds.minX === 'number') WORLD_CLAMP.minX = Math.min(WORLD_CLAMP.minX, bounds.minX);
+    if (typeof bounds.maxX === 'number') WORLD_CLAMP.maxX = Math.max(WORLD_CLAMP.maxX, bounds.maxX);
+    if (typeof bounds.minZ === 'number') WORLD_CLAMP.minZ = Math.min(WORLD_CLAMP.minZ, bounds.minZ);
+    if (typeof bounds.maxZ === 'number') WORLD_CLAMP.maxZ = Math.max(WORLD_CLAMP.maxZ, bounds.maxZ);
+    MAP_BOUNDS.minX = WORLD_CLAMP.minX;
+    MAP_BOUNDS.spanX = WORLD_CLAMP.maxX - WORLD_CLAMP.minX;
+    MAP_BOUNDS.minZ = WORLD_CLAMP.minZ;
+    MAP_BOUNDS.spanZ = WORLD_CLAMP.maxZ - WORLD_CLAMP.minZ;
+  }
+}
 
 function isUnlocked(req, physics) {
   if (!req || !physics) return true;
@@ -152,8 +186,8 @@ export function mapCanvasPointToWorld(canvas, clientX, clientY, view = null) {
   const ny = Math.max(0, Math.min(1, (clientY - rect.top) / Math.max(1, rect.height)));
   const vr = getViewRect(view);
   return {
-    x: Math.max(-390, Math.min(430, vr.minX + nx * vr.spanX)),
-    z: Math.max(-390, Math.min(335, vr.minZ + ny * vr.spanZ))
+    x: Math.max(WORLD_CLAMP.minX + 10, Math.min(WORLD_CLAMP.maxX - 10, vr.minX + nx * vr.spanX)),
+    z: Math.max(WORLD_CLAMP.minZ + 10, Math.min(WORLD_CLAMP.maxZ - 10, vr.minZ + ny * vr.spanZ))
   };
 }
 
@@ -199,8 +233,12 @@ export function drawFullCityMap(canvas, {
   land(-134, -150, 62, 72);
   land(-254, -150, 66, 76);
   land(-310, -286, 178, 224);
+  for (const l of EXTRA_LANDS) {
+    ctx.fillStyle = l.color || '#1b3b2c';
+    ctx.fillRect(toX(l.x - l.w * 0.5), toY(l.z - l.d * 0.5), l.w * scX, l.d * scY);
+  }
 
-  // Draw Roads & 5 Bridges
+  // Draw Roads & National Highways
   ctx.strokeStyle = '#64748b';
   ctx.lineCap = 'round';
   for (const [a, b] of ROAD_EDGES) {
@@ -231,6 +269,9 @@ export function drawFullCityMap(canvas, {
   lbl(-134, -150, 'توتي', '#86efac');
   lbl(-254, -150, 'أم درمان القديمة', '#fdba74');
   lbl(-308, -292, 'إستاد أم درمان', '#f87171');
+  for (const lb of EXTRA_LABELS) {
+    lbl(lb.x, lb.z, lb.text, lb.col || '#86efac');
+  }
 
   if (gpsRoute && gpsRoute.points && gpsRoute.points.length >= 2) {
     ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 3.5;
