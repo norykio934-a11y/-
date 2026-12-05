@@ -379,7 +379,7 @@ try {
     canvas,
     antialias: !isTouch,
     powerPreference: 'high-performance',
-    precision: isTouch ? 'mediump' : 'highp',
+    precision: 'highp',
     stencil: false
   });
 } catch (_) {
@@ -403,8 +403,8 @@ renderer.shadowMap.type = hwInfo.isLightGpu ? THREE.PCFShadowMap : THREE.PCFSoft
 const hwBadgeEl = document.getElementById('hw-tier-badge');
 if (hwBadgeEl) {
   const tierName = hwInfo.tier === 'mobile'
-    ? (hwInfo.isWeakMobile ? 'تطبيق الأندرويد V80 • وضع الهواتف الاقتصادية + إذاعة القرآن' : 'تطبيق الأندرويد V80 • شاشة أفقية + إذاعة القرآن')
-    : (hwInfo.tier === 'laptop_igpu' ? 'لابتوب بكرت مدمج • V80 السريع النقي' : 'كمبيوتر ببطاقة مخصصة • V80 الكاملة');
+    ? (hwInfo.isWeakMobile ? 'تطبيق الأندرويد V81 • رسوم نقية بدون قلتشات + إذاعة القرآن' : 'تطبيق الأندرويد V81 • شاشة أفقية + رسوم نقية')
+    : (hwInfo.tier === 'laptop_igpu' ? 'لابتوب بكرت مدمج • V81 السريع النقي' : 'كمبيوتر ببطاقة مخصصة • V81 الكاملة');
   hwBadgeEl.textContent = `⚡ ${tierName}`;
 }
 
@@ -3029,7 +3029,7 @@ function syncVehicleHudButtons() {
   const v = vehicles.activeVehicle;
   const inCockpit = !!(v && vehicles.cockpitMode);
   document.body.classList.toggle('cockpit-mode', inCockpit);
-  const wantNear = inCockpit ? 0.06 : 0.45;
+  const wantNear = inCockpit ? 0.14 : 0.45;
   if (Math.abs(camera.near - wantNear) > 0.01) { camera.near = wantNear; camera.updateProjectionMatrix(); }
 
   const cBtn = document.getElementById('btn-car-cockpit');
@@ -6200,7 +6200,7 @@ function animate(nowMs = performance.now()) {
 
   const isNightNow = weather.isNight();
   const focusNow = vehicles.activeVehicle ? vehicles.activeVehicle.mesh.position : state.pos;
-  skyDome.update(elapsed, phase === 'menu' ? camera.position : focusNow, weather);
+  skyDome.update(elapsed, phase === 'menu' ? camera.position : focusNow, weather, camera.far);
   updateWorldAmbience(worldRefs, elapsed, isNightNow, weather, scene);
   realism.update(elapsed, phase === 'menu' ? MENU_FOCUS_POS : focusNow, isNightNow);
   interiors.update(elapsed, phase === 'menu' ? MENU_FOCUS_POS : focusNow);

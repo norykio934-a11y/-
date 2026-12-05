@@ -142,24 +142,24 @@ export function buildKhartoumWorld(scene, physics, tex, isMobile = false) {
     bldgMat: null
   };
 
-  // V71 Clean Zero-Glitch Materials (Lightweight Lambert on Mobile/iGPU + PolygonOffset on Roads!)
+  // V81 Bulletproof Anti-Z-Fighting Materials (Push Sand Back + Pull Roads Forward + Subdivided Slabs!)
   const earthMat = isMobile
-    ? new THREE.MeshLambertMaterial({ map: tex.sandGround, color: 0xd8be9f })
-    : new THREE.MeshStandardMaterial({ map: tex.sandGround, color: 0xd8be9f, roughness: 0.94, metalness: 0.02 });
+    ? new THREE.MeshLambertMaterial({ map: tex.sandGround, color: 0xd8be9f, polygonOffset: true, polygonOffsetFactor: 2, polygonOffsetUnits: 2 })
+    : new THREE.MeshStandardMaterial({ map: tex.sandGround, color: 0xd8be9f, roughness: 0.94, metalness: 0.02, polygonOffset: true, polygonOffsetFactor: 2, polygonOffsetUnits: 2 });
   const roadMat = isMobile
-    ? new THREE.MeshLambertMaterial({ map: tex.asphaltAlbedo, color: 0xdcdcdc, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 })
+    ? new THREE.MeshLambertMaterial({ map: tex.asphaltAlbedo, color: 0xdcdcdc, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 })
     : new THREE.MeshStandardMaterial({
         map: tex.asphaltAlbedo, normalMap: tex.asphaltNormal, roughnessMap: tex.asphaltRough,
-        roughness: 0.84, metalness: 0.10, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1
+        roughness: 0.84, metalness: 0.10, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4
       });
   roadMat.userData = { keepGlossy: !isMobile };
   animRefs.roadMat = roadMat;
 
   const bridgeMat = isMobile
-    ? new THREE.MeshLambertMaterial({ map: tex.bridgeAlbedo, color: 0xcbd5e1 })
-    : new THREE.MeshStandardMaterial({ map: tex.bridgeAlbedo, roughness: 0.65, metalness: 0.16 });
+    ? new THREE.MeshLambertMaterial({ map: tex.bridgeAlbedo, color: 0xcbd5e1, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 })
+    : new THREE.MeshStandardMaterial({ map: tex.bridgeAlbedo, roughness: 0.65, metalness: 0.16, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
   const innerRoadMat = new THREE.MeshLambertMaterial({
-    map: tex.asphaltAlbedo, color: 0x9b8f7e, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1
+    map: tex.asphaltAlbedo, color: 0x9b8f7e, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2
   });
   const curbMat = new THREE.MeshLambertMaterial({ map: tex.curbAlbedo });
   const creamMat = new THREE.MeshLambertMaterial({ map: tex.housePlaster, color: 0xf6efe4 });
@@ -176,7 +176,7 @@ export function buildKhartoumWorld(scene, physics, tex, isMobile = false) {
     ? new THREE.MeshLambertMaterial({ color: 0x1e3a5f })
     : new THREE.MeshStandardMaterial({ color: 0x1e3a5f, roughness: 0.14, metalness: 0.85 });
   const whiteLineMat = new THREE.MeshBasicMaterial({
-    color: 0xf8fafc, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2
+    color: 0xf8fafc, polygonOffset: true, polygonOffsetFactor: -8, polygonOffsetUnits: -8
   });
   const grassMat = new THREE.MeshLambertMaterial({ color: 0x2e6f34 });
 
@@ -200,10 +200,12 @@ export function buildKhartoumWorld(scene, physics, tex, isMobile = false) {
   waterPlane.userData.neverCull = true;
   scene.add(waterPlane);
 
-  // Helper: Thick Land Platform (2.4m deep, staggered topY to eliminate ALL land-overlap Z-fighting!)
-  const addLand = (cx, cz, w, d, topY = -0.02, mat = earthMat) => {
-    const m = new THREE.Mesh(new THREE.BoxGeometry(w, 2.4, d), mat);
-    m.position.set(cx, topY - 1.2, cz);
+  // Helper: Subdivided Thick Land Platform (recessed below roads for ZERO mobile depth z-fighting!)
+  const addLand = (cx, cz, w, d, topY = -0.06, mat = earthMat) => {
+    const sx = Math.max(1, Math.min(8, Math.round(w / 45)));
+    const sz = Math.max(1, Math.min(8, Math.round(d / 45)));
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w, 2.4, d, sx, 1, sz), mat);
+    m.position.set(cx, topY - 1.24, cz);
     m.receiveShadow = !isMobile;
     m.userData.noMerge = true;
     m.userData.neverCull = true;
@@ -212,9 +214,11 @@ export function buildKhartoumWorld(scene, physics, tex, isMobile = false) {
     return m;
   };
 
-  // Helper: Clean Non-Flickering Road Ribbon
-  const addRoad = (cx, cz, w, d, y = 0.06, mat = roadMat) => {
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), mat);
+  // Helper: Subdivided Non-Flickering Road Ribbon (accurate mobile depth interpolation!)
+  const addRoad = (cx, cz, w, d, y = 0.08, mat = roadMat) => {
+    const sx = Math.max(1, Math.min(10, Math.round(w / 32)));
+    const sy = Math.max(1, Math.min(14, Math.round(d / 32)));
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d, sx, sy), mat);
     m.rotation.x = -Math.PI / 2;
     m.position.set(cx, y, cz);
     m.receiveShadow = !isMobile;
@@ -225,10 +229,10 @@ export function buildKhartoumWorld(scene, physics, tex, isMobile = false) {
     return m;
   };
 
-  // Helper: Clean Driveable Bridge Deck + Side Guardrails (flush at y = 0.06 with arterials!)
+  // Helper: Clean Driveable Bridge Deck + Side Guardrails (flush at y = 0.11 with arterials!)
   const addBridge = (cx, cz, len, width, railColor = steelMat) => {
     const deck = new THREE.Mesh(new THREE.BoxGeometry(len, 0.48, width), bridgeMat);
-    deck.position.set(cx, -0.18, cz);
+    deck.position.set(cx, -0.13, cz);
     deck.receiveShadow = true;
     scene.add(deck);
     animRefs.worldHitMeshes.push(deck);
@@ -371,28 +375,28 @@ export function buildKhartoumWorld(scene, physics, tex, isMobile = false) {
   // North Gate to Al-Mugran & Burj Al-Fateh (Z = -196.5)
   animRefs.mugranGate = makeGate(0, -196.5, 20.5, 0, tex.signBurjPlaza);
 
-  // ==================== 4. V71 LAYERED ARTERIAL ROADS (ZERO OVERLAP, ZERO FLICKER!) ====================
-  // Layer 1 (y = 0.035): Inner neighborhood & secondary streets
-  addRoad(200, -28,  40,  10, 0.035, innerRoadMat);
-  addRoad(200,  36,  40,  10, 0.035, innerRoadMat);
-  addRoad(254, -26,  44,  10, 0.035, innerRoadMat);
-  addRoad(254,  34,  44,  10, 0.035, innerRoadMat);
-  addRoad(34,  -86,  12, 146, 0.035, innerRoadMat);
-  addRoad(28,   61,  42,  14, 0.035, innerRoadMat);
-  addRoad(-282, -292, 62, 14, 0.035, innerRoadMat); // Omdurman Stadium Access
-  // Layer 2 (y = 0.060): Major North-South Arterials (Nile St unified into 1 clean continuous ribbon!)
-  addRoad(228,   6,  16, 240, 0.060, roadMat); // Share'a 105 (Souq 6 <-> Al-Nasr Block 26 <-> Um Dom)
-  addRoad(202, -250, 16, 290, 0.060, roadMat); // Khartoum North / Bahri Arterial
-  addRoad(0,    20,  16, 466, 0.060, roadMat); // Unified Nile St + Africa St (z=-213..+253 — zero seam!)
-  addRoad(-58, 178,  14, 118, 0.060, roadMat); // Al-Riyadh Street
-  addRoad(-254, -265, 16, 245, 0.060, roadMat); // Old Omdurman -> Al-Thawra -> Shambat Bridge
-  // Layer 3 (y = 0.085): Major East-West Arterials & Cross-Avenues
-  addRoad(184,   9,  96,  16, 0.085, roadMat); // Share'a Al-Fayhaa – Al-Nasr (Manshiya Bridge -> Share'a 105)
-  addRoad(36,    9,  58,  16, 0.085, roadMat); // Al-Manshiya Western Approach (Nile St -> Manshiya Bridge)
-  addRoad(284,  57, 120,  14, 0.085, roadMat); // Soba East Highway (Share'a 105 -> Soba Power Plant)
-  addRoad(215, -112, 42,  14, 0.085, roadMat); // Bahri Souq 6 Connector
-  addRoad(82,  206, 156,  20, 0.085, roadMat); // Unified Airport Boulevard & Tarmac Runway (zero overlap!)
-  addRoad(-24, 240, 140,  14, 0.085, roadMat); // Obeid Khatim / Green Square Link
+  // ==================== 4. V81 LAYERED ARTERIAL ROADS (ZERO SAND BLEED ON MOBILE!) ====================
+  // Layer 1 (y = 0.05): Inner neighborhood & secondary streets
+  addRoad(200, -28,  40,  10, 0.05, innerRoadMat);
+  addRoad(200,  36,  40,  10, 0.05, innerRoadMat);
+  addRoad(254, -26,  44,  10, 0.05, innerRoadMat);
+  addRoad(254,  34,  44,  10, 0.05, innerRoadMat);
+  addRoad(34,  -86,  12, 146, 0.05, innerRoadMat);
+  addRoad(28,   61,  42,  14, 0.05, innerRoadMat);
+  addRoad(-282, -292, 62, 14, 0.05, innerRoadMat); // Omdurman Stadium Access
+  // Layer 2 (y = 0.09): Major North-South Arterials
+  addRoad(228,   6,  16, 240, 0.09, roadMat); // Share'a 105 (Souq 6 <-> Al-Nasr Block 26 <-> Um Dom)
+  addRoad(202, -250, 16, 290, 0.09, roadMat); // Khartoum North / Bahri Arterial
+  addRoad(0,    20,  16, 466, 0.09, roadMat); // Unified Nile St + Africa St
+  addRoad(-58, 178,  14, 118, 0.09, roadMat); // Al-Riyadh Street
+  addRoad(-254, -265, 16, 245, 0.09, roadMat); // Old Omdurman -> Al-Thawra -> Shambat Bridge
+  // Layer 3 (y = 0.13): Major East-West Arterials & Cross-Avenues
+  addRoad(184,   9,  96,  16, 0.13, roadMat); // Share'a Al-Fayhaa – Al-Nasr
+  addRoad(36,    9,  58,  16, 0.13, roadMat); // Al-Manshiya Western Approach
+  addRoad(284,  57, 120,  14, 0.13, roadMat); // Soba East Highway
+  addRoad(215, -112, 42,  14, 0.13, roadMat); // Bahri Souq 6 Connector
+  addRoad(82,  206, 156,  20, 0.13, roadMat); // Unified Airport Boulevard & Tarmac Runway
+  addRoad(-24, 240, 140,  14, 0.13, roadMat); // Obeid Khatim / Green Square Link
 
   // Crisp White Road Center Dashes (1 single InstancedMesh draw call for the whole city!)
   const dashes = [];
@@ -410,7 +414,7 @@ export function buildKhartoumWorld(scene, physics, tex, isMobile = false) {
   const dummy = new THREE.Object3D();
   const dashInst = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.36, 4.4), whiteLineMat, dashes.length);
   for (let i = 0; i < dashes.length; i++) {
-    dummy.position.set(dashes[i][0], 0.115, dashes[i][1]);
+    dummy.position.set(dashes[i][0], 0.175, dashes[i][1]);
     dummy.rotation.set(-Math.PI / 2, 0, dashes[i][2]);
     dummy.scale.set(1, 1, 1);
     dummy.updateMatrix();
@@ -430,7 +434,7 @@ export function buildKhartoumWorld(scene, physics, tex, isMobile = false) {
   const bumpMat = new THREE.MeshLambertMaterial({ map: tex.curbAlbedo, color: 0xfacc15 });
   const bumpInst = new THREE.InstancedMesh(new THREE.BoxGeometry(15.2, 0.065, 0.54), bumpMat, bumpCoords.length);
   bumpCoords.forEach(([bx, bz, ry], i) => {
-    dummy.position.set(bx, 0.125, bz);
+    dummy.position.set(bx, 0.165, bz);
     dummy.rotation.set(0, ry, 0);
     dummy.scale.set(1, 1, 1);
     dummy.updateMatrix();

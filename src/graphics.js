@@ -100,15 +100,17 @@ export class VolumetricSkyDome {
       uniforms: this.uniforms,
       side: THREE.BackSide,
       depthWrite: false,
+      depthTest: false,
       fog: false,
       vertexShader: `
         varying vec3 vWorldDir;
         void main() {
-          vWorldDir = normalize(position);
+          vWorldDir = position;
           gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
         }
       `,
       fragmentShader: `
+        precision highp float;
         uniform float uTime;
         uniform vec3 uZenithColor;
         uniform vec3 uHorizonColor;
@@ -133,9 +135,6 @@ export class VolumetricSkyDome {
             u.y
           );
         }
-        float fbm2(vec2 p) {
-          return 0.65 * noise(p) + 0.35 * noise(p * 2.15 + vec2(1.7, 3.1));
-        }
         float fbm4(vec2 p) {
           float v = 0.0;
           float a = 0.5;
@@ -148,17 +147,20 @@ export class VolumetricSkyDome {
         }
 
         void main() {
+          // V81 Mobile GPU Rescue: ZERO pow(0.0, y) calls so Mali/Adreno/PowerVR NEVER emit NaN black frames!
           vec3 dir = normalize(vWorldDir);
           float h = clamp(dir.y, 0.0, 1.0);
 
-          vec3 sky = mix(uHorizonColor, uZenithColor, pow(h, 0.52));
+          vec3 sky = mix(uHorizonColor, uZenithColor, sqrt(h));
 
-          float sunAmt = max(dot(dir, normalize(uSunDir)), 0.0);
-          float sunHalo = pow(sunAmt, 14.0) * (1.0 - uNight * 0.72) * (1.0 - uHaboob * 0.8);
+          float sunAmt = clamp(dot(dir, normalize(uSunDir)), 0.0, 1.0);
+          float s2 = sunAmt * sunAmt;
+          float s4 = s2 * s2;
+          float s8 = s4 * s4;
+          float sunHalo = (s8 * s4 * s2) * (1.0 - uNight * 0.72) * (1.0 - uHaboob * 0.8);
           float sunDisc = smoothstep(0.9975, 0.9992, sunAmt) * (1.0 - uNight) * (1.0 - uHaboob * 0.9);
           sky += uSunColor * (sunHalo * 0.55 + sunDisc * 1.85);
 
-          // V71: Zero-lag atmospheric clouds (PC uses 4-octave fbm4; Mobile uses 1-trig soft cloud wisps — 8x faster GPU!)
           if (dir.y > 0.03) {
             if (uFastMode > 0.5) {
               vec2 cuv = dir.xz / (dir.y + 0.28) * 1.6 + vec2(uTime * 0.015, uTime * 0.006);
@@ -169,7 +171,7 @@ export class VolumetricSkyDome {
               vec2 cloudUv = dir.xz / (dir.y + 0.22) * 1.35 + vec2(uTime * 0.012, uTime * 0.005);
               float c = fbm4(cloudUv);
               float cMask = smoothstep(0.46, 0.78, c) * smoothstep(0.025, 0.24, dir.y);
-              vec3 litCloud = mix(uCloudColor, uSunColor, pow(sunAmt, 4.0) * 0.45);
+              vec3 litCloud = mix(uCloudColor, uSunColor, s4 * 0.45);
               sky = mix(sky, litCloud, cMask * (0.68 - uNight * 0.35) * (1.0 - uHaboob * 0.75));
             }
           }
@@ -177,20 +179,26 @@ export class VolumetricSkyDome {
           vec3 haboobCol = vec3(0.36, 0.2, 0.1);
           sky = mix(sky, haboobCol, uHaboob * smoothstep(0.65, 0.0, h) * 0.88);
 
-          gl_FragColor = vec4(sky, 1.0);
+          gl_FragColor = vec4(clamp(sky, 0.0, 1.0), 1.0);
         }
       `
     });
 
+    // Unit sphere dynamically scaled inside camera.far so sky is NEVER far-clipped on Mobile!
     this.mesh = new THREE.Mesh(
-      new THREE.SphereGeometry(410, 26, 16),
+      new THREE.SphereGeometry(1.0, 22, 14),
       mat
     );
+    this.mesh.scale.setScalar(110);
+    this.mesh.renderOrder = -1000;
+    this.mesh.frustumCulled = false;
     scene.add(this.mesh);
   }
 
-  update(elapsed, focusPos, weather) {
+  update(elapsed, focusPos, weather, camFar = 150) {
     this.mesh.position.set(focusPos.x, 0, focusPos.z);
+    const r = Math.max(70, Math.min(390, (camFar || 150) * 0.82));
+    if (Math.abs(this.mesh.scale.x - r) > 2) this.mesh.scale.setScalar(r);
     this.uniforms.uTime.value = elapsed;
 
     const h = weather.timeHours;
@@ -290,21 +298,23 @@ export function createNileWaterMaterial(isMobile = false) {
           float w3 = cos(p.x * 7.8 + p.y * 6.4 + uTime * 1.6) * 0.22;
           vec3 N = normalize(vec3((w1 + w2 + w3) * 0.09, 1.0, (w1 - w2 + w3) * 0.09));
 
-          float fresnel = pow(1.0 - max(dot(V, N), 0.0), 4.0);
+          float fresnel = pow(max(1.0 - max(dot(V, N), 0.0), 0.0001), 4.0);
           vec3 L = normalize(uSunDir);
           vec3 H = normalize(L + V);
-          float specSharp = pow(max(dot(N, H), 0.0), 96.0);
-          float specBroad = pow(max(dot(N, H), 0.0), 18.0) * 0.28;
+          float ndh = max(dot(N, H), 0.0001);
+          float specSharp = pow(ndh, 96.0);
+          float specBroad = pow(ndh, 18.0) * 0.28;
 
           vec3 burjDir = normalize(vec3(-72.0, 42.0, -248.0) - vWorldPos);
           vec3 Hb = normalize(burjDir + V);
-          float burjSpec = pow(max(dot(N, Hb), 0.0), 42.0) * 0.55;
+          float burjSpec = pow(max(dot(N, Hb), 0.0001), 42.0) * 0.55;
 
           waterCol = mix(uDeepColor, uSkyColor, clamp(fresnel * 0.92 + 0.08, 0.0, 1.0));
           waterCol += uSunColor * (specSharp * 1.55 + specBroad) + vec3(1.0, 0.72, 0.28) * burjSpec;
         }
 
-        float fogF = 1.0 - exp(-pow(dist * uFogDensity, 2.0));
+        float fd = dist * uFogDensity;
+        float fogF = 1.0 - exp(-(fd * fd));
         waterCol = mix(waterCol, uFogColor, clamp(fogF, 0.0, 1.0));
 
         gl_FragColor = vec4(waterCol, 1.0);

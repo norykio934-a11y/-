@@ -341,7 +341,7 @@ export function buildHilux83ProCockpit({ mats, buildHandsRig }) {
   const doorTanMat   = new THREE.MeshLambertMaterial({ color: 0x4b3b2e });
   const headlinerMat = new THREE.MeshLambertMaterial({ color: 0xd6cfc2, side: THREE.DoubleSide });
   const mirrorMat    = new THREE.MeshBasicMaterial({ map: sTex.mirrorTex });
-  const hoodPaint    = new THREE.MeshStandardMaterial({ color: 0xe2e6ec, roughness: 0.28, metalness: 0.55 });
+  const hoodPaint    = new THREE.MeshPhongMaterial({ color: 0xe2e6ec, specular: new THREE.Color(0xcbd5e1), shininess: 55 });
 
   // 1. Boxy 1983 Hilux Dashboard + Iconic Sudanese Plush Dash Carpet («فروة الطبلون»)
   const dashMain = new THREE.Mesh(gBox(cabinW, 0.34, 0.44), retroVinyl);
@@ -637,7 +637,7 @@ export function enhanceStandardCarInterior(entry, { kind, dashZ, dashY, cabinW, 
   if (!entry || !entry.group) return entry;
   const sTex = getSudanInteriorTextures();
   const mirrorMat = new THREE.MeshBasicMaterial({ map: sTex.mirrorTex });
-  const hoodPaint = new THREE.MeshStandardMaterial({ color: 0xe2e6ec, roughness: 0.22, metalness: 0.68 });
+  const hoodPaint = new THREE.MeshPhongMaterial({ color: 0xe2e6ec, specular: new THREE.Color(0xcbd5e1), shininess: 60 });
   const headMat = new THREE.MeshLambertMaterial({ color: isSport ? 0x161920 : 0xd1cbc0, side: THREE.DoubleSide });
 
   const header = new THREE.Mesh(gBox(cabinW, 0.08, 0.16), headMat);

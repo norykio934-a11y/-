@@ -2162,12 +2162,18 @@ export class VehicleManager {
             activeCockpit.cockpitHoodMat.color.copy(v.paintMat.color);
           }
         }
+        // V81 Fix: Hide ALL exterior body shell meshes while inside the dedicated Pro Cockpit so NO roof/pillar/hull mesh EVER blocks the camera!
         v.bodyGroup.children.forEach((ch) => {
-          if (ch.userData?.isV76Cockpit || ch.userData?.isSudanDecor || ch === this._beamGroup) return;
+          if (ch.userData?.isV76Cockpit || ch === this._beamGroup) return;
           if (ch === v.customGlbGroup) return;
           if (ch.userData?.isCockpitHood && !activeCockpit?.cockpitHoodMat) {
             ch.userData.wasVisibleBeforeCockpit = ch.visible;
             ch.visible = true;
+            return;
+          }
+          if (activeCockpit?.group) {
+            ch.userData.wasVisibleBeforeCockpit = ch.visible;
+            ch.visible = false;
           } else if (ch.isMesh && ch.material && ch.position.z > 0.45 && ch.position.y > 0.7 && ch.geometry?.type === 'PlaneGeometry') {
             ch.userData.wasVisibleBeforeCockpit = ch.visible;
             ch.visible = false;
@@ -2185,10 +2191,11 @@ export class VehicleManager {
       ).applyMatrix4(v.bodyGroup.matrixWorld);
       camera.position.copy(this._tmpCamPos);
 
+      // V81 Mobile Depth-Safe Near Plane (0.14 instead of 0.06 so 16-bit Android depth buffers stay crisp & never black out!)
       const wantCockpitFov = canNitro ? 75 : (70 + Math.min(3.5, spdRatio * 3.5));
-      if (camera.near > 0.07 || Math.abs(camera.fov - wantCockpitFov) > 0.25) {
+      if (Math.abs(camera.near - 0.14) > 0.02 || Math.abs(camera.fov - wantCockpitFov) > 0.25) {
         if (this._savedExteriorFov == null) this._savedExteriorFov = 68;
-        camera.near = 0.06;
+        camera.near = 0.14;
         camera.fov = THREE.MathUtils.lerp(camera.fov, wantCockpitFov, Math.min(1, dt * 8));
         camera.updateProjectionMatrix();
       }
