@@ -23,9 +23,6 @@ jobs:
           distribution: 'temurin'
           java-version: '21'
 
-      - name: Setup Android SDK
-        uses: android-actions/setup-android@v3
-
       - name: Build Vite Production Web Bundle
         run: |
           npm install --no-audit --no-fund --legacy-peer-deps
@@ -62,7 +59,6 @@ jobs:
           const stylesV28Path = path.join(mainDir, 'res', 'values-v28', 'styles.xml');
           const buildGradlePath = path.join(appDir, 'build.gradle');
 
-          // 1. Patch AndroidManifest.xml (sensorLandscape + hardwareAccelerated + largeHeap)
           if (fs.existsSync(manifestPath)) {
             let xml = fs.readFileSync(manifestPath, 'utf8');
             xml = xml.replace(/<application\b([^>]*)>/, (_, attrs) => {
@@ -106,7 +102,6 @@ jobs:
             console.log('Patched AndroidManifest.xml');
           }
 
-          // 2. Dark Fullscreen Launch Styles (+ API 28+ Notch Cutout)
           fs.mkdirSync(path.dirname(stylesPath), { recursive: true });
           fs.writeFileSync(stylesPath, `<?xml version="1.0" encoding="utf-8"?>
           <resources>
@@ -157,7 +152,6 @@ jobs:
           `.trim() + '\n', 'utf8');
           console.log('Wrote styles.xml & values-v28/styles.xml');
 
-          // 3. Upgrade MainActivity.java (Pure Android SDK APIs - zero extra AndroidX import errors)
           function findMainActivity(dir) {
             for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
               const full = path.join(dir, entry.name);
@@ -297,7 +291,6 @@ jobs:
             console.log('Upgraded MainActivity.java for ' + pkgName);
           }
 
-          // 4. Patch android/app/build.gradle version
           if (fs.existsSync(buildGradlePath)) {
             let gradle = fs.readFileSync(buildGradlePath, 'utf8');
             gradle = gradle.replace(/versionCode\s+\d+/, 'versionCode 80');
