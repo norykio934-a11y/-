@@ -1,4 +1,4 @@
-const CACHE_NAME = 'echoes-khartoum-v81-android-glitch-fix';
+const CACHE_NAME = 'echoes-khartoum-v87-state04-northern';
 const CORE_ASSETS = [
   '/',
   '/index.html',
