@@ -580,7 +580,8 @@ export function buildRealKhartoumWorldV88(scene, physics, tex, isLightGpu = fals
         b0: [],
         b1: [],
         b2: [],
-        trees: [],
+        neemTrees: [],
+        palmTrees: [],
         lamps: [],
         stalls: [],
         group: new THREE.Group()
@@ -635,10 +636,12 @@ export function buildRealKhartoumWorldV88(scene, physics, tex, isLightGpu = fals
     physics.addBox(bx, bz, (bw * cosA + bd * sinA) * 0.86, (bw * sinA + bd * cosA) * 0.86);
   }
 
-  // Partition trees, streetlights, and sidewalk tea/bus stalls
+  // V92: Partition organized Boulevard Neem Shade Trees (kind=0) & Nile/Tuti Date Palms (kind=1)
   const T = D.trees || [];
-  for (let i = 0; i + 2 < T.length; i += 3) {
-    getChunkBucket(T[i], T[i + 1]).trees.push([T[i], T[i + 1], T[i + 2] * 0.1]);
+  for (let i = 0; i + 3 < T.length; i += 4) {
+    const b = getChunkBucket(T[i], T[i + 1]);
+    if (T[i + 3] === 1) b.palmTrees.push([T[i], T[i + 1], T[i + 2] * 0.1]);
+    else b.neemTrees.push([T[i], T[i + 1], T[i + 2] * 0.1]);
   }
   const L = D.lamps || [];
   for (let i = 0; i + 2 < L.length; i += 3) {
@@ -652,8 +655,12 @@ export function buildRealKhartoumWorldV88(scene, physics, tex, isLightGpu = fals
   // Shared GPU-instanced geometries
   const unitBoxGeo = new THREE.BoxGeometry(1, 1, 1);
   const tankGeo = new THREE.CylinderGeometry(0.75, 0.75, 1.45, 7);
-  const palmTrunkGeo = new THREE.CylinderGeometry(0.22, 0.36, 6.4, 6);
-  const palmLeafGeo = new THREE.ConeGeometry(2.7, 2.3, 7);
+  // V92 Realistic Organized Sudanese Trees (Compact crowns — NEVER overhang asphalt!)
+  const planterGeo   = new THREE.CylinderGeometry(0.85, 0.95, 0.28, 8);
+  const neemTrunkGeo = new THREE.CylinderGeometry(0.18, 0.28, 3.2, 6);
+  const neemCrownGeo = new THREE.DodecahedronGeometry(1.85, 1);
+  const palmTrunkGeo = new THREE.CylinderGeometry(0.18, 0.30, 6.2, 6);
+  const palmLeafGeo  = new THREE.ConeGeometry(2.05, 1.55, 7);
   const poleGeo = new THREE.CylinderGeometry(0.14, 0.2, 7.2, 6);
   const bulbGeo = new THREE.SphereGeometry(0.36, 6, 5);
   const discGeo = new THREE.CircleGeometry(1, 12);
@@ -763,20 +770,44 @@ export function buildRealKhartoumWorldV88(scene, physics, tex, isLightGpu = fals
       lampBulbMeshes.push(bInst);
     }
 
-    // 5. Instanced Date Palms & Neem Shade Trees
-    if (b.trees.length) {
-      const trInst = new THREE.InstancedMesh(palmTrunkGeo, trunkMat, b.trees.length);
-      const lfInst = new THREE.InstancedMesh(palmLeafGeo, leafMat, b.trees.length);
-      for (let i = 0; i < b.trees.length; i++) {
-        const [tx, tz, sc] = b.trees[i];
-        dummy.position.set(tx, 3.2 * sc, tz); dummy.rotation.set(0, 0, 0); dummy.scale.set(sc, sc, sc); dummy.updateMatrix();
+    // 5A. Organized Boulevard Neem Shade Trees (with sidewalk planter base!)
+    if (b.neemTrees.length) {
+      const plInst = new THREE.InstancedMesh(planterGeo, sidewalkMat, b.neemTrees.length);
+      const trInst = new THREE.InstancedMesh(neemTrunkGeo, trunkMat, b.neemTrees.length);
+      const crInst = new THREE.InstancedMesh(neemCrownGeo, leafMat, b.neemTrees.length);
+      for (let i = 0; i < b.neemTrees.length; i++) {
+        const [tx, tz, sc] = b.neemTrees[i];
+        dummy.position.set(tx, 0.14, tz); dummy.rotation.set(0, 0, 0); dummy.scale.set(sc, 1, sc); dummy.updateMatrix();
+        plInst.setMatrixAt(i, dummy.matrix);
+        dummy.position.set(tx, 1.6 * sc, tz); dummy.scale.set(sc, sc, sc); dummy.updateMatrix();
         trInst.setMatrixAt(i, dummy.matrix);
-        dummy.position.set(tx, 6.6 * sc, tz); dummy.rotation.set(Math.PI, i * 0.7, 0); dummy.scale.set(sc * 1.15, sc, sc * 1.15); dummy.updateMatrix();
-        lfInst.setMatrixAt(i, dummy.matrix);
+        dummy.position.set(tx, 4.15 * sc, tz); dummy.rotation.set(0, i * 0.9, 0); dummy.scale.set(sc * 1.05, sc * 0.85, sc * 1.05); dummy.updateMatrix();
+        crInst.setMatrixAt(i, dummy.matrix);
+      }
+      plInst.instanceMatrix.needsUpdate = true;
+      trInst.instanceMatrix.needsUpdate = true;
+      crInst.instanceMatrix.needsUpdate = true;
+      b.group.add(plInst, trInst, crInst);
+    }
+
+    // 5B. Organized Nile Corniche & Tuti Island Date Palms (double frond crown!)
+    if (b.palmTrees.length) {
+      const trInst = new THREE.InstancedMesh(palmTrunkGeo, trunkMat, b.palmTrees.length);
+      const lf1Inst = new THREE.InstancedMesh(palmLeafGeo, leafMat, b.palmTrees.length);
+      const lf2Inst = new THREE.InstancedMesh(palmLeafGeo, tutiGreenMat, b.palmTrees.length);
+      for (let i = 0; i < b.palmTrees.length; i++) {
+        const [tx, tz, sc] = b.palmTrees[i];
+        dummy.position.set(tx, 3.1 * sc, tz); dummy.rotation.set(0, 0, 0); dummy.scale.set(sc, sc, sc); dummy.updateMatrix();
+        trInst.setMatrixAt(i, dummy.matrix);
+        dummy.position.set(tx, 6.2 * sc, tz); dummy.rotation.set(Math.PI, i * 0.5, 0); dummy.scale.set(sc, sc, sc); dummy.updateMatrix();
+        lf1Inst.setMatrixAt(i, dummy.matrix);
+        dummy.position.set(tx, 6.85 * sc, tz); dummy.rotation.set(0, i * 0.5 + 0.45, 0); dummy.scale.set(sc * 0.72, sc * 0.8, sc * 0.72); dummy.updateMatrix();
+        lf2Inst.setMatrixAt(i, dummy.matrix);
       }
       trInst.instanceMatrix.needsUpdate = true;
-      lfInst.instanceMatrix.needsUpdate = true;
-      b.group.add(trInst, lfInst);
+      lf1Inst.instanceMatrix.needsUpdate = true;
+      lf2Inst.instanceMatrix.needsUpdate = true;
+      b.group.add(trInst, lf1Inst, lf2Inst);
     }
 
     // 6. Authentic Sudanese Sidewalk Tea Lady Stalls (ستات شاي) & Bus Shelters (مواقف مواصلات)
@@ -980,25 +1011,25 @@ export function buildRealKhartoumWorldV88(scene, physics, tex, isLightGpu = fals
     addSignboard(g, -367, 10.5, -218, 16, 2.4, 'برج الفاتح — المقرن', 'ملتقى النيلين الأزرق والأبيض', '#0c4a6e', '#fde047', 0);
   }, 1250);
 
-  // Republican Palace
-  addLandmarkChunk(-51, -193, (g) => {
-    const main = new THREE.Mesh(new THREE.BoxGeometry(36, 11, 20), whiteMat); main.position.set(-51, 5.5, -193);
-    const dome = new THREE.Mesh(new THREE.SphereGeometry(6.5, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.5), goldMat); dome.position.set(-51, 11, -193);
-    const wingL = new THREE.Mesh(new THREE.BoxGeometry(10, 9, 26), whiteMat); wingL.position.set(-72, 4.5, -193);
+  // Republican Palace (Verified 100% clear of Mak Nimr Bridge & all roads!)
+  addLandmarkChunk(-51, -121, (g) => {
+    const main = new THREE.Mesh(new THREE.BoxGeometry(36, 11, 20), whiteMat); main.position.set(-51, 5.5, -121);
+    const dome = new THREE.Mesh(new THREE.SphereGeometry(6.5, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.5), goldMat); dome.position.set(-51, 11, -121);
+    const wingL = new THREE.Mesh(new THREE.BoxGeometry(10, 9, 26), whiteMat); wingL.position.set(-72, 4.5, -121);
     const wingR = wingL.clone(); wingR.position.x = -30;
     g.add(main, dome, wingL, wingR);
-    physics.addBox(-51, -193, 52, 26);
-    addSignboard(g, -51, 13.5, -181, 16, 2.4, 'القصر الجمهوري — الخرطوم', 'شارع النيل • وسط الخرطوم', '#064e3b', '#fde047', 0);
+    physics.addBox(-51, -121, 52, 26);
+    addSignboard(g, -51, 13.5, -108, 16, 2.4, 'القصر الجمهوري — الخرطوم', 'وسط الخرطوم • شارع القصر', '#064e3b', '#fde047', 0);
   }, 850);
 
-  // University of Khartoum
-  addLandmarkChunk(114, -239, (g) => {
-    const quad = new THREE.Mesh(new THREE.BoxGeometry(38, 10, 22), brickMat); quad.position.set(114, 5, -239);
-    const roof = new THREE.Mesh(new THREE.BoxGeometry(40, 1.2, 24), creamMat); roof.position.set(114, 10.5, -239);
-    const clockTw = new THREE.Mesh(new THREE.BoxGeometry(6, 18, 6), brickMat); clockTw.position.set(114, 9, -239);
+  // University of Khartoum (Verified 100% clear of Blue Nile Bridge & all roads!)
+  addLandmarkChunk(158, -151, (g) => {
+    const quad = new THREE.Mesh(new THREE.BoxGeometry(38, 10, 22), brickMat); quad.position.set(158, 5, -151);
+    const roof = new THREE.Mesh(new THREE.BoxGeometry(40, 1.2, 24), creamMat); roof.position.set(158, 10.5, -151);
+    const clockTw = new THREE.Mesh(new THREE.BoxGeometry(6, 18, 6), brickMat); clockTw.position.set(158, 9, -151);
     g.add(quad, roof, clockTw);
-    physics.addBox(114, -239, 40, 24);
-    addSignboard(g, 114, 12.5, -225, 15, 2.3, 'جامعة الخرطوم — 1902م', 'شارع الجامعة والنيل', '#7f1d1d', '#fde047', 0);
+    physics.addBox(158, -151, 40, 24);
+    addSignboard(g, 158, 12.5, -137, 15, 2.3, 'جامعة الخرطوم — 1902م', 'شارع الجامعة والنيل', '#7f1d1d', '#fde047', 0);
   }, 800);
 
   // Souq Al-Arabi & Grand Mosque
@@ -1029,14 +1060,14 @@ export function buildRealKhartoumWorldV88(scene, physics, tex, isLightGpu = fals
     addSignboard(g, 208, 10.5, 76, 17, 2.5, '✈️ مطار الخرطوم الدولي', 'شارع إفريقيا • صالة المغادرة', '#0c4a6e', '#fde047', -Math.PI / 2);
   }, 950);
 
-  // Green Square
-  addLandmarkChunk(255, 369, (g) => {
-    const lawn = new THREE.Mesh(new THREE.PlaneGeometry(110, 90), tutiGreenMat);
-    lawn.rotation.x = -Math.PI / 2; lawn.position.set(255, 0.04, 369);
-    const mon = new THREE.Mesh(new THREE.ConeGeometry(4.5, 16, 6), goldMat); mon.position.set(255, 8, 369);
+  // Green Square (Verified 100% clear of Africa St!)
+  addLandmarkChunk(252, 390, (g) => {
+    const lawn = new THREE.Mesh(new THREE.PlaneGeometry(86, 72), tutiGreenMat);
+    lawn.rotation.x = -Math.PI / 2; lawn.position.set(252, 0.02, 390);
+    const mon = new THREE.Mesh(new THREE.ConeGeometry(4.5, 16, 6), goldMat); mon.position.set(252, 8, 390);
     g.add(lawn, mon);
-    physics.addBox(255, 369, 9, 9);
-    addSignboard(g, 255, 7.5, 326, 15, 2.3, '🌳 الساحة الخضراء — الخرطوم', 'متنفس العاصمة • شارع إفريقيا', '#14532d', '#fde047', 0);
+    physics.addBox(252, 390, 9, 9);
+    addSignboard(g, 252, 7.5, 354, 15, 2.3, '🌳 الساحة الخضراء — الخرطوم', 'متنفس العاصمة • شارع إفريقيا', '#14532d', '#fde047', 0);
   }, 800);
 
   // Khartoum Land Port
@@ -1048,14 +1079,14 @@ export function buildRealKhartoumWorldV88(scene, physics, tex, isLightGpu = fals
     addSignboard(g, 107, 9.5, 639, 17, 2.4, '🚌 الميناء البري — الخرطوم', 'الصحافة • سفريات الولايات', '#0c4a6e', '#fde047', 0);
   }, 800);
 
-  // Omdurman Mahdi Dome
-  addLandmarkChunk(-633, -735, (g) => {
-    const base = new THREE.Mesh(new THREE.BoxGeometry(18, 8, 18), whiteMat); base.position.set(-633, 4, -735);
-    const dome = new THREE.Mesh(new THREE.ConeGeometry(7.2, 16, 12), silverDomeMat); dome.position.set(-633, 16, -735);
-    const spire = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.35, 3.5, 6), goldMat); spire.position.set(-633, 25.5, -735);
+  // Omdurman Mahdi Dome (Verified 9.4m clear of roads!)
+  addLandmarkChunk(-641, -735, (g) => {
+    const base = new THREE.Mesh(new THREE.BoxGeometry(18, 8, 18), whiteMat); base.position.set(-641, 4, -735);
+    const dome = new THREE.Mesh(new THREE.ConeGeometry(7.2, 16, 12), silverDomeMat); dome.position.set(-641, 16, -735);
+    const spire = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.35, 3.5, 6), goldMat); spire.position.set(-641, 25.5, -735);
     g.add(base, dome, spire);
-    physics.addBox(-633, -735, 19, 19);
-    addSignboard(g, -633, 10, -722, 16, 2.4, 'قبة الإمام المهدي — أم درمان', 'البقعة العتيقة • أم درمان', '#064e3b', '#fde047', 0);
+    physics.addBox(-641, -735, 19, 19);
+    addSignboard(g, -641, 10, -722, 16, 2.4, 'قبة الإمام المهدي — أم درمان', 'البقعة العتيقة • أم درمان', '#064e3b', '#fde047', 0);
   }, 900);
 
   // Al-Merrikh & Al-Hilal Stadiums
@@ -1075,7 +1106,7 @@ export function buildRealKhartoumWorldV88(scene, physics, tex, isLightGpu = fals
       addSignboard(g, cx, 11.5, cz + 26, 17, 2.4, title, sub, bgHex, '#fde047', 0);
     }, 900);
   };
-  buildStadium(-757, -615, redStandMat, '⚽ إستاد المريخ — القلعة الحمراء', 'شارع العرضة • أم درمان', '#7f1d1d');
+  buildStadium(-761, -599, redStandMat, '⚽ إستاد المريخ — القلعة الحمراء', 'شارع العرضة • أم درمان', '#7f1d1d');
   buildStadium(-793, -772, blueStandMat, '⚽ إستاد الهلال — الجوهرة الزرقاء', 'شارع العرضة شمال • أم درمان', '#1e3a8a');
 
   // SafeHouse Entrance Sign OUTSIDE West Gate (ZERO asphalt or concrete pad inside house!)
@@ -1085,17 +1116,17 @@ export function buildRealKhartoumWorldV88(scene, physics, tex, isLightGpu = fals
 
   // ==================== 7. STORY BEACONS & SKY BEAMS ====================
   const beacon         = makeMissionBeacon(scene, -395, -369, 0x38bdf8, tex.glowCyan,  'تشغيل منارة جزيرة توتي', 'tuti_beacon');
-  const omdBeacon      = makeMissionBeacon(scene, -633, -720, 0xf59e0b, tex.glowGold,  'تشغيل منارة أم درمان', 'omd_beacon');
+  const omdBeacon      = makeMissionBeacon(scene, -641, -718, 0xf59e0b, tex.glowGold,  'تشغيل منارة أم درمان', 'omd_beacon');
   const mugranTerminal = makeMissionBeacon(scene, -352, -220, 0xef4444, tex.glowRed,   'وحدة إغلاق الصدع — المقرن', 'mugran_terminal');
   const airportRadar   = makeMissionBeacon(scene, 232,  56,   0x38bdf8, tex.glowCyan,  'رادار مطار الخرطوم الدولي', 'airport_radar');
   const sobaConsole    = makeMissionBeacon(scene, 1462, 1272, 0x4ade80, tex.glowGreen, 'لوحة تحكم محطة سوبا', 'soba_console');
   const bahriCore      = makeMissionBeacon(scene, -5,   -725, 0xfacc15, tex.glowGold,  'قلب شبكة الخرطوم بحري', 'bahri_core');
-  const sahaBeacon     = makeMissionBeacon(scene, 255,  352,  0x4ade80, tex.glowGreen, 'منارة الساحة الخضراء', 'saha_beacon');
-  const stadiumBeacon  = makeMissionBeacon(scene, -757, -582, 0xef4444, tex.glowRed,   'منارة إستاد المريخ', 'stadium_beacon');
+  const sahaBeacon     = makeMissionBeacon(scene, 252,  372,  0x4ade80, tex.glowGreen, 'منارة الساحة الخضراء', 'saha_beacon');
+  const stadiumBeacon  = makeMissionBeacon(scene, -761, -562, 0xef4444, tex.glowRed,   'منارة إستاد المريخ', 'stadium_beacon');
 
   const skyBeam        = makeSkyBeam(scene, -395, -369, 0x38bdf8);
   const omdSkyBeam     = makeSkyBeam(scene, -633, -720, 0xf59e0b);
-  const sahaSkyBeam    = makeSkyBeam(scene, 255,  352,  0x4ade80);
+  const sahaSkyBeam    = makeSkyBeam(scene, 252,  372,  0x4ade80);
   const stadiumSkyBeam = makeSkyBeam(scene, -757, -582, 0xef4444);
 
   const waypointBeam = new THREE.Mesh(

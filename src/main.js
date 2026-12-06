@@ -408,8 +408,8 @@ renderer.shadowMap.type = hwInfo.isLightGpu ? THREE.PCFShadowMap : THREE.PCFSoft
 const hwBadgeEl = document.getElementById('hw-tier-badge');
 if (hwBadgeEl) {
   const tierName = hwInfo.tier === 'mobile'
-    ? (hwInfo.isWeakMobile ? 'تطبيق الأندرويد V90 • الخرطوم الأصلية الصافية 1:8' : 'تطبيق الأندرويد V90 • الخرطوم الحيّة بدون تقطّع')
-    : (hwInfo.tier === 'laptop_igpu' ? 'لابتوب بكرت مدمج • V90 الخرطوم الصافية' : 'كمبيوتر ببطاقة مخصصة • V90 الخرطوم الصافية');
+    ? (hwInfo.isWeakMobile ? 'تطبيق الأندرويد V92 • الخرطوم الأصلية المنظّمة 1:8' : 'تطبيق الأندرويد V92 • الخرطوم الأصلية 1:8 (نسخة الإطلاق)')
+    : (hwInfo.tier === 'laptop_igpu' ? 'لابتوب بكرت مدمج • V92 الخرطوم الأصلية' : 'كمبيوتر ببطاقة مخصصة • V92 الخرطوم الأصلية');
   hwBadgeEl.textContent = `⚡ ${tierName}`;
 }
 
@@ -540,7 +540,7 @@ const vehicles = new VehicleManager(scene, physics, textures, audio, isTouch);
     [sh.x + 2, sh.z + 10, Math.PI * 0.5],
     [sh.x - 5, sh.z + 6, Math.PI * 0.5],
     [sh.x - 4, sh.z + 16, 0.0],
-    [-40, -172, 1.57],   // Presidential Palace / Nile St
+    [-51, -100, 1.57],   // Presidential Palace
     [-345, -210, 0.6],   // Al-Mugran / Burj Al-Fateh
     [-108, -74, 0.0],    // Souq Al-Arabi
     [206, 76, 0.0],      // Khartoum Airport
@@ -726,7 +726,7 @@ function initWorldEntities() {
   spawnPickup('fuel', new THREE.Vector3(954.0, 0.5, -45.0), { idx: 1, visibleInit: true, customLabel: 'جالون وقود (2/2) — شرق النيل / الحاج يوسف' });
 
   // Mission 2: Rift Frequency Decoder at Real University of Khartoum!
-  uniDecoderItem = spawnPickup('uni_decoder', new THREE.Vector3(114.0, 0.72, -224.0), { idx: 0, visibleInit: false });
+  uniDecoderItem = spawnPickup('uni_decoder', new THREE.Vector3(158.0, 0.72, -132.0), { idx: 0, visibleInit: false });
 
   // Mission 4: Kushite Intel & Gate Keys at Real National Museum!
   spawnPickup('intel', new THREE.Vector3(-302.0, 0.85, -148.0), { idx: 0, visibleInit: false });
@@ -1792,7 +1792,7 @@ highwaysEngine.mountState((eng) => {
     finishBonus: 500,
     stops: [
       { name: 'عبور كبري المنشية نحو وسط الخرطوم', x: 736, z: -57, radius: 26, reward: 250, callout: '«عبرنا كبري المنشية! واصل غرباً نحو شارع النيل والقصر الجمهوري.»' },
-      { name: 'القصر الجمهوري — شارع النيل', x: -51, z: -178, radius: 28, reward: 300, callout: '«أمام القصر الجمهوري على شارع النيل! اتجه غرباً نحو المقرن وبرج الفاتح.»' },
+      { name: 'القصر الجمهوري — وسط الخرطوم', x: -51, z: -102, radius: 28, reward: 300, callout: '«أمام القصر الجمهوري على شارع النيل! اتجه غرباً نحو المقرن وبرج الفاتح.»' },
       { name: 'برج الفاتح وملتقى النيلين — المقرن', x: -355, z: -222, radius: 28, reward: 350, callout: '«ملتقى النيل الأزرق والأبيض! اعبر كبري النيل الأبيض نحو أم درمان العتيقة.»' },
       { name: 'قبة المهدي وسوق أم درمان', x: -625, z: -720, radius: 28, reward: 400, refuel: true, callout: '«أم درمان البقعة! تم التفويل.. اعبر كبري شمبات شرقاً نحو الخرطوم بحري!»' },
       { name: 'وسط الخرطوم بحري — شارع المعونة', x: -5, z: -720, radius: 28, reward: 400, refuel: true, callout: '«الخرطوم بحري! مبروك إكمال جولة العاصمة المثلثة الحقيقية!»' }
@@ -2394,17 +2394,17 @@ document.getElementById('btn-clear-pin').onclick = () => {
 };
 const FAST_TRAVEL_HUBS = {
   home:        { name: 'منزلك الآمن — حي النصر (شرق النيل)', pos: () => safeHouse.getSpawnPos(), yaw: Math.PI / 2, reqOmd: false },
-  nile:        { name: 'القصر الجمهوري — شارع النيل',         pos: () => new THREE.Vector3(-51, 1.72, -176), yaw: Math.PI / 2, reqOmd: false },
+  nile:        { name: 'القصر الجمهوري — وسط الخرطوم',        pos: () => new THREE.Vector3(-51, 1.72, -102), yaw: Math.PI / 2, reqOmd: false },
   mugran:      { name: 'برج الفاتح والمقرن (ملتقى النيلين)',  pos: () => new THREE.Vector3(-355, 1.72, -218), yaw: -1.2, reqOmd: false },
   downtown:    { name: 'السوق العربي — وسط الخرطوم',          pos: () => new THREE.Vector3(-118, 1.72, -74), yaw: 0, reqOmd: false },
   airport:     { name: 'مطار الخرطوم الدولي — شارع إفريقيا',  pos: () => new THREE.Vector3(206, 1.72, 76), yaw: Math.PI / 2, reqOmd: false },
-  saha:        { name: 'الساحة الخضراء — شارع إفريقيا',       pos: () => new THREE.Vector3(255, 1.72, 345), yaw: 0, reqOmd: false },
+  saha:        { name: 'الساحة الخضراء — شارع إفريقيا',       pos: () => new THREE.Vector3(252, 1.72, 368), yaw: 0, reqOmd: false },
   landport:    { name: 'الميناء البري الخرطوم — الصحافة',     pos: () => new THREE.Vector3(107, 1.72, 632), yaw: 0, reqOmd: false },
   sitteen:     { name: 'الرياض وعفراء مول — شارع الستين',     pos: () => new THREE.Vector3(509, 1.72, 435), yaw: 0, reqOmd: false },
   tuti:        { name: 'جزيرة توتي — ملتقى النيلين',          pos: () => new THREE.Vector3(-395, 1.72, -356), yaw: 0, reqOmd: false },
   bahri:       { name: 'الخرطوم بحري — شارع المعونة',         pos: () => new THREE.Vector3(-5, 1.72, -715), yaw: 0, reqOmd: false },
   omd:         { name: 'أم درمان العتيقة وقبة المهدي',        pos: () => new THREE.Vector3(-622, 1.72, -716), yaw: Math.PI / 2, reqOmd: false },
-  merrikh:     { name: 'إستاد المريخ (القلعة الحمراء)',       pos: () => new THREE.Vector3(-732, 1.72, -610), yaw: Math.PI / 2, reqOmd: false },
+  merrikh:     { name: 'إستاد المريخ (القلعة الحمراء)',       pos: () => new THREE.Vector3(-720, 1.72, -599), yaw: Math.PI / 2, reqOmd: false },
   hilal:       { name: 'إستاد الهلال (الجوهرة الزرقاء)',      pos: () => new THREE.Vector3(-768, 1.72, -772), yaw: Math.PI / 2, reqOmd: false },
   hajyousif:   { name: 'شرق النيل — شارع الحاج يوسف',         pos: () => new THREE.Vector3(1018, 1.72, -295), yaw: 0, reqOmd: false },
   jabra:       { name: 'حي جبرة — شارع جبرة العام',           pos: () => new THREE.Vector3(-290, 1.72, 850), yaw: 0, reqOmd: false },
