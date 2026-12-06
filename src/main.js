@@ -65,6 +65,7 @@ import { OpeningIntroV82 } from './openingIntroV82.js';
 import { SudanHighwaysEngine } from './states/sudanHighwaysEngine.js';
 import { KHARTOUM_REAL_DATA_V88 } from './khartoumRealDataV88.js';
 import { buildRealKhartoumWorldV88, updateRealKhartoumWorldV88 } from './khartoumRealMapV88.js';
+import { KhartoumLivingEngineV89 } from './khartoumLivingV89.js';
 
 // ==================== PWA SERVICE WORKER & INSTALL ====================
 let deferredInstallPrompt = null;
@@ -407,8 +408,8 @@ renderer.shadowMap.type = hwInfo.isLightGpu ? THREE.PCFShadowMap : THREE.PCFSoft
 const hwBadgeEl = document.getElementById('hw-tier-badge');
 if (hwBadgeEl) {
   const tierName = hwInfo.tier === 'mobile'
-    ? (hwInfo.isWeakMobile ? 'تطبيق الأندرويد V88 • الخرطوم الأصلية 1:8' : 'تطبيق الأندرويد V88 • خريطة الخرطوم الأصلية 1:8')
-    : (hwInfo.tier === 'laptop_igpu' ? 'لابتوب بكرت مدمج • V88 الخرطوم الأصلية 1:8' : 'كمبيوتر ببطاقة مخصصة • V88 الخرطوم الأصلية 1:8');
+    ? (hwInfo.isWeakMobile ? 'تطبيق الأندرويد V89 • الخرطوم الحيّة 1:8' : 'تطبيق الأندرويد V89 • الخرطوم الأصلية الحيّة 1:8')
+    : (hwInfo.tier === 'laptop_igpu' ? 'لابتوب بكرت مدمج • V89 الخرطوم الحيّة' : 'كمبيوتر ببطاقة مخصصة • V89 الخرطوم الحيّة');
   hwBadgeEl.textContent = `⚡ ${tierName}`;
 }
 
@@ -467,8 +468,16 @@ if (hwInfo.isWeakMobile) {
   if (safeHouse.roomLight) { safeHouse.roomLight.intensity = 0; safeHouse.roomLight.visible = false; }
   if (safeHouse.floodLights) safeHouse.floodLights.forEach((l) => { l.intensity = 0; l.visible = false; });
 }
-const citizens = new CitizenManager(scene, physics, audio);
-const perks = new SudanesePerksManager(scene, physics, textures);
+// V89 Total Clean Isolation: Old grid props/fuel stations/cars are routed to an invisible off-scene container
+// so ZERO legacy objects or invisible colliders ever overlap Real Greater Khartoum 1:8 streets & bridges!
+const legacyStageV89 = new THREE.Group();
+legacyStageV89.visible = false;
+const legacyPhysicsV89 = Object.assign(Object.create(Object.getPrototypeOf(physics)), physics, {
+  addBox: () => {},
+  setSpeedBumps: () => {}
+});
+const citizens = new CitizenManager(legacyStageV89, legacyPhysicsV89, audio);
+const perks = new SudanesePerksManager(legacyStageV89, legacyPhysicsV89, textures);
 const playerAvatar = new PlayerAvatar(scene, textures);
 const modelLib = new ModelLibrary();
 const skyDome = new VolumetricSkyDome(scene, isLightGpu);
@@ -554,7 +563,7 @@ const vehicles = new VehicleManager(scene, physics, textures, audio, isTouch);
     }
   }
 })();
-const traffic = new TrafficManager(scene, textures, audio, isTouch);
+const traffic = new TrafficManager(legacyStageV89, textures, audio, isTouch);
 const carRadio = new CarRadio(audio);
 
 const TUNING_KEY = 'echoes_khartoum_tuning_v38';
@@ -1287,7 +1296,7 @@ const coop = new CoopManager(scene, textures, {
 coop.attachVoice(voice);
 
 // ==================== AAA OPEN-WORLD ACTIVITIES ENGINE (RACES, AIRDROPS, BOUNTIES, TAXI, RANKS!) ====================
-const livingCity = new LivingCityManager(scene, physics, textures, monsters, audio, isTouch, {
+const livingCity = new LivingCityManager(legacyStageV89, legacyPhysicsV89, textures, monsters, audio, isTouch, {
   addCash: (amt, reason) => addCash(amt, reason),
   addXp: (amt) => activities.addXp(amt),
   showToast: (txt, col) => showToast(txt, col),
@@ -1493,7 +1502,7 @@ const psCheats = new PlayStationCheatManager(gamepad, audio, {
 
 // ==================== V64: ECHO PHONE, PC CONTROLS, SOUQ REVIVAL & PERF ====================
 const perfBooster = new PerformanceBooster(renderer, scene);
-const souqSystem = new SouqRevivalAndSafety(scene, {
+const souqSystem = new SouqRevivalAndSafety(legacyStageV89, {
   souqCenter: new THREE.Vector3(-118, 0, -90),
   groundY: 0
 });
@@ -1517,6 +1526,7 @@ let economyV75 = null;
 let sudanVoices = null;
 let openingIntro = null;
 let highwaysEngine = null;
+let khartoumLivingV89 = null;
 const echoPhone = new EchoPhone({
   onOpenChange: (open) => pcControls.setPhoneOpen(open),
   onSpawnVehicle: (type) => {
@@ -1623,7 +1633,7 @@ const echoPhone = new EchoPhone({
   onHighwaySetGps: (ptId) => highwaysEngine?.setGpsToPoint(ptId)
 });
 
-sudanWorld = new SudanOpenWorldManager(scene, {
+sudanWorld = new SudanOpenWorldManager(legacyStageV89, {
   weather,
   vehicles,
   monsters,
@@ -1653,7 +1663,7 @@ sudanWorld = new SudanOpenWorldManager(scene, {
   }
 });
 
-streetLife = new SudanStreetLifeManager(scene, {
+streetLife = new SudanStreetLifeManager(legacyStageV89, {
   weather,
   audio,
   carRadio,
@@ -1676,8 +1686,8 @@ streetLife = new SudanStreetLifeManager(scene, {
   }
 });
 
-realisticDriving = new RealisticDrivingManager(scene, {
-  physics,
+realisticDriving = new RealisticDrivingManager(legacyStageV89, {
+  physics: legacyPhysicsV89,
   vehicles,
   vfx,
   audio,
@@ -1802,6 +1812,19 @@ highwaysEngine.mountState((eng) => {
   });
 });
 
+// V89 Live Real-Road Sudanese Traffic, Pedestrians & 6 Verified Fuel Stations!
+khartoumLivingV89 = new KhartoumLivingEngineV89(scene, {
+  physics,
+  audio,
+  vehicles,
+  isMobile: isTouch,
+  isWeakMobile: hwInfo.isWeakMobile,
+  callbacks: {
+    healPlayerFull: () => { state.hp = state.maxHp; updateHUD(); },
+    showToast
+  }
+});
+
 // V80 Respectful Quran Radio Context Guard: never overlaps with Adhan, Hour Zero 00:00, or nearby monster combat!
 carRadio.canPlayQuranCheck = () => {
   if (streetLife?.adhanPlaying) return false;
@@ -1831,7 +1854,7 @@ vehicles.onHonk = (veh) => {
   if (b) b.onclick = () => realisticDriving?.serviceVehicleAtStation(vehicles.activeVehicle);
 });
 
-culturePack = new KhartoumCulturePack(scene, {
+culturePack = new KhartoumCulturePack(legacyStageV89, {
   vehicles,
   weather,
   audio,
@@ -1848,7 +1871,7 @@ culturePack = new KhartoumCulturePack(scene, {
   }
 });
 
-polishV72 = new KhartoumPolishV72(scene, {
+polishV72 = new KhartoumPolishV72(legacyStageV89, {
   renderer,
   gfx,
   vehicles,
@@ -1881,7 +1904,7 @@ gtaVisuals = new GtaVisualsV74(scene, {
   isWeakMobile: hwInfo.isWeakMobile
 });
 
-economyV75 = new KhartoumEconomyV75(scene, {
+economyV75 = new KhartoumEconomyV75(legacyStageV89, {
   vehicles,
   audio,
   sudanWorld,
@@ -6418,6 +6441,7 @@ function animate(nowMs = performance.now()) {
   const focusNow = introRunning ? camera.position : (vehicles.activeVehicle ? vehicles.activeVehicle.mesh.position : state.pos);
   skyDome.update(elapsed, (phase === 'menu' || introRunning) ? camera.position : focusNow, weather, camera.far);
   updateRealKhartoumWorldV88(worldRefs, elapsed, phase === 'menu' ? MENU_FOCUS_POS : focusNow, isNightNow, weather, scene, { isWeakMobile: hwInfo.isWeakMobile, isMobile: isTouch });
+  if (khartoumLivingV89) khartoumLivingV89.update(dt, elapsed, phase === 'menu' ? MENU_FOCUS_POS : focusNow, { active: phase === 'play' && !modalBlocking3D && !introRunning, isNight: isNightNow, activeVeh: vehicles.activeVehicle });
   realism.update(elapsed, phase === 'menu' ? MENU_FOCUS_POS : focusNow, isNightNow);
   interiors.update(elapsed, phase === 'menu' ? MENU_FOCUS_POS : focusNow);
   completeExp.update(elapsed, phase === 'menu' ? MENU_FOCUS_POS : focusNow);
@@ -6533,7 +6557,7 @@ function animate(nowMs = performance.now()) {
       adhanPlaying: true,
       isWeakMobile: hwInfo.isWeakMobile
     });
-    traffic.update(dt, camera.position, vehicles.vehicles, isNightNow, hwInfo.isWeakMobile ? 'weak_mobile' : hwInfo.tier);
+    // V89: replaced by khartoumLivingV89 real-OSM traffic!
     openingIntro.update(dt, camera, pad);
   } else if (phase === 'play' && !storyDrama.decisionOpen && !gtaPauseOpen && !shopOpen && !noteOpen && !missionModalOpen && !mapModalOpen && !garageModalOpen && !padModalOpen && !state.sleeping) {
     // 1. Always update remote vehicles FIRST (even if local player drives another car!)
@@ -6652,7 +6676,7 @@ function animate(nowMs = performance.now()) {
       }
     }
 
-    traffic.update(dt, focusPos, vehicles.vehicles, isNightNow, hwInfo.isWeakMobile ? 'weak_mobile' : hwInfo.tier);
+    // V89: replaced by khartoumLivingV89 real-OSM traffic!
     if (splitScreen) {
       player2.update(dt, elapsed, focusPos, pickups, isNightNow);
     }

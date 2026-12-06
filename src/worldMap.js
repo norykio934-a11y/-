@@ -278,6 +278,21 @@ export function drawFullCityMap(canvas, {
     ctx.fillText(lb.text, toX(lb.x), toY(lb.z));
   }
 
+  // 7b. Verified V89 Fuel Stations (⛽)
+  if (D.fuelStations) {
+    ctx.font = 'bold 11px Cairo, sans-serif';
+    for (let i = 0; i < D.fuelStations.length; i++) {
+      const fs = D.fuelStations[i];
+      const fx = toX(fs.x), fy = toY(fs.z);
+      ctx.fillStyle = '#22c55e';
+      ctx.beginPath(); ctx.arc(fx, fy, 4.2, 0, Math.PI * 2); ctx.fill();
+      if (vr.zoom >= 1.2) {
+        ctx.fillStyle = '#86efac';
+        ctx.fillText('⛽', fx, fy - 9);
+      }
+    }
+  }
+
   // 8. Dynamic Icons (Vehicles, Monsters, Waypoints, Player)
   for (let i = 0; i < vehicles.length; i++) {
     const v = vehicles[i];
