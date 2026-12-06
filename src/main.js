@@ -408,8 +408,8 @@ renderer.shadowMap.type = hwInfo.isLightGpu ? THREE.PCFShadowMap : THREE.PCFSoft
 const hwBadgeEl = document.getElementById('hw-tier-badge');
 if (hwBadgeEl) {
   const tierName = hwInfo.tier === 'mobile'
-    ? (hwInfo.isWeakMobile ? 'تطبيق الأندرويد V89 • الخرطوم الحيّة 1:8' : 'تطبيق الأندرويد V89 • الخرطوم الأصلية الحيّة 1:8')
-    : (hwInfo.tier === 'laptop_igpu' ? 'لابتوب بكرت مدمج • V89 الخرطوم الحيّة' : 'كمبيوتر ببطاقة مخصصة • V89 الخرطوم الحيّة');
+    ? (hwInfo.isWeakMobile ? 'تطبيق الأندرويد V90 • الخرطوم الأصلية الصافية 1:8' : 'تطبيق الأندرويد V90 • الخرطوم الحيّة بدون تقطّع')
+    : (hwInfo.tier === 'laptop_igpu' ? 'لابتوب بكرت مدمج • V90 الخرطوم الصافية' : 'كمبيوتر ببطاقة مخصصة • V90 الخرطوم الصافية');
   hwBadgeEl.textContent = `⚡ ${tierName}`;
 }
 
@@ -535,10 +535,11 @@ const vehicles = new VehicleManager(scene, physics, textures, audio, isTouch);
 // V88: Distribute vehicles around Real East Nile SafeHouse & Iconic Greater Khartoum 1:8 Landmarks!
 (function repositionVehiclesRealKhartoum() {
   const sh = KHARTOUM_REAL_DATA_V88.safeHouse;
+  // Park starter vehicles cleanly OUTSIDE the SafeHouse west gate (x = sh.x - 2 .. sh.x + 4), NEVER inside walls!
   const spots = [
-    [sh.x + 15, sh.z + 10, 0.0],
-    [sh.x + 21, sh.z + 4, -0.5],
-    [sh.x + 13, sh.z - 6, 1.57],
+    [sh.x + 2, sh.z + 10, Math.PI * 0.5],
+    [sh.x - 5, sh.z + 6, Math.PI * 0.5],
+    [sh.x - 4, sh.z + 16, 0.0],
     [-40, -172, 1.57],   // Presidential Palace / Nile St
     [-345, -210, 0.6],   // Al-Mugran / Burj Al-Fateh
     [-108, -74, 0.0],    // Souq Al-Arabi
@@ -720,9 +721,9 @@ let pharmacyVaccineCrate = null;
 let uniDecoderItem = null;
 
 function initWorldEntities() {
-  // Mission 1: 2 Fuel Canisters around your Real East Nile home (Manshiya Bridge St & Haj Yousif!)
-  spawnPickup('fuel', new THREE.Vector3(876.0, 0.5, -34.0), { idx: 0, visibleInit: true, customLabel: 'جالون وقود (1/2) — شارع كبري المنشية (شرق النيل)' });
-  spawnPickup('fuel', new THREE.Vector3(960.0, 0.5, -135.0), { idx: 1, visibleInit: true, customLabel: 'جالون وقود (2/2) — شرق النيل / الحاج يوسف' });
+  // Mission 1: 2 Fuel Canisters cleanly outside your Real East Nile home (Manshiya Bridge St & Haj Yousif!)
+  spawnPickup('fuel', new THREE.Vector3(868.0, 0.5, -26.0), { idx: 0, visibleInit: true, customLabel: 'جالون وقود (1/2) — شارع كبري المنشية (شرق النيل)' });
+  spawnPickup('fuel', new THREE.Vector3(954.0, 0.5, -45.0), { idx: 1, visibleInit: true, customLabel: 'جالون وقود (2/2) — شرق النيل / الحاج يوسف' });
 
   // Mission 2: Rift Frequency Decoder at Real University of Khartoum!
   uniDecoderItem = spawnPickup('uni_decoder', new THREE.Vector3(114.0, 0.72, -224.0), { idx: 0, visibleInit: false });
@@ -2392,7 +2393,7 @@ document.getElementById('btn-clear-pin').onclick = () => {
   showToast('تم مسح مسار GPS المخصص', '#cbd5e1');
 };
 const FAST_TRAVEL_HUBS = {
-  home:        { name: 'منزلك الآمن — حي النصر (شرق النيل)', pos: () => safeHouse.getSpawnPos(), yaw: 0, reqOmd: false },
+  home:        { name: 'منزلك الآمن — حي النصر (شرق النيل)', pos: () => safeHouse.getSpawnPos(), yaw: Math.PI / 2, reqOmd: false },
   nile:        { name: 'القصر الجمهوري — شارع النيل',         pos: () => new THREE.Vector3(-51, 1.72, -176), yaw: Math.PI / 2, reqOmd: false },
   mugran:      { name: 'برج الفاتح والمقرن (ملتقى النيلين)',  pos: () => new THREE.Vector3(-355, 1.72, -218), yaw: -1.2, reqOmd: false },
   downtown:    { name: 'السوق العربي — وسط الخرطوم',          pos: () => new THREE.Vector3(-118, 1.72, -74), yaw: 0, reqOmd: false },

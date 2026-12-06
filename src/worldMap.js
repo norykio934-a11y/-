@@ -216,17 +216,19 @@ export function drawFullCityMap(canvas, {
     ctx.fill();
   }
 
-  // 4. All 670 Real Khartoum Roads (by Hierarchy!)
+  // 4. V90 Single-Source-of-Truth Unified Khartoum Street Graph (100% identical to 3D asphalt!)
   const roadCols = { 1: '#475569', 2: '#ca8a04', 3: '#ea580c' };
+  const gN = D.graphNodes || D.gpsNodes;
+  const gE = D.graphEdges || [];
   for (let pass = 1; pass <= 3; pass++) {
     ctx.strokeStyle = roadCols[pass];
-    ctx.lineWidth = Math.max(pass === 3 ? 2.1 : (pass === 2 ? 1.4 : 0.9), (pass === 3 ? 11 : pass === 2 ? 8 : 5) * scX);
+    ctx.lineWidth = Math.max(pass === 3 ? 2.2 : (pass === 2 ? 1.5 : 1.0), (pass === 3 ? 12 : pass === 2 ? 9 : 6) * scX);
     ctx.beginPath();
-    for (let i = 0; i < D.roads.length; i++) {
-      const [tier, , pts] = D.roads[i];
-      if (tier !== pass || pts.length < 4) continue;
-      ctx.moveTo(toX(pts[0]), toY(pts[1]));
-      for (let j = 2; j + 1 < pts.length; j += 2) ctx.lineTo(toX(pts[j]), toY(pts[j + 1]));
+    for (let i = 0; i + 3 < gE.length; i += 4) {
+      if (gE[i + 2] !== pass) continue;
+      const a = gE[i], b = gE[i + 1];
+      ctx.moveTo(toX(gN[a * 2]), toY(gN[a * 2 + 1]));
+      ctx.lineTo(toX(gN[b * 2]), toY(gN[b * 2 + 1]));
     }
     ctx.stroke();
   }
@@ -379,22 +381,20 @@ export function drawGtaMinimap(canvas, {
     ctx.stroke();
   }
 
-  // Real Khartoum Roads Near Player
+  // Real Khartoum Unified Roads Near Player
+  const gN = D.graphNodes || D.gpsNodes;
+  const gE = D.graphEdges || [];
   ctx.strokeStyle = '#64748b';
-  ctx.lineWidth = 3.2;
+  ctx.lineWidth = 3.5;
   ctx.beginPath();
-  for (let i = 0; i < D.roads.length; i++) {
-    const [, , pts] = D.roads[i];
-    if (pts.length < 4) continue;
-    // Fast bbox cull
-    if (Math.abs(pts[0] - playerPos.x) > cullR && Math.abs(pts[pts.length - 2] - playerPos.x) > cullR) continue;
-    if (Math.abs(pts[1] - playerPos.z) > cullR && Math.abs(pts[pts.length - 1] - playerPos.z) > cullR) continue;
-    const m0 = toMini(pts[0], pts[1]);
-    ctx.moveTo(m0.x, m0.y);
-    for (let j = 2; j + 1 < pts.length; j += 2) {
-      const mj = toMini(pts[j], pts[j + 1]);
-      ctx.lineTo(mj.x, mj.y);
-    }
+  for (let i = 0; i + 3 < gE.length; i += 4) {
+    const a = gE[i], b = gE[i + 1];
+    const ax = gN[a * 2], az = gN[a * 2 + 1];
+    const bx = gN[b * 2], bz = gN[b * 2 + 1];
+    if (Math.abs(ax - playerPos.x) > cullR && Math.abs(bx - playerPos.x) > cullR) continue;
+    if (Math.abs(az - playerPos.z) > cullR && Math.abs(bz - playerPos.z) > cullR) continue;
+    const m0 = toMini(ax, az), m1 = toMini(bx, bz);
+    ctx.moveTo(m0.x, m0.y); ctx.lineTo(m1.x, m1.y);
   }
   ctx.stroke();
 

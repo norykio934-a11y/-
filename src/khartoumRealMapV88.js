@@ -445,38 +445,41 @@ export function buildRealKhartoumWorldV88(scene, physics, tex, isLightGpu = fals
     tex.sandGround.repeat.set(95, 95);
   }
   const terrainMat = new THREE.MeshLambertMaterial({
-    map: tex.sandGround, color: 0xcfb48a, polygonOffset: true, polygonOffsetFactor: 4, polygonOffsetUnits: 4
+    map: tex.sandGround, color: 0xcfb48a, polygonOffset: true, polygonOffsetFactor: 6, polygonOffsetUnits: 6
   });
   const bankMat = new THREE.MeshLambertMaterial({
-    color: 0xb19266, polygonOffset: true, polygonOffsetFactor: 2, polygonOffsetUnits: 2
+    color: 0xb19266, polygonOffset: true, polygonOffsetFactor: 4, polygonOffsetUnits: 4
   });
   const waterMat = new THREE.MeshLambertMaterial({
-    color: 0x0e598c, emissive: 0x072b47, emissiveIntensity: 0.22, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1
+    color: 0x0e598c, emissive: 0x072b47, emissiveIntensity: 0.22, polygonOffset: true, polygonOffsetFactor: 3, polygonOffsetUnits: 3
   });
   const tutiGreenMat = new THREE.MeshLambertMaterial({
-    color: 0x2c6e31, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1
+    color: 0x2c6e31, polygonOffset: true, polygonOffsetFactor: 2, polygonOffsetUnits: 2
   });
   const sidewalkMat = new THREE.MeshLambertMaterial({
-    map: pTex.sidewalkTex, color: 0xd6cab7, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2
+    map: pTex.sidewalkTex, color: 0xd6cab7, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1
   });
-  // Separate layered materials per road tier -> ZERO intersection z-fighting!
+  // V90: Strictly layered, seamless mobile-safe asphalt materials (16-bit depth buffer proof!)
   const roadMatSec = new THREE.MeshLambertMaterial({
-    map: pTex.asphaltTex, color: 0xbfc6d0, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4
+    map: pTex.asphaltTex, color: 0xc6cdd6, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2
   });
   const roadMatPri = new THREE.MeshLambertMaterial({
-    map: pTex.asphaltTex, color: 0xd0d6de, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6
+    map: pTex.asphaltTex, color: 0xd4dae2, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4
   });
   const roadMatTrk = new THREE.MeshLambertMaterial({
-    map: pTex.asphaltTex, color: 0xe2e7ee, polygonOffset: true, polygonOffsetFactor: -8, polygonOffsetUnits: -8
+    map: pTex.asphaltTex, color: 0xe2e7ee, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6
   });
+  const roadCapSecMat = new THREE.MeshLambertMaterial({ color: 0x2a3038, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+  const roadCapPriMat = new THREE.MeshLambertMaterial({ color: 0x2e343d, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
+  const roadCapTrkMat = new THREE.MeshLambertMaterial({ color: 0x323942, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6 });
   const bridgeDeckMat = new THREE.MeshLambertMaterial({
-    map: pTex.asphaltTex, color: 0xe8edf3, polygonOffset: true, polygonOffsetFactor: -10, polygonOffsetUnits: -10
+    map: pTex.asphaltTex, color: 0xe8edf3, polygonOffset: true, polygonOffsetFactor: -8, polygonOffsetUnits: -8
   });
   const whiteDashMat = new THREE.MeshBasicMaterial({
-    color: 0xf8fafc, polygonOffset: true, polygonOffsetFactor: -12, polygonOffsetUnits: -12
+    color: 0xf8fafc, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -12, polygonOffsetUnits: -12
   });
   const yellowLineMat = new THREE.MeshBasicMaterial({
-    color: 0xfacc15, polygonOffset: true, polygonOffsetFactor: -12, polygonOffsetUnits: -12
+    color: 0xfacc15, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -12, polygonOffsetUnits: -12
   });
 
   // Multi-Face Building Materials ([+X, -X, +Y roof, -Y, +Z, -Z]) -> Realistic facades + concrete roofs!
@@ -521,7 +524,7 @@ export function buildRealKhartoumWorldV88(scene, physics, tex, isLightGpu = fals
   // ==================== 1. GLOBAL KHARTOUM LANDMASS GROUND ====================
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(4600, 4800, 16, 16), terrainMat);
   ground.rotation.x = -Math.PI / 2;
-  ground.position.set(130, -0.18, 200);
+  ground.position.set(130, -0.36, 200);
   root.add(ground);
 
   // ==================== 2. REAL CURVED BLUE NILE, WHITE NILE, MAIN NILE & TUTI ISLAND ====================
@@ -534,9 +537,9 @@ export function buildRealKhartoumWorldV88(scene, physics, tex, isLightGpu = fals
       riverSegs.push({ ax: pts[j], az: pts[j + 1], bx: pts[j + 2], bz: pts[j + 3], w: rv.w });
     }
   }
-  const bankGeo = buildRibbonGeometry(riverSegs, -0.10, (s) => s.w + 16);
+  const bankGeo = buildRibbonGeometry(riverSegs, -0.28, (s) => s.w + 16);
   if (bankGeo) root.add(new THREE.Mesh(bankGeo, bankMat));
-  const waterGeo = buildRibbonGeometry(riverSegs, -0.05, (s) => s.w);
+  const waterGeo = buildRibbonGeometry(riverSegs, -0.22, (s) => s.w);
   if (waterGeo) {
     const waterMesh = new THREE.Mesh(waterGeo, waterMat);
     root.add(waterMesh);
@@ -551,7 +554,7 @@ export function buildRealKhartoumWorldV88(scene, physics, tex, isLightGpu = fals
     const tGeo = new THREE.ShapeGeometry(shape);
     tGeo.rotateX(-Math.PI / 2);
     const tutiMesh = new THREE.Mesh(tGeo, tutiGreenMat);
-    tutiMesh.position.y = 0.01;
+    tutiMesh.position.y = -0.14;
     root.add(tutiMesh);
   }
 
@@ -571,6 +574,9 @@ export function buildRealKhartoumWorldV88(scene, physics, tex, isLightGpu = fals
         roadsSec: [],
         roadsPri: [],
         roadsTrk: [],
+        jSec: [],
+        jPri: [],
+        jTrk: [],
         b0: [],
         b1: [],
         b2: [],
@@ -586,17 +592,31 @@ export function buildRealKhartoumWorldV88(scene, physics, tex, isLightGpu = fals
     return b;
   };
 
-  // Partition ALL deduplicated roads by strict visual tier
-  for (let r = 0; r < D.roads.length; r++) {
-    const [tier, isBridge, pts] = D.roads[r];
-    for (let i = 0; i + 3 < pts.length; i += 2) {
-      const ax = pts[i], az = pts[i + 1], bx = pts[i + 2], bz = pts[i + 3];
-      const bucket = getChunkBucket((ax + bx) * 0.5, (az + bz) * 0.5);
-      const seg = { ax, az, bx, bz, tier, isBridge };
-      if (tier === 3) bucket.roadsTrk.push(seg);
-      else if (tier === 2) bucket.roadsPri.push(seg);
-      else bucket.roadsSec.push(seg);
-    }
+  // V90 SINGLE SOURCE OF TRUTH: Partition ALL 812 Unified Graph Edges & 744 Junction Discs!
+  const gN = D.graphNodes;
+  const gE = D.graphEdges;
+  const nodeMaxTier = new Uint8Array(Math.floor(gN.length / 2));
+  const nodeOnBridge = new Uint8Array(Math.floor(gN.length / 2));
+  for (let i = 0; i + 3 < gE.length; i += 4) {
+    const a = gE[i], b = gE[i + 1], tier = gE[i + 2], isBridge = gE[i + 3];
+    if (tier > nodeMaxTier[a]) nodeMaxTier[a] = tier;
+    if (tier > nodeMaxTier[b]) nodeMaxTier[b] = tier;
+    if (isBridge === 1) { nodeOnBridge[a] = 1; nodeOnBridge[b] = 1; }
+    const ax = gN[a * 2], az = gN[a * 2 + 1], bx = gN[b * 2], bz = gN[b * 2 + 1];
+    const bucket = getChunkBucket((ax + bx) * 0.5, (az + bz) * 0.5);
+    const seg = { ax, az, bx, bz, tier, isBridge };
+    if (tier === 3) bucket.roadsTrk.push(seg);
+    else if (tier === 2) bucket.roadsPri.push(seg);
+    else bucket.roadsSec.push(seg);
+  }
+  for (let u = 0; u < nodeMaxTier.length; u++) {
+    const t = nodeMaxTier[u];
+    if (!t || nodeOnBridge[u]) continue;
+    const ux = gN[u * 2], uz = gN[u * 2 + 1];
+    const bucket = getChunkBucket(ux, uz);
+    if (t === 3) bucket.jTrk.push([ux, uz]);
+    else if (t === 2) bucket.jPri.push([ux, uz]);
+    else bucket.jSec.push([ux, uz]);
   }
 
   // Partition ALL 3,781 dense Khartoum buildings + register physics colliders
@@ -636,7 +656,22 @@ export function buildRealKhartoumWorldV88(scene, physics, tex, isLightGpu = fals
   const palmLeafGeo = new THREE.ConeGeometry(2.7, 2.3, 7);
   const poleGeo = new THREE.CylinderGeometry(0.14, 0.2, 7.2, 6);
   const bulbGeo = new THREE.SphereGeometry(0.36, 6, 5);
+  const discGeo = new THREE.CircleGeometry(1, 12);
+  discGeo.rotateX(-Math.PI / 2);
   const dummy = new THREE.Object3D();
+  const addJunctionDiscs = (group, coords, radius, yLevel, mat) => {
+    if (!coords.length) return;
+    const inst = new THREE.InstancedMesh(discGeo, mat, coords.length);
+    for (let i = 0; i < coords.length; i++) {
+      dummy.position.set(coords[i][0], yLevel, coords[i][1]);
+      dummy.rotation.set(0, 0, 0);
+      dummy.scale.set(radius, 1, radius);
+      dummy.updateMatrix();
+      inst.setMatrixAt(i, dummy.matrix);
+    }
+    inst.instanceMatrix.needsUpdate = true;
+    group.add(inst);
+  };
 
   const lampBulbMeshes = [];
   const buildInstancedBuildingsWithRoofs = (group, list, mats, addTanks = true) => {
@@ -674,32 +709,37 @@ export function buildRealKhartoumWorldV88(scene, physics, tex, isLightGpu = fals
 
   const chunks = [];
   for (const b of chunkMap.values()) {
-    // 1. Raised Sidewalk / Curb Strips along Major Roads (Eliminates bare desert look!)
-    const majorRoads = b.roadsTrk.concat(b.roadsPri);
-    if (majorRoads.length) {
-      const swGeo = buildRibbonGeometry(majorRoads, 0.025, (s) => (s.tier === 3 ? 21.5 : 17.5));
+    // 1. Continuous Sidewalk Curbs well below road asphalt (y = -0.02 -> ZERO Z-fighting!)
+    const nonBridgeRoads = b.roadsTrk.concat(b.roadsPri, b.roadsSec).filter((s) => s.isBridge === 0);
+    if (nonBridgeRoads.length) {
+      const swGeo = buildRibbonGeometry(nonBridgeRoads, -0.02, (s) => (s.tier === 3 ? 20.0 : s.tier === 2 ? 17.0 : 14.0));
       if (swGeo) b.group.add(new THREE.Mesh(swGeo, sidewalkMat));
     }
 
-    // 2. Strictly Layered Zero-Overlap Roads (Secondary < Primary < Trunk!)
+    // 2. Strictly Layered Continuous Zero-Cut Roads + Seamless Circular Junction Discs!
     if (b.roadsSec.length) {
-      const gSec = buildRibbonGeometry(b.roadsSec, 0.065, () => 9.0);
+      const gSec = buildRibbonGeometry(b.roadsSec, 0.05, () => 10.0);
       if (gSec) b.group.add(new THREE.Mesh(gSec, roadMatSec));
-      const dSec = buildDashesGeometry(b.roadsSec, 0.088, false);
+      const dSec = buildDashesGeometry(b.roadsSec, 0.072, false);
       if (dSec) b.group.add(new THREE.Mesh(dSec, whiteDashMat));
     }
+    addJunctionDiscs(b.group, b.jSec, 5.05, 0.048, roadCapSecMat);
+
     if (b.roadsPri.length) {
-      const gPri = buildRibbonGeometry(b.roadsPri, 0.095, () => 11.8);
+      const gPri = buildRibbonGeometry(b.roadsPri, 0.08, () => 12.6);
       if (gPri) b.group.add(new THREE.Mesh(gPri, roadMatPri));
-      const dPri = buildDashesGeometry(b.roadsPri, 0.118, false);
+      const dPri = buildDashesGeometry(b.roadsPri, 0.102, false);
       if (dPri) b.group.add(new THREE.Mesh(dPri, whiteDashMat));
     }
+    addJunctionDiscs(b.group, b.jPri, 6.35, 0.078, roadCapPriMat);
+
     if (b.roadsTrk.length) {
-      const gTrk = buildRibbonGeometry(b.roadsTrk, 0.125, () => 14.8);
+      const gTrk = buildRibbonGeometry(b.roadsTrk, 0.11, () => 15.2);
       if (gTrk) b.group.add(new THREE.Mesh(gTrk, roadMatTrk));
-      const dTrk = buildDashesGeometry(b.roadsTrk, 0.152, true);
+      const dTrk = buildDashesGeometry(b.roadsTrk, 0.132, true);
       if (dTrk) b.group.add(new THREE.Mesh(dTrk, yellowLineMat));
     }
+    addJunctionDiscs(b.group, b.jTrk, 7.65, 0.108, roadCapTrkMat);
 
     // 3. Detailed Multi-Face Instanced Buildings + Rooftop Water Tanks
     buildInstancedBuildingsWithRoofs(b.group, b.b0, towerMats, false);
@@ -783,15 +823,15 @@ export function buildRealKhartoumWorldV88(scene, physics, tex, isLightGpu = fals
     bg.position.set(mx, 0, mz);
     bg.rotation.y = yaw;
 
-    // Flush Drivable Bridge Deck (y = 0.165 -> above all road tiers for clean approach!)
-    const deck = new THREE.Mesh(new THREE.BoxGeometry(br.w, 0.50, len + 12), bridgeDeckMat);
-    deck.position.y = -0.085;
+    // Flush Drivable Bridge Deck (top at y = 0.145 -> smooth seamless ramp over all road tiers!)
+    const deck = new THREE.Mesh(new THREE.BoxGeometry(br.w, 0.50, len + 16), bridgeDeckMat);
+    deck.position.y = -0.105;
     bg.add(deck);
 
     // Bridge Centerline
-    const bLine = new THREE.Mesh(new THREE.PlaneGeometry(0.4, len + 6), yellowLineMat);
+    const bLine = new THREE.Mesh(new THREE.PlaneGeometry(0.42, len + 8), yellowLineMat);
     bLine.rotation.x = -Math.PI / 2;
-    bLine.position.y = 0.18;
+    bLine.position.y = 0.165;
     bg.add(bLine);
 
     const railH = 1.35;
@@ -1038,13 +1078,9 @@ export function buildRealKhartoumWorldV88(scene, physics, tex, isLightGpu = fals
   buildStadium(-757, -615, redStandMat, '⚽ إستاد المريخ — القلعة الحمراء', 'شارع العرضة • أم درمان', '#7f1d1d');
   buildStadium(-793, -772, blueStandMat, '⚽ إستاد الهلال — الجوهرة الزرقاء', 'شارع العرضة شمال • أم درمان', '#1e3a8a');
 
-  // SafeHouse Welcome Courtyard Pad (East Nile / Al-Nasr)
+  // SafeHouse Entrance Sign OUTSIDE West Gate (ZERO asphalt or concrete pad inside house!)
   addLandmarkChunk(D.safeHouse.x, D.safeHouse.z, (g) => {
-    const pad = new THREE.Mesh(new THREE.PlaneGeometry(54, 46), sidewalkMat);
-    pad.rotation.x = -Math.PI / 2;
-    pad.position.set(D.safeHouse.x + 8, 0.03, D.safeHouse.z + 6);
-    g.add(pad);
-    addSignboard(g, D.safeHouse.x + 26, 5.2, D.safeHouse.z - 14, 13.5, 2.2, '🏠 حي النصر — شرق النيل', 'منزلك الآمن • مدخل كبري المنشية', '#065f46', '#fde047', 0);
+    addSignboard(g, D.safeHouse.x - 10, 4.8, D.safeHouse.z - 8, 13.5, 2.2, '🏠 حي النصر — شرق النيل', 'منزلك الآمن • مدخل كبري المنشية', '#065f46', '#fde047', 0);
   }, 760);
 
   // ==================== 7. STORY BEACONS & SKY BEAMS ====================
