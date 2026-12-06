@@ -63,10 +63,8 @@ import { KhartoumEconomyV75 } from './khartoumEconomyV75.js';
 import { SudanVoiceManagerV77 } from './sudanVoicesV77.js';
 import { OpeningIntroV82 } from './openingIntroV82.js';
 import { SudanHighwaysEngine } from './states/sudanHighwaysEngine.js';
-import { buildState01Jazirah } from './states/state01Jazirah.js';
-import { buildState02Sennar } from './states/state02Sennar.js';
-import { buildState03RiverNile } from './states/state03RiverNile.js';
-import { buildState04Northern } from './states/state04Northern.js';
+import { KHARTOUM_REAL_DATA_V88 } from './khartoumRealDataV88.js';
+import { buildRealKhartoumWorldV88, updateRealKhartoumWorldV88 } from './khartoumRealMapV88.js';
 
 // ==================== PWA SERVICE WORKER & INSTALL ====================
 let deferredInstallPrompt = null;
@@ -409,8 +407,8 @@ renderer.shadowMap.type = hwInfo.isLightGpu ? THREE.PCFShadowMap : THREE.PCFSoft
 const hwBadgeEl = document.getElementById('hw-tier-badge');
 if (hwBadgeEl) {
   const tierName = hwInfo.tier === 'mobile'
-    ? (hwInfo.isWeakMobile ? 'تطبيق الأندرويد V87 • شريان الشمال ودنقلا' : 'تطبيق الأندرويد V87 • شريان الشمال ⇄ البركل ودنقلا')
-    : (hwInfo.tier === 'laptop_igpu' ? 'لابتوب بكرت مدمج • V87 شريان الشمال' : 'كمبيوتر ببطاقة مخصصة • V87 شريان الشمال');
+    ? (hwInfo.isWeakMobile ? 'تطبيق الأندرويد V88 • الخرطوم الأصلية 1:8' : 'تطبيق الأندرويد V88 • خريطة الخرطوم الأصلية 1:8')
+    : (hwInfo.tier === 'laptop_igpu' ? 'لابتوب بكرت مدمج • V88 الخرطوم الأصلية 1:8' : 'كمبيوتر ببطاقة مخصصة • V88 الخرطوم الأصلية 1:8');
   hwBadgeEl.textContent = `⚡ ${tierName}`;
 }
 
@@ -456,14 +454,15 @@ scene.add(fxLight);
 const audio = new AudioManager(isTouch);
 const textures = loadAllTextures(isLightGpu);
 const physics = new PhysicsWorld(scene, textures.glowRed);
-const worldRefs = buildKhartoumWorld(scene, physics, textures, isLightGpu);
+// V88: Real Greater Khartoum 1:8 Main Map (built from OpenStreetMap Greater Khartoum!)
+const worldRefs = buildRealKhartoumWorldV88(scene, physics, textures, isLightGpu);
 // V58 Revolution: Old Greater Khartoum map deleted — Pure Real Al-Nasr Block 26 (Sector 01)!
 const _noop = () => {};
 const realism = { update: _noop };
 const interiors = { interiors: [], update: _noop, findNearbyAction: () => null };
 const completeExp = { interiors: [], update: _noop, setGatesUnlocked: _noop };
 const downtown = { interiors: [], speedBumps: [], update: _noop };
-const safeHouse = new SafeHouseManager(scene, physics, textures, audio, 234.0, 0.0);
+const safeHouse = new SafeHouseManager(scene, physics, textures, audio, KHARTOUM_REAL_DATA_V88.safeHouse.x, KHARTOUM_REAL_DATA_V88.safeHouse.z);
 if (hwInfo.isWeakMobile) {
   if (safeHouse.roomLight) { safeHouse.roomLight.intensity = 0; safeHouse.roomLight.visible = false; }
   if (safeHouse.floodLights) safeHouse.floodLights.forEach((l) => { l.intensity = 0; l.visible = false; });
@@ -524,6 +523,37 @@ const voice = new VoiceManager(audio, (st) => {
 });
 
 const vehicles = new VehicleManager(scene, physics, textures, audio, isTouch);
+// V88: Distribute vehicles around Real East Nile SafeHouse & Iconic Greater Khartoum 1:8 Landmarks!
+(function repositionVehiclesRealKhartoum() {
+  const sh = KHARTOUM_REAL_DATA_V88.safeHouse;
+  const spots = [
+    [sh.x + 15, sh.z + 10, 0.0],
+    [sh.x + 21, sh.z + 4, -0.5],
+    [sh.x + 13, sh.z - 6, 1.57],
+    [-40, -172, 1.57],   // Presidential Palace / Nile St
+    [-345, -210, 0.6],   // Al-Mugran / Burj Al-Fateh
+    [-108, -74, 0.0],    // Souq Al-Arabi
+    [206, 76, 0.0],      // Khartoum Airport
+    [244, 340, 0.0],     // Green Square
+    [107, 632, 0.0],     // Khartoum Land Port
+    [-395, -356, 0.0],   // Tuti Island
+    [-618, -718, 1.57],  // Omdurman / Mahdi Dome
+    [-732, -610, 0.0],   // Al-Merrikh Stadium
+    [-5, -715, 0.0],     // Bahri
+    [1018, -295, 1.57],  // Haj Yousif
+    [-655, 1565, 0.0],   // Kalakla
+    [1460, 1270, 0.0]    // Soba West
+  ];
+  for (let i = 0; i < vehicles.vehicles.length; i++) {
+    const v = vehicles.vehicles[i];
+    const sp = spots[i % spots.length];
+    if (v && v.mesh) {
+      v.mesh.position.set(sp[0] + (i >= spots.length ? 6 : 0), 0, sp[1]);
+      v.mesh.rotation.y = sp[2];
+      v.speed = 0;
+    }
+  }
+})();
 const traffic = new TrafficManager(scene, textures, audio, isTouch);
 const carRadio = new CarRadio(audio);
 
@@ -681,15 +711,15 @@ let pharmacyVaccineCrate = null;
 let uniDecoderItem = null;
 
 function initWorldEntities() {
-  // Mission 1: 2 Fuel Canisters around your Al-Nasr Block 26 home (Souq 6 Haj Yousif & Bashair Station Al-Huda!)
-  spawnPickup('fuel', new THREE.Vector3(228.0, 0.5, -76.0), { idx: 0, visibleInit: true, customLabel: 'جالون وقود (1/2) — سوق ستة الحاج يوسف' });
-  spawnPickup('fuel', new THREE.Vector3(210.0, 0.5, 86.0),  { idx: 1, visibleInit: true, customLabel: 'جالون وقود (2/2) — محطة بشائر (الجريف شرق)' });
+  // Mission 1: 2 Fuel Canisters around your Real East Nile home (Manshiya Bridge St & Haj Yousif!)
+  spawnPickup('fuel', new THREE.Vector3(876.0, 0.5, -34.0), { idx: 0, visibleInit: true, customLabel: 'جالون وقود (1/2) — شارع كبري المنشية (شرق النيل)' });
+  spawnPickup('fuel', new THREE.Vector3(960.0, 0.5, -135.0), { idx: 1, visibleInit: true, customLabel: 'جالون وقود (2/2) — شرق النيل / الحاج يوسف' });
 
-  // Mission 2: Rift Frequency Decoder in University of Khartoum Science Campus!
-  uniDecoderItem = spawnPickup('uni_decoder', new THREE.Vector3(44.0, 0.72, 61.0), { idx: 0, visibleInit: false });
+  // Mission 2: Rift Frequency Decoder at Real University of Khartoum!
+  uniDecoderItem = spawnPickup('uni_decoder', new THREE.Vector3(114.0, 0.72, -224.0), { idx: 0, visibleInit: false });
 
-  // Mission 4: Kushite Intel & Gate Keys under Museum Obelisk
-  spawnPickup('intel', new THREE.Vector3(36.0, 0.85, -163), { idx: 0, visibleInit: false });
+  // Mission 4: Kushite Intel & Gate Keys at Real National Museum!
+  spawnPickup('intel', new THREE.Vector3(-302.0, 0.85, -148.0), { idx: 0, visibleInit: false });
 
   // Side Mission Crates
   medDeliveryCrate     = spawnPickup('med_crate', new THREE.Vector3(8.5, 0.45, -15), { idx: 0, visibleInit: false });
@@ -1464,7 +1494,7 @@ const psCheats = new PlayStationCheatManager(gamepad, audio, {
 // ==================== V64: ECHO PHONE, PC CONTROLS, SOUQ REVIVAL & PERF ====================
 const perfBooster = new PerformanceBooster(renderer, scene);
 const souqSystem = new SouqRevivalAndSafety(scene, {
-  souqCenter: new THREE.Vector3(34, 0, -86),
+  souqCenter: new THREE.Vector3(-118, 0, -90),
   groundY: 0
 });
 
@@ -1675,8 +1705,8 @@ openingIntro = new OpeningIntroV82({
       if (phase !== 'play') return;
       if (mode === 'freeroam') {
         showSub(
-          'حياة الخرطوم وولاية الجزيرة — عالم مفتوح',
-          'افتح التلفون [N] ← «الولايات» للانطلاق في طريق الخرطوم – ود مدني القومي، أو جرّب ترحال وبنكك وإذاعة القرآن 99.0 FM.',
+          'الخرطوم الأصلية (مقياس 1:8) — عالم مفتوح',
+          'كل شوارع الخرطوم وأم درمان وبحري وشرق النيل وتوتي الحقيقية بـ 9 كباري! افتح التلفون ← «الخرطوم 1:8» أو الخريطة للتنقل والـ GPS.',
           6800,
           false
         );
@@ -1720,16 +1750,57 @@ highwaysEngine = new SudanHighwaysEngine(scene, {
           vehicles.vehicles[0].speed = 0;
         }
       }
+      worldRefs.updateStreaming?.({ x: wx, z: wz }, hwInfo.isWeakMobile, isTouch);
       refreshGpsRoute(true);
     },
     showToast,
     showSub
   }
 });
-highwaysEngine.mountState(buildState01Jazirah);
-highwaysEngine.mountState(buildState02Sennar);
-highwaysEngine.mountState(buildState03RiverNile);
-highwaysEngine.mountState(buildState04Northern);
+// V88: Pure Real Greater Khartoum 1:8 Landmarks, Rest Stops & Capital Driving Tours!
+highwaysEngine.mountState((eng) => {
+  KHARTOUM_REAL_DATA_V88.landmarks.forEach((lm) => {
+    eng.registerFastPoint({
+      id: `fp_krt_${lm.id}`,
+      name: lm.short,
+      sub: lm.n,
+      x: lm.x,
+      z: lm.z,
+      rotY: lm.yaw || 0
+    });
+  });
+  eng.registerRestStop({ id: 'rs_landport', name: 'الميناء البري الخرطوم — تفويل وصيانة مجانية', x: 107, z: 632, radius: 18 });
+  eng.registerRestStop({ id: 'rs_airport',  name: 'طلمبة شارع إفريقيا — المطار', x: 206, z: 76, radius: 18 });
+  eng.registerRestStop({ id: 'rs_omd',      name: 'طلمبة الموردة — أم درمان', x: -618, z: -718, radius: 18 });
+  eng.registerRestStop({ id: 'rs_bahri',    name: 'طلمبة شارع المعونة — بحري', x: -5, z: -715, radius: 18 });
+  eng.registerHighwayTrip({
+    id: 'tour_triangle_capital',
+    name: 'جولة العاصمة المثلثة الكبرى (الخرطوم ⇄ أم درمان ⇄ بحري)',
+    short: 'جولة العاصمة المثلثة (1:8)',
+    totalReward: 2200,
+    finishBonus: 500,
+    stops: [
+      { name: 'عبور كبري المنشية نحو وسط الخرطوم', x: 736, z: -57, radius: 26, reward: 250, callout: '«عبرنا كبري المنشية! واصل غرباً نحو شارع النيل والقصر الجمهوري.»' },
+      { name: 'القصر الجمهوري — شارع النيل', x: -51, z: -178, radius: 28, reward: 300, callout: '«أمام القصر الجمهوري على شارع النيل! اتجه غرباً نحو المقرن وبرج الفاتح.»' },
+      { name: 'برج الفاتح وملتقى النيلين — المقرن', x: -355, z: -222, radius: 28, reward: 350, callout: '«ملتقى النيل الأزرق والأبيض! اعبر كبري النيل الأبيض نحو أم درمان العتيقة.»' },
+      { name: 'قبة المهدي وسوق أم درمان', x: -625, z: -720, radius: 28, reward: 400, refuel: true, callout: '«أم درمان البقعة! تم التفويل.. اعبر كبري شمبات شرقاً نحو الخرطوم بحري!»' },
+      { name: 'وسط الخرطوم بحري — شارع المعونة', x: -5, z: -720, radius: 28, reward: 400, refuel: true, callout: '«الخرطوم بحري! مبروك إكمال جولة العاصمة المثلثة الحقيقية!»' }
+    ]
+  });
+  eng.registerHighwayTrip({
+    id: 'tour_nile_bridges',
+    name: 'جولة الكباري التسعة وجزيرة توتي ومطار الخرطوم',
+    short: 'جولة توتي والكباري والمطار',
+    totalReward: 2400,
+    finishBonus: 600,
+    stops: [
+      { name: 'مطار الخرطوم الدولي — شارع إفريقيا', x: 206, z: 76, radius: 28, reward: 300, refuel: true, callout: '«مطار الخرطوم الدولي على شارع إفريقيا! اتجه شمالاً وغرباً نحو كبري توتي المعلق.»' },
+      { name: 'جزيرة توتي — قلب النيلين', x: -395, z: -360, radius: 30, reward: 450, callout: '«مرحباً بك في جزيرة توتي وسط ملتقى النيلين! ارجع نحو الخرطوم واعبر كبري المك نمر.»' },
+      { name: 'عبور كبري المك نمر نحو بحري', x: -28, z: -265, radius: 26, reward: 350, callout: '«فوق كبري المك نمر! واصل شمالاً نحو كبري الحلفايا!»' },
+      { name: 'كبري الحلفايا — شمال بحري وكرري', x: -52, z: -1258, radius: 32, reward: 700, refuel: true, callout: '«وصلت كبري الحلفايا بنجاح! جولة أسطورية في الخرطوم الأصلية!»' }
+    ]
+  });
+});
 
 // V80 Respectful Quran Radio Context Guard: never overlaps with Adhan, Hour Zero 00:00, or nearby monster combat!
 carRadio.canPlayQuranCheck = () => {
@@ -2061,8 +2132,8 @@ function refreshGpsRoute(force = false) {
 const GTA_TABS = ['map', 'missions', 'shop', 'settings', 'cheats'];
 let gtaPauseOpen = false;
 let gtaActiveTab = 'map';
-const gtaMapView = { zoom: 1.0, camX: 20, camZ: -8 };
-const gtaMapCursor = { x: 242, z: 10, active: false };
+const gtaMapView = { zoom: 1.35, camX: 60, camZ: -120 };
+const gtaMapCursor = { x: KHARTOUM_REAL_DATA_V88.safeHouse.x, z: KHARTOUM_REAL_DATA_V88.safeHouse.z, active: false };
 
 function syncPauseModalFlags() {
   mapModalOpen = gtaPauseOpen && gtaActiveTab === 'map';
@@ -2222,8 +2293,8 @@ window.addEventListener('mousemove', (e) => {
   if (Math.hypot(dx, dy) > 5) mapDragMoved = true;
   if (mapDragMoved && gtaMapView.zoom > 1.01) {
     const rect = fullMapEl.getBoundingClientRect();
-    const spanX = 1000 / gtaMapView.zoom;
-    const spanZ = 1030 / gtaMapView.zoom;
+    const spanX = 3220 / gtaMapView.zoom;
+    const spanZ = 3470 / gtaMapView.zoom;
     gtaMapView.camX = mapStartCamX - (dx / Math.max(1, rect.width)) * spanX;
     gtaMapView.camZ = mapStartCamZ - (dy / Math.max(1, rect.height)) * spanZ;
     redrawOpenMap();
@@ -2248,8 +2319,8 @@ fullMapEl.addEventListener('touchmove', (e) => {
   if (mapDragMoved) {
     e.preventDefault();
     const rect = fullMapEl.getBoundingClientRect();
-    const spanX = 1100 / Math.max(0.75, gtaMapView.zoom);
-    const spanZ = 1500 / Math.max(0.75, gtaMapView.zoom);
+    const spanX = 3220 / Math.max(0.85, gtaMapView.zoom);
+    const spanZ = 3470 / Math.max(0.85, gtaMapView.zoom);
     gtaMapView.camX = mapStartCamX - (dx / Math.max(1, rect.width)) * spanX;
     gtaMapView.camZ = mapStartCamZ - (dy / Math.max(1, rect.height)) * spanZ;
     redrawOpenMap();
@@ -2298,30 +2369,24 @@ document.getElementById('btn-clear-pin').onclick = () => {
   showToast('تم مسح مسار GPS المخصص', '#cbd5e1');
 };
 const FAST_TRAVEL_HUBS = {
-  home:    { name: 'منزلك الآمن — حي النصر م26', pos: () => safeHouse.getSpawnPos(), yaw: Math.PI / 2, reqOmd: false },
-  nile:    { name: 'شارع النيل — وسط الخرطوم',   pos: () => new THREE.Vector3(0, 1.72, -18), yaw: Math.PI, reqOmd: false },
-  downtown:{ name: 'وسط الخرطوم — القصر ومول الواحة', pos: () => new THREE.Vector3(34, 1.72, -32), yaw: 0, reqOmd: false },
-  airport: { name: 'مطار الخرطوم الدولي',         pos: () => new THREE.Vector3(34, 1.72, 206), yaw: -Math.PI / 2, reqOmd: false },
-  saha:    { name: 'الساحة الخضراء — الخرطوم 2',  pos: () => new THREE.Vector3(0, 1.72, 260), yaw: Math.PI, reqOmd: false },
-  soba:    { name: 'محطة سوبا شرق ومضمار الصحراء',pos: () => new THREE.Vector3(336, 1.72, 57), yaw: -Math.PI / 2, reqOmd: false },
-  bahri:       { name: 'الخرطوم بحري — كوبر',            pos: () => new THREE.Vector3(202, 1.72, -146), yaw: Math.PI, reqOmd: false },
-  sitteen:     { name: 'شارع الستين والمعمورة',           pos: () => new THREE.Vector3(184, 1.72, 232), yaw: 0, reqOmd: false },
-  safia:       { name: 'الصافية وكافوري — بحري',         pos: () => new THREE.Vector3(322, 1.72, -268), yaw: Math.PI, reqOmd: false },
-  omd:         { name: 'أم درمان الكبرى — الإستاد',       pos: () => new THREE.Vector3(-254, 1.72, -264), yaw: Math.PI / 2, reqOmd: true },
-  amarat:      { name: 'العمارات شارع 15 والصحافة',       pos: () => new THREE.Vector3(-120, 1.72, 292), yaw: 0, reqOmd: false },
-  kalakla:     { name: 'الكلاكلة اللفة وجنوب الخرطوم',    pos: () => new THREE.Vector3(0, 1.72, 372), yaw: 0, reqOmd: false },
-  mohandeseen: { name: 'المهندسين والفتيحاب وبرج الإذاعة',pos: () => new THREE.Vector3(-254, 1.72, -72), yaw: 0, reqOmd: true },
-  merrikh:     { name: 'أمبدة وإستاد المريخ (القلعة الحمراء)', pos: () => new THREE.Vector3(-436, 1.72, -236), yaw: Math.PI / 2, reqOmd: true },
-  halfaya:     { name: 'حلفاية الملوك وكبري الحلفايا',    pos: () => new THREE.Vector3(202, 1.72, -436), yaw: Math.PI / 2, reqOmd: false },
-  madani:      { name: 'الميناء البري — مدينة ود مدني (ولاية الجزيرة)', pos: () => new THREE.Vector3(490, 1.72, 1018), yaw: Math.PI, reqOmd: false, stateFastId: 'fp_wad_madani' },
-  sennar_dam:  { name: 'خزان سنار التاريخي (1925م)', pos: () => new THREE.Vector3(490, 1.72, 1812), yaw: Math.PI, reqOmd: false, stateFastId: 'fp_sennar_dam' },
-  singa:       { name: 'الميناء البري — مدينة سنجة (ولاية سنار)', pos: () => new THREE.Vector3(490, 1.72, 1994), yaw: Math.PI, reqOmd: false, stateFastId: 'fp_singa_port' },
-  shendi:      { name: 'استراحة وطلمبة شندي (نهر النيل)', pos: () => new THREE.Vector3(202, 1.72, -712), yaw: 0, reqOmd: false, stateFastId: 'fp_shendi_rest' },
-  bagrawiya:   { name: 'أهرامات البجراوية — مملكة مروي', pos: () => new THREE.Vector3(202, 1.72, -955), yaw: 0, reqOmd: false, stateFastId: 'fp_bagrawiya' },
-  atbara:      { name: 'الميناء البري — عطبرة (نهر النيل)', pos: () => new THREE.Vector3(202, 1.72, -1492), yaw: 0, reqOmd: false, stateFastId: 'fp_atbara_port' },
-  um_hassan:   { name: 'استراحة أم الحسن — شريان الشمال', pos: () => new THREE.Vector3(-254, 1.72, -772), yaw: 0, reqOmd: false, stateFastId: 'fp_um_hassan' },
-  barkal:      { name: 'جبل البركل وكريمة وخزان مروي', pos: () => new THREE.Vector3(-80, 1.72, -1195), yaw: Math.PI / 2, reqOmd: false, stateFastId: 'fp_jebel_barkal' },
-  dongola:     { name: 'الميناء البري — دنقلا (الولاية الشمالية)', pos: () => new THREE.Vector3(-254, 1.72, -1592), yaw: 0, reqOmd: false, stateFastId: 'fp_dongola_port' }
+  home:        { name: 'منزلك الآمن — حي النصر (شرق النيل)', pos: () => safeHouse.getSpawnPos(), yaw: 0, reqOmd: false },
+  nile:        { name: 'القصر الجمهوري — شارع النيل',         pos: () => new THREE.Vector3(-51, 1.72, -176), yaw: Math.PI / 2, reqOmd: false },
+  mugran:      { name: 'برج الفاتح والمقرن (ملتقى النيلين)',  pos: () => new THREE.Vector3(-355, 1.72, -218), yaw: -1.2, reqOmd: false },
+  downtown:    { name: 'السوق العربي — وسط الخرطوم',          pos: () => new THREE.Vector3(-118, 1.72, -74), yaw: 0, reqOmd: false },
+  airport:     { name: 'مطار الخرطوم الدولي — شارع إفريقيا',  pos: () => new THREE.Vector3(206, 1.72, 76), yaw: Math.PI / 2, reqOmd: false },
+  saha:        { name: 'الساحة الخضراء — شارع إفريقيا',       pos: () => new THREE.Vector3(255, 1.72, 345), yaw: 0, reqOmd: false },
+  landport:    { name: 'الميناء البري الخرطوم — الصحافة',     pos: () => new THREE.Vector3(107, 1.72, 632), yaw: 0, reqOmd: false },
+  sitteen:     { name: 'الرياض وعفراء مول — شارع الستين',     pos: () => new THREE.Vector3(509, 1.72, 435), yaw: 0, reqOmd: false },
+  tuti:        { name: 'جزيرة توتي — ملتقى النيلين',          pos: () => new THREE.Vector3(-395, 1.72, -356), yaw: 0, reqOmd: false },
+  bahri:       { name: 'الخرطوم بحري — شارع المعونة',         pos: () => new THREE.Vector3(-5, 1.72, -715), yaw: 0, reqOmd: false },
+  omd:         { name: 'أم درمان العتيقة وقبة المهدي',        pos: () => new THREE.Vector3(-622, 1.72, -716), yaw: Math.PI / 2, reqOmd: false },
+  merrikh:     { name: 'إستاد المريخ (القلعة الحمراء)',       pos: () => new THREE.Vector3(-732, 1.72, -610), yaw: Math.PI / 2, reqOmd: false },
+  hilal:       { name: 'إستاد الهلال (الجوهرة الزرقاء)',      pos: () => new THREE.Vector3(-768, 1.72, -772), yaw: Math.PI / 2, reqOmd: false },
+  hajyousif:   { name: 'شرق النيل — شارع الحاج يوسف',         pos: () => new THREE.Vector3(1018, 1.72, -295), yaw: 0, reqOmd: false },
+  jabra:       { name: 'حي جبرة — شارع جبرة العام',           pos: () => new THREE.Vector3(-290, 1.72, 850), yaw: 0, reqOmd: false },
+  kalakla:     { name: 'الكلاكلة — طريق جبل أولياء',          pos: () => new THREE.Vector3(-655, 1.72, 1565), yaw: 0, reqOmd: false },
+  soba:        { name: 'سوبا غرب — مدخل طريق ود مدني',        pos: () => new THREE.Vector3(1460, 1.72, 1270), yaw: 0, reqOmd: false },
+  halfaya:     { name: 'كبري الحلفايا — شمال بحري وكرري',     pos: () => new THREE.Vector3(-52, 1.72, -1258), yaw: Math.PI / 2, reqOmd: false }
 };
 function fastTravelTo(hubKey) {
   const hub = FAST_TRAVEL_HUBS[hubKey];
@@ -2330,17 +2395,17 @@ function fastTravelTo(hubKey) {
     showToast('أم درمان مغلقة حالياً — أكمل المهمة 6 لفتح الكباري!', '#facc15');
     return;
   }
-  if (vehicles.activeVehicle) exitActiveVehicle();
-  if (vehicles.gunnerVehicle) exitTruckBed();
-  if (hub.stateFastId && highwaysEngine) {
-    toggleMapModal(false);
-    highwaysEngine.teleportToFastPoint(hub.stateFastId);
-    audio.play('sleep_chime', { volume: 0.55 });
-    return;
+  const dest = hub.pos();
+  if (vehicles.activeVehicle) {
+    vehicles.activeVehicle.mesh.position.set(dest.x, 0, dest.z);
+    vehicles.activeVehicle.mesh.rotation.y = hub.yaw;
+    vehicles.activeVehicle.speed = 0;
   }
-  state.pos.copy(hub.pos());
+  if (vehicles.gunnerVehicle) exitTruckBed();
+  state.pos.copy(dest);
   state.yaw = hub.yaw;
   state.pitch = 0;
+  worldRefs.updateStreaming?.(dest, hwInfo.isWeakMobile, isTouch);
   toggleMapModal(false);
   audio.play('sleep_chime', { volume: 0.55 });
   showToast(`تم الانتقال السريع إلى «${hub.name}»`, '#86efac');
@@ -6062,7 +6127,7 @@ initWorldEntities();
 const mobPerf = new MobilePerformanceEngine(scene, hwInfo, { safeHouse, vehicles, skyDome, weaponRig, playerAvatar, monsters, coop, weather });
 mobPerf.bakeScene({ traffic, citizens, livingCity, cityDensity, downtown, interiors, completeExp, horrorAtmo, storyDrama, pickups, worldRefs, gtaAction, combatOverhaul, bossOverhaul, safeHouseDefense, activities, microDetails, mugranSector, souqSector });
 const clock = new THREE.Clock();
-const MENU_FOCUS_POS = new THREE.Vector3(234, 0, 10);
+const MENU_FOCUS_POS = new THREE.Vector3(-367, 0, -235);
 let fpsF = 0;
 let fpsT = performance.now();
 let lastHudUiTick = 0;
@@ -6352,7 +6417,7 @@ function animate(nowMs = performance.now()) {
   const introRunning = !!(phase === 'play' && openingIntro && openingIntro.active);
   const focusNow = introRunning ? camera.position : (vehicles.activeVehicle ? vehicles.activeVehicle.mesh.position : state.pos);
   skyDome.update(elapsed, (phase === 'menu' || introRunning) ? camera.position : focusNow, weather, camera.far);
-  updateWorldAmbience(worldRefs, elapsed, isNightNow, weather, scene);
+  updateRealKhartoumWorldV88(worldRefs, elapsed, phase === 'menu' ? MENU_FOCUS_POS : focusNow, isNightNow, weather, scene, { isWeakMobile: hwInfo.isWeakMobile, isMobile: isTouch });
   realism.update(elapsed, phase === 'menu' ? MENU_FOCUS_POS : focusNow, isNightNow);
   interiors.update(elapsed, phase === 'menu' ? MENU_FOCUS_POS : focusNow);
   completeExp.update(elapsed, phase === 'menu' ? MENU_FOCUS_POS : focusNow);
@@ -6709,9 +6774,9 @@ function animate(nowMs = performance.now()) {
     playerAvatar.root.visible = false;
     flashlight.intensity = 0;
     // Haunting Midnight Horror Camera slowly stalking down dark foggy Nile Street toward Burj Al-Fateh & the Blood Rift!
-    const ang = elapsed * 0.12;
-    camera.position.set(228 + Math.cos(ang) * 58, 19.5 + Math.sin(elapsed * 0.35) * 1.2, 8 + Math.sin(ang) * 58);
-    camera.lookAt(228, 5.5, 4);
+    const ang = elapsed * 0.10;
+    camera.position.set(-367 + Math.cos(ang) * 125, 48 + Math.sin(elapsed * 0.3) * 4, -235 + Math.sin(ang) * 125);
+    camera.lookAt(-340, 18, -235);
     // Subtle eerie crimson lightning flicker across the midnight sky
     const flicker = Math.sin(elapsed * 1.9) * Math.sin(elapsed * 7.3) * Math.sin(elapsed * 13.7);
     if (flicker > 0.88) {

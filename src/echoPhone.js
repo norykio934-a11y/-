@@ -561,7 +561,7 @@ export class EchoPhone {
           <button class="ep-app-btn featured" data-app="bankak"><span class="ico">💳</span>بنكك</button>
           <button class="ep-app-btn featured" data-app="rides"><span class="ico">🚘</span>الدلالة</button>
           <button class="ep-app-btn featured" data-app="busline"><span class="ico">🚌</span>المواصلات</button>
-          <button class="ep-app-btn featured" data-app="highways"><span class="ico">🛣️</span>الولايات</button>
+          <button class="ep-app-btn featured" data-app="highways"><span class="ico">🗺️</span>الخرطوم 1:8</button>
           <button class="ep-app-btn featured" data-app="roles"><span class="ico">🎭</span>أدوار RP</button>
           <button class="ep-app-btn featured" data-app="camera"><span class="ico">📷</span>كاميرا</button>
           <button class="ep-app-btn" data-app="messages"><span class="ico">💬</span>الرسائل (${this.messages.length})</button>
@@ -1033,13 +1033,13 @@ export class EchoPhone {
 
       this.screenEl.innerHTML = `
         <div class="ep-card" style="background:linear-gradient(135deg,#0c4a6e,#0f172a);border-color:#38bdf8;text-align:center;">
-          <div style="font-weight:900;color:#7dd3fc;font-size:12.5px;">🛣️ طرق السودان القومية والولايات</div>
-          <div style="font-size:10.5px;color:#fde047;margin-top:2px;">المفتوح حالياً: ${hw.openCount} / ${hw.totalStates} ولاية • ${hw.states.filter((s) => s.status === 'open').map((s) => s.capital).join(' + ')}</div>
+          <div style="font-weight:900;color:#7dd3fc;font-size:12.5px;">🗺️ ولاية الخرطوم الأصلية (مقياس 1:8)</div>
+          <div style="font-size:10.5px;color:#fde047;margin-top:2px;">المحليات السبع مفتوحة بالكامل • 9 كباري حقيقية و670 شارعاً</div>
         </div>
         ${activeBox}
         ${tripCards}
         <div class="ep-card" style="padding:7px 9px;">
-          <div style="font-weight:800;color:#fbbf24;font-size:11px;margin-bottom:5px;">⚡ الوصول السريع للولايات والطرق القومية</div>
+          <div style="font-weight:800;color:#fbbf24;font-size:11px;margin-bottom:5px;">⚡ الوصول السريع لمعالم وأحياء الخرطوم</div>
           ${fpCards}
         </div>
         <div class="ep-card" style="padding:7px 9px;">

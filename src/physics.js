@@ -81,6 +81,11 @@ export class PhysicsWorld {
 
     this.safeGateBox = { minX: 245.75, maxX: 246.65, minZ: 5.6, maxZ: 14.4 };
     this.dynamicZones = []; // V83: National Highways & 18 Sudanese States dynamic walkable/driveable zones
+    this.realKhartoumMode = false; // V88: Real Greater Khartoum 1:8 OpenStreetMap Physics
+    this.realBounds = null;
+    this.realRiverSegs = [];
+    this.realBridges = [];
+    this.realDistricts = [];
 
     this.shellGeo = new THREE.CylinderGeometry(0.009, 0.009, 0.034, 6);
     this.shellMat = new THREE.MeshStandardMaterial({ color: 0xeab308, metalness: 0.92, roughness: 0.22 });
@@ -90,6 +95,42 @@ export class PhysicsWorld {
     this.shockGeo = new THREE.SphereGeometry(1, 16, 12);
     this.sparkMats = new Map();
     this.lineMats = new Map();
+  }
+
+  enableRealKhartoumMode({ bounds, rivers = [], bridges = [], districts = [] } = {}) {
+    this.realKhartoumMode = true;
+    this.realBounds = bounds || { minX: -1420, maxX: 1680, minZ: -1470, maxZ: 1880 };
+    this.realRiverSegs = [];
+    for (let i = 0; i < rivers.length; i++) {
+      const rv = rivers[i];
+      const pts = rv.p || [];
+      const hw = (rv.w || 50) * 0.5;
+      for (let j = 0; j + 3 < pts.length; j += 2) {
+        this.realRiverSegs.push({ ax: pts[j], az: pts[j + 1], bx: pts[j + 2], bz: pts[j + 3], hw });
+      }
+    }
+    this.realBridges = bridges.map((b) => ({
+      x1: b.x1, z1: b.z1, x2: b.x2, z2: b.z2, hw: (b.w || 24) * 0.5 + 3.0
+    }));
+    this.realDistricts = districts || [];
+    this.mugranUnlocked = true;
+    this.bridgeUnlocked = true;
+    this.omdurmanUnlocked = true;
+  }
+
+  _isOnRealBridge(x, z) {
+    for (let i = 0; i < this.realBridges.length; i++) {
+      const br = this.realBridges[i];
+      const dx = br.x2 - br.x1;
+      const dz = br.z2 - br.z1;
+      const den = dx * dx + dz * dz;
+      const t = den > 1e-6 ? Math.max(0, Math.min(1, ((x - br.x1) * dx + (z - br.z1) * dz) / den)) : 0;
+      const cx = br.x1 + dx * t;
+      const cz = br.z1 + dz * t;
+      const dSq = (x - cx) * (x - cx) + (z - cz) * (z - cz);
+      if (dSq <= br.hw * br.hw) return true;
+    }
+    return false;
   }
 
   addDynamicZone(id, box, districtLabel = '') {
@@ -219,32 +260,63 @@ export class PhysicsWorld {
     let rx = x;
     let rz = z;
 
-    const activeZones = this._getActiveZones();
-    let insideAny = false;
-    let bestX = rx;
-    let bestZ = rz;
-    let bestDistSq = Infinity;
+    if (this.realKhartoumMode && this.realBounds) {
+      // V88: Real Greater Khartoum 1:8 landmass clamp + smooth Nile riverbank barrier (with 9 Bridge pass-throughs!)
+      rx = Math.max(this.realBounds.minX + radius + 8, Math.min(this.realBounds.maxX - radius - 8, rx));
+      rz = Math.max(this.realBounds.minZ + radius + 8, Math.min(this.realBounds.maxZ - radius - 8, rz));
+      if (!this._isOnRealBridge(rx, rz)) {
+        for (let i = 0; i < this.realRiverSegs.length; i++) {
+          const s = this.realRiverSegs[i];
+          const dx = s.bx - s.ax;
+          const dz = s.bz - s.az;
+          const den = dx * dx + dz * dz;
+          const t = den > 1e-6 ? Math.max(0, Math.min(1, ((rx - s.ax) * dx + (rz - s.az) * dz) / den)) : 0;
+          const cx = s.ax + dx * t;
+          const cz = s.az + dz * t;
+          const vx = rx - cx;
+          const vz = rz - cz;
+          const minR = s.hw + radius;
+          const dSq = vx * vx + vz * vz;
+          if (dSq < minR * minR) {
+            const dist = Math.sqrt(dSq);
+            if (dist > 1e-4) {
+              const push = minR - dist;
+              rx += (vx / dist) * push;
+              rz += (vz / dist) * push;
+            } else {
+              rx += minR;
+            }
+          }
+        }
+      }
+    } else {
+      const activeZones = this._getActiveZones();
+      let insideAny = false;
+      let bestX = rx;
+      let bestZ = rz;
+      let bestDistSq = Infinity;
 
-    for (let i = 0; i < activeZones.length; i++) {
-      const zn = activeZones[i];
-      const cx = Math.max(zn.minX + radius, Math.min(zn.maxX - radius, rx));
-      const cz = Math.max(zn.minZ + radius, Math.min(zn.maxZ - radius, rz));
-      const dx = rx - cx;
-      const dz = rz - cz;
-      const dSq = dx * dx + dz * dz;
-      if (dSq <= 1e-6) {
-        insideAny = true;
-        break;
+      for (let i = 0; i < activeZones.length; i++) {
+        const zn = activeZones[i];
+        const cx = Math.max(zn.minX + radius, Math.min(zn.maxX - radius, rx));
+        const cz = Math.max(zn.minZ + radius, Math.min(zn.maxZ - radius, rz));
+        const dx = rx - cx;
+        const dz = rz - cz;
+        const dSq = dx * dx + dz * dz;
+        if (dSq <= 1e-6) {
+          insideAny = true;
+          break;
+        }
+        if (dSq < bestDistSq) {
+          bestDistSq = dSq;
+          bestX = cx;
+          bestZ = cz;
+        }
       }
-      if (dSq < bestDistSq) {
-        bestDistSq = dSq;
-        bestX = cx;
-        bestZ = cz;
+      if (!insideAny) {
+        rx = bestX;
+        rz = bestZ;
       }
-    }
-    if (!insideAny) {
-      rx = bestX;
-      rz = bestZ;
     }
 
     if (!ignoreObstacles) {
@@ -355,6 +427,19 @@ export class PhysicsWorld {
   }
 
   getDistrictName(x, z) {
+    // V88: Real Greater Khartoum 1:8 nearest district / landmark lookup
+    if (this.realKhartoumMode && this.realDistricts.length > 0) {
+      let bestName = 'ولاية الخرطوم';
+      let bestD2 = Infinity;
+      for (let i = 0; i < this.realDistricts.length; i++) {
+        const d = this.realDistricts[i];
+        const dx = x - d.x;
+        const dz = z - d.z;
+        const d2 = dx * dx + dz * dz;
+        if (d2 < bestD2) { bestD2 = d2; bestName = d.n; }
+      }
+      return bestName;
+    }
     // V83: Check dynamic state/highway zones first (Al-Jazirah, Wad Madani, and future states #2..#18!)
     for (let i = this.dynamicZones.length - 1; i >= 0; i--) {
       const dz = this.dynamicZones[i];

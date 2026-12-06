@@ -1,168 +1,125 @@
-// V59 Clean Greater Khartoum Tactical Map, Real Road-Network GPS Pathfinding & Rotating Radar Minimap
+// V88 Real Greater Khartoum 1:8 Tactical Map, Real OSM Road-Network GPS Pathfinding & Rotating Radar Minimap
+import { KHARTOUM_REAL_DATA_V88 } from './khartoumRealDataV88.js';
 
-export const MAP_BOUNDS = { minX: -410, spanX: 860, minZ: -410, spanZ: 760 };
+const D = KHARTOUM_REAL_DATA_V88;
+const WORLD_CLAMP = {
+  minX: D.bounds.minX - 60,
+  maxX: D.bounds.maxX + 60,
+  minZ: D.bounds.minZ - 60,
+  maxZ: D.bounds.maxZ + 60
+};
 
-const ROAD_NODES = [
-  { id: 'nasr_home',   x: 242,  z: 10   },
-  { id: 'nasr_105',    x: 228,  z: 9    },
-  { id: 'souq6',       x: 228,  z: -76  },
-  { id: 'souq6_n',     x: 228,  z: -112 },
-  { id: 'umdom',       x: 228,  z: 86   },
-  { id: 'nasr_soba',   x: 228,  z: 57   },
-  { id: 'soba_plant',  x: 369,  z: 57   },
-  { id: 'fayhaa',      x: 164,  z: 9    },
-  { id: 'mansh_mid',   x: 100,  z: 9    },
-  { id: 'nile_mansh',  x: 0,    z: 9    },
-  { id: 'nile_uni',    x: 0,    z: 61   },
-  { id: 'uni_in',      x: 36,   z: 61   },
-  { id: 'nile_souq',   x: 0,    z: -86  },
-  { id: 'souq_in',     x: 34,   z: -86  },
-  { id: 'nile_tuti',   x: 0,    z: -150 },
-  { id: 'nile_museum', x: 0,    z: -170 },
-  { id: 'museum_in',   x: 34,   z: -170 },
-  { id: 'nile_mugran', x: 0,    z: -219, req: 'mugran' },
-  { id: 'mugran',      x: -20,  z: -222, req: 'mugran' },
-  { id: 'africa_air',  x: 0,    z: 206  },
-  { id: 'airport_twr', x: 120,  z: 174  },
-  { id: 'riyadh',      x: -58,  z: 180  },
-  { id: 'saha',        x: 0,    z: 284  },
-  { id: 'bahri_s',     x: 202,  z: -112 },
-  { id: 'bahri_core',  x: 202,  z: -190 },
-  { id: 'bahri_mak',   x: 202,  z: -219 },
-  { id: 'bahri_shamb', x: 202,  z: -339 },
-  { id: 'tuti',        x: -134, z: -150, req: 'bridge' },
-  { id: 'omd_old',     x: -254, z: -150, req: 'omd' },
-  { id: 'omd_stad_e',  x: -254, z: -292, req: 'omd' },
-  { id: 'omd_stad',    x: -308, z: -292, req: 'omd' },
-  { id: 'omd_shamb',   x: -254, z: -339, req: 'omd' }
-];
+export const MAP_BOUNDS = {
+  minX: WORLD_CLAMP.minX,
+  spanX: WORLD_CLAMP.maxX - WORLD_CLAMP.minX,
+  minZ: WORLD_CLAMP.minZ,
+  spanZ: WORLD_CLAMP.maxZ - WORLD_CLAMP.minZ
+};
 
-const ROAD_EDGES = [
-  ['nasr_home', 'nasr_105'],
-  ['nasr_105', 'souq6'], ['souq6', 'souq6_n'], ['souq6_n', 'bahri_s'],
-  ['nasr_105', 'nasr_soba'], ['nasr_soba', 'umdom'], ['nasr_soba', 'soba_plant'],
-  ['nasr_105', 'fayhaa'], ['fayhaa', 'mansh_mid'], ['mansh_mid', 'nile_mansh'],
-  ['nile_mansh', 'nile_uni'], ['nile_uni', 'uni_in'],
-  ['nile_mansh', 'nile_souq'], ['nile_souq', 'souq_in'],
-  ['nile_souq', 'nile_tuti'], ['nile_tuti', 'nile_museum'], ['nile_museum', 'museum_in'],
-  ['nile_museum', 'nile_mugran', 'mugran'], ['nile_mugran', 'mugran', 'mugran'],
-  ['nile_uni', 'africa_air'], ['africa_air', 'airport_twr'], ['africa_air', 'riyadh'], ['africa_air', 'saha'],
-  ['bahri_s', 'bahri_core'], ['bahri_core', 'bahri_mak'], ['bahri_mak', 'bahri_shamb'],
-  ['bahri_mak', 'nile_mugran', 'mugran'],
-  ['nile_tuti', 'tuti', 'bridge'],
-  ['tuti', 'omd_old', 'omd'],
-  ['omd_old', 'omd_stad_e', 'omd'], ['omd_stad_e', 'omd_stad', 'omd'],
-  ['omd_stad_e', 'omd_shamb', 'omd'], ['omd_shamb', 'bahri_shamb', 'omd']
-];
+// Build fast adjacency list on the 673-node, 771-edge 100%-connected Real Khartoum OSM GPS graph!
+const GPS_COUNT = Math.floor(D.gpsNodes.length / 2);
+const ADJ = Array.from({ length: GPS_COUNT }, () => []);
+for (let i = 0; i + 1 < D.gpsEdges.length; i += 2) {
+  const a = D.gpsEdges[i];
+  const b = D.gpsEdges[i + 1];
+  const w = Math.hypot(D.gpsNodes[a * 2] - D.gpsNodes[b * 2], D.gpsNodes[a * 2 + 1] - D.gpsNodes[b * 2 + 1]);
+  ADJ[a].push({ to: b, w });
+  ADJ[b].push({ to: a, w });
+}
 
-const NODE_MAP = new Map(ROAD_NODES.map((n) => [n.id, n]));
-const ADJ = new Map();
-const EXTRA_LANDS = [];
+// Keep export compatibility for highways modules
 const EXTRA_LABELS = [];
-const WORLD_CLAMP = { minX: -410, maxX: 450, minZ: -410, maxZ: 350 };
-
-function linkRoadEdge(a, b, req) {
-  const na = NODE_MAP.get(a);
-  const nb = NODE_MAP.get(b);
-  if (!na || !nb) return;
-  const w = Math.hypot(na.x - nb.x, na.z - nb.z);
-  if (!ADJ.has(a)) ADJ.set(a, []);
-  if (!ADJ.has(b)) ADJ.set(b, []);
-  ADJ.get(a).push({ to: b, w, req: req || null });
-  ADJ.get(b).push({ to: a, w, req: req || null });
-}
-
-ROAD_NODES.forEach((n) => ADJ.set(n.id, []));
-ROAD_EDGES.forEach(([a, b, req]) => linkRoadEdge(a, b, req));
-
-export function registerHighwayMapData({ nodes = [], edges = [], lands = [], labels = [], bounds = null } = {}) {
-  for (const n of nodes) {
-    if (!n || !n.id || NODE_MAP.has(n.id)) continue;
-    ROAD_NODES.push(n);
-    NODE_MAP.set(n.id, n);
-    ADJ.set(n.id, []);
-  }
-  for (const e of edges) {
-    if (!Array.isArray(e) || e.length < 2) continue;
-    ROAD_EDGES.push(e);
-    linkRoadEdge(e[0], e[1], e[2]);
-  }
-  for (const l of lands) EXTRA_LANDS.push(l);
+export function registerHighwayMapData({ labels = [] } = {}) {
   for (const lb of labels) EXTRA_LABELS.push(lb);
-  if (bounds) {
-    if (typeof bounds.minX === 'number') WORLD_CLAMP.minX = Math.min(WORLD_CLAMP.minX, bounds.minX);
-    if (typeof bounds.maxX === 'number') WORLD_CLAMP.maxX = Math.max(WORLD_CLAMP.maxX, bounds.maxX);
-    if (typeof bounds.minZ === 'number') WORLD_CLAMP.minZ = Math.min(WORLD_CLAMP.minZ, bounds.minZ);
-    if (typeof bounds.maxZ === 'number') WORLD_CLAMP.maxZ = Math.max(WORLD_CLAMP.maxZ, bounds.maxZ);
-    MAP_BOUNDS.minX = WORLD_CLAMP.minX;
-    MAP_BOUNDS.spanX = WORLD_CLAMP.maxX - WORLD_CLAMP.minX;
-    MAP_BOUNDS.minZ = WORLD_CLAMP.minZ;
-    MAP_BOUNDS.spanZ = WORLD_CLAMP.maxZ - WORLD_CLAMP.minZ;
-  }
 }
 
-function isUnlocked(req, physics) {
-  if (!req || !physics) return true;
-  if (req === 'mugran') return !!physics.mugranUnlocked;
-  if (req === 'bridge') return !!physics.bridgeUnlocked;
-  if (req === 'omd') return !!physics.omdurmanUnlocked;
-  return true;
-}
-
-function nearestNode(x, z, physics) {
-  let best = ROAD_NODES[0];
+function nearestGpsIdx(x, z) {
+  let best = 0;
   let bestD = Infinity;
-  for (const n of ROAD_NODES) {
-    if (!isUnlocked(n.req, physics)) continue;
-    const d = Math.hypot(n.x - x, n.z - z);
-    if (d < bestD) { bestD = d; best = n; }
+  const arr = D.gpsNodes;
+  for (let i = 0; i < GPS_COUNT; i++) {
+    const dx = arr[i * 2] - x;
+    const dz = arr[i * 2 + 1] - z;
+    const d = dx * dx + dz * dz;
+    if (d < bestD) { bestD = d; best = i; }
   }
   return best;
 }
 
-export function computeGpsRoute(startPos, endPos, physics) {
+export function computeGpsRoute(startPos, endPos) {
   if (!startPos || !endPos) return { points: [], distance: 0 };
-  const direct = Math.hypot(endPos.x - startPos.x, endPos.z - startPos.z);
-  if (direct < 26) {
-    return { points: [{ x: startPos.x, z: startPos.z }, { x: endPos.x, z: endPos.z }], distance: Math.round(direct) };
-  }
-  const sNode = nearestNode(startPos.x, startPos.z, physics);
-  const eNode = nearestNode(endPos.x, endPos.z, physics);
+  const sIdx = nearestGpsIdx(startPos.x, startPos.z);
+  const eIdx = nearestGpsIdx(endPos.x, endPos.z);
 
-  const dist = new Map();
-  const prev = new Map();
-  const visited = new Set();
-  ROAD_NODES.forEach((n) => dist.set(n.id, Infinity));
-  dist.set(sNode.id, 0);
+  const dist = new Float64Array(GPS_COUNT).fill(Infinity);
+  const prev = new Int32Array(GPS_COUNT).fill(-1);
+  const vis = new Uint8Array(GPS_COUNT);
+  dist[sIdx] = 0;
 
-  while (visited.size < ROAD_NODES.length) {
-    let cur = null;
-    let curD = Infinity;
-    for (const [id, d] of dist) {
-      if (!visited.has(id) && d < curD) { curD = d; cur = id; }
+  // Compact binary min-heap for instant <1ms routing on mobile!
+  const heapN = [sIdx];
+  const heapD = [0];
+  const push = (n, d) => {
+    let i = heapN.length;
+    heapN.push(n); heapD.push(d);
+    while (i > 0) {
+      const p = (i - 1) >> 1;
+      if (heapD[p] <= d) break;
+      heapN[i] = heapN[p]; heapD[i] = heapD[p];
+      i = p;
     }
-    if (!cur || cur === eNode.id) break;
-    visited.add(cur);
-    for (const edge of ADJ.get(cur) || []) {
-      if (!isUnlocked(edge.req, physics)) continue;
-      const nd = curD + edge.w;
-      if (nd < dist.get(edge.to)) {
-        dist.set(edge.to, nd);
-        prev.set(edge.to, cur);
+    heapN[i] = n; heapD[i] = d;
+  };
+  const pop = () => {
+    const top = heapN[0];
+    const lastN = heapN.pop();
+    const lastD = heapD.pop();
+    if (heapN.length > 0) {
+      let i = 0;
+      const len = heapN.length;
+      while (true) {
+        let l = (i << 1) + 1;
+        if (l >= len) break;
+        let r = l + 1;
+        let s = (r < len && heapD[r] < heapD[l]) ? r : l;
+        if (lastD <= heapD[s]) break;
+        heapN[i] = heapN[s]; heapD[i] = heapD[s];
+        i = s;
+      }
+      heapN[i] = lastN; heapD[i] = lastD;
+    }
+    return top;
+  };
+
+  while (heapN.length > 0) {
+    const u = pop();
+    if (vis[u]) continue;
+    vis[u] = 1;
+    if (u === eIdx) break;
+    const edges = ADJ[u];
+    for (let i = 0; i < edges.length; i++) {
+      const e = edges[i];
+      const nd = dist[u] + e.w;
+      if (nd < dist[e.to]) {
+        dist[e.to] = nd;
+        prev[e.to] = u;
+        push(e.to, nd);
       }
     }
   }
 
   const pts = [{ x: startPos.x, z: startPos.z }];
-  const chain = [];
-  let k = eNode.id;
-  while (k) {
-    const nd = NODE_MAP.get(k);
-    if (nd) chain.push({ x: nd.x, z: nd.z });
-    k = prev.get(k);
+  if (dist[eIdx] < Infinity) {
+    const chain = [];
+    let cur = eIdx;
+    while (cur !== -1) {
+      chain.push({ x: D.gpsNodes[cur * 2], z: D.gpsNodes[cur * 2 + 1] });
+      cur = prev[cur];
+    }
+    chain.reverse();
+    pts.push(...chain);
   }
-  chain.reverse();
-  pts.push(...chain, { x: endPos.x, z: endPos.z });
+  pts.push({ x: endPos.x, z: endPos.z });
 
   let totalLen = 0;
   for (let i = 1; i < pts.length; i++) {
@@ -172,9 +129,9 @@ export function computeGpsRoute(startPos, endPos, physics) {
 }
 
 function getViewRect(view) {
-  const zoom = view ? Math.max(0.75, Math.min(3.5, view.zoom || 1)) : 1;
-  const cx = view && typeof view.camX === 'number' ? view.camX : 20;
-  const cz = view && typeof view.camZ === 'number' ? view.camZ : -25;
+  const zoom = view ? Math.max(0.85, Math.min(5.0, view.zoom || 1)) : 1;
+  const cx = view && typeof view.camX === 'number' ? view.camX : 120;
+  const cz = view && typeof view.camZ === 'number' ? view.camZ : 160;
   const spanX = MAP_BOUNDS.spanX / zoom;
   const spanZ = MAP_BOUNDS.spanZ / zoom;
   return { minX: cx - spanX * 0.5, spanX, minZ: cz - spanZ * 0.5, spanZ, zoom };
@@ -186,8 +143,8 @@ export function mapCanvasPointToWorld(canvas, clientX, clientY, view = null) {
   const ny = Math.max(0, Math.min(1, (clientY - rect.top) / Math.max(1, rect.height)));
   const vr = getViewRect(view);
   return {
-    x: Math.max(WORLD_CLAMP.minX + 10, Math.min(WORLD_CLAMP.maxX - 10, vr.minX + nx * vr.spanX)),
-    z: Math.max(WORLD_CLAMP.minZ + 10, Math.min(WORLD_CLAMP.maxZ - 10, vr.minZ + ny * vr.spanZ))
+    x: Math.max(WORLD_CLAMP.minX + 15, Math.min(WORLD_CLAMP.maxX - 15, vr.minX + nx * vr.spanX)),
+    z: Math.max(WORLD_CLAMP.minZ + 15, Math.min(WORLD_CLAMP.maxZ - 15, vr.minZ + ny * vr.spanZ))
   };
 }
 
@@ -200,9 +157,9 @@ export function drawFullCityMap(canvas, {
   gpsRoute = null,
   vehicles = [],
   monsters = [],
-  safeHousePos = { x: 253, z: 10 },
+  safeHousePos = { x: D.safeHouse.x, z: D.safeHouse.z },
   view = null,
-  cursorPos = null
+  cursorWorld = null
 } = {}) {
   if (!canvas) return;
   const ctx = canvas.getContext('2d');
@@ -213,90 +170,134 @@ export function drawFullCityMap(canvas, {
   const toX = (wx) => ((wx - vr.minX) / vr.spanX) * W;
   const toY = (wz) => ((wz - vr.minZ) / vr.spanZ) * H;
   const scX = W / vr.spanX;
-  const scY = H / vr.spanZ;
 
-  // Real Nile Water Background
-  ctx.fillStyle = '#0c2340';
+  // 1. Dark Tactical Landmass Base
+  ctx.fillStyle = '#111827';
   ctx.fillRect(0, 0, W, H);
 
-  // Landmasses
-  const land = (x, z, w, d) => {
-    ctx.fillStyle = '#1e293b';
-    ctx.fillRect(toX(x - w * 0.5), toY(z - d * 0.5), w * scX, d * scY);
-  };
-  land(205, 8, 150, 265);
-  land(368, 46, 146, 195);
-  land(202, -250, 152, 296);
-  land(25, -55, 82, 315);
-  land(-20, -231, 74, 76);
-  land(20, 218, 296, 236);
-  land(-134, -150, 62, 72);
-  land(-254, -150, 66, 76);
-  land(-310, -286, 178, 224);
-  for (const l of EXTRA_LANDS) {
-    ctx.fillStyle = l.color || '#1b3b2c';
-    ctx.fillRect(toX(l.x - l.w * 0.5), toY(l.z - l.d * 0.5), l.w * scX, l.d * scY);
+  // Subtle Grid
+  ctx.strokeStyle = 'rgba(148, 163, 184, 0.06)';
+  ctx.lineWidth = 1;
+  for (let gx = -1200; gx <= 1600; gx += 400) {
+    const sx = toX(gx);
+    ctx.beginPath(); ctx.moveTo(sx, 0); ctx.lineTo(sx, H); ctx.stroke();
+  }
+  for (let gz = -1200; gz <= 1600; gz += 400) {
+    const sy = toY(gz);
+    ctx.beginPath(); ctx.moveTo(0, sy); ctx.lineTo(W, sy); ctx.stroke();
   }
 
-  // Draw Roads & National Highways
-  ctx.strokeStyle = '#64748b';
+  // 2. Real Curved Blue Nile, White Nile & Main Nile!
   ctx.lineCap = 'round';
-  for (const [a, b] of ROAD_EDGES) {
-    const na = NODE_MAP.get(a), nb = NODE_MAP.get(b);
-    if (!na || !nb) continue;
-    ctx.lineWidth = Math.max(3, 12 * scX);
-    ctx.beginPath(); ctx.moveTo(toX(na.x), toY(na.z)); ctx.lineTo(toX(nb.x), toY(nb.z)); ctx.stroke();
-  }
-
-  // Labels
-  const lbl = (x, z, text, col = '#e2e8f0') => {
-    ctx.fillStyle = col;
-    ctx.font = 'bold 10.5px Cairo, sans-serif';
-    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillText(text, toX(x), toY(z));
-  };
-  lbl(242, 10, '🏠 حي النصر م26', '#4ade80');
-  lbl(228, -76, 'سوق ستة', '#fdba74');
-  lbl(228, 92, 'أم دوم / بشائر', '#fca5a5');
-  lbl(369, 30, '⚡ كهرباء سوبا', '#38bdf8');
-  lbl(202, -190, 'بحري كوبر', '#fde047');
-  lbl(34, 61, 'جامعة الخرطوم', '#93c5fd');
-  lbl(34, -86, 'السوق العربي', '#e2e8f0');
-  lbl(34, -170, 'المتحف القومي', '#e2e8f0');
-  lbl(-28, -242, 'برج الفاتح • المقرن', '#facc15');
-  lbl(112, 192, '✈ مطار الخرطوم', '#7dd3fc');
-  lbl(0, 284, 'الساحة الخضراء', '#86efac');
-  lbl(-134, -150, 'توتي', '#86efac');
-  lbl(-254, -150, 'أم درمان القديمة', '#fdba74');
-  lbl(-308, -292, 'إستاد أم درمان', '#f87171');
-  for (const lb of EXTRA_LABELS) {
-    lbl(lb.x, lb.z, lb.text, lb.col || '#86efac');
-  }
-
-  if (gpsRoute && gpsRoute.points && gpsRoute.points.length >= 2) {
-    ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 3.5;
+  ctx.lineJoin = 'round';
+  for (let i = 0; i < D.rivers.length; i++) {
+    const rv = D.rivers[i];
+    const p = rv.p;
+    if (p.length < 4) continue;
+    ctx.strokeStyle = '#0e4d82';
+    ctx.lineWidth = Math.max(4, rv.w * scX * 1.12);
     ctx.beginPath();
-    gpsRoute.points.forEach((p, i) => { if (i === 0) ctx.moveTo(toX(p.x), toY(p.z)); else ctx.lineTo(toX(p.x), toY(p.z)); });
+    ctx.moveTo(toX(p[0]), toY(p[1]));
+    for (let j = 2; j + 1 < p.length; j += 2) ctx.lineTo(toX(p[j]), toY(p[j + 1]));
+    ctx.stroke();
+
+    ctx.strokeStyle = '#1d7ec4';
+    ctx.lineWidth = Math.max(2.5, rv.w * scX * 0.78);
     ctx.stroke();
   }
 
-  for (const v of vehicles) {
+  // 3. Real Tuti Island Green Polygon!
+  if (D.tuti && D.tuti.length >= 6) {
+    ctx.fillStyle = '#1d4d2c';
+    ctx.beginPath();
+    ctx.moveTo(toX(D.tuti[0]), toY(D.tuti[1]));
+    for (let i = 2; i + 1 < D.tuti.length; i += 2) ctx.lineTo(toX(D.tuti[i]), toY(D.tuti[i + 1]));
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  // 4. All 670 Real Khartoum Roads (by Hierarchy!)
+  const roadCols = { 1: '#475569', 2: '#ca8a04', 3: '#ea580c' };
+  for (let pass = 1; pass <= 3; pass++) {
+    ctx.strokeStyle = roadCols[pass];
+    ctx.lineWidth = Math.max(pass === 3 ? 2.1 : (pass === 2 ? 1.4 : 0.9), (pass === 3 ? 11 : pass === 2 ? 8 : 5) * scX);
+    ctx.beginPath();
+    for (let i = 0; i < D.roads.length; i++) {
+      const [tier, , pts] = D.roads[i];
+      if (tier !== pass || pts.length < 4) continue;
+      ctx.moveTo(toX(pts[0]), toY(pts[1]));
+      for (let j = 2; j + 1 < pts.length; j += 2) ctx.lineTo(toX(pts[j]), toY(pts[j + 1]));
+    }
+    ctx.stroke();
+  }
+
+  // 5. All 9 Real Khartoum Bridges Highlighted in Cyan!
+  ctx.strokeStyle = '#38bdf8';
+  ctx.lineWidth = Math.max(2.6, 14 * scX);
+  ctx.beginPath();
+  for (let i = 0; i < D.bridges.length; i++) {
+    const b = D.bridges[i];
+    ctx.moveTo(toX(b.x1), toY(b.z1));
+    ctx.lineTo(toX(b.x2), toY(b.z2));
+  }
+  ctx.stroke();
+
+  // 6. Active GPS Route Line (Real Street-by-Street Path!)
+  if (gpsRoute && gpsRoute.points && gpsRoute.points.length >= 2) {
+    ctx.strokeStyle = '#e879f9';
+    ctx.lineWidth = 3.8;
+    ctx.beginPath();
+    for (let i = 0; i < gpsRoute.points.length; i++) {
+      const sx = toX(gpsRoute.points[i].x);
+      const sy = toY(gpsRoute.points[i].z);
+      if (i === 0) ctx.moveTo(sx, sy); else ctx.lineTo(sx, sy);
+    }
+    ctx.stroke();
+  }
+
+  // 7. Landmark & Real District Labels
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  const showDetail = vr.zoom >= 1.5;
+  for (let i = 0; i < D.landmarks.length; i++) {
+    const lm = D.landmarks[i];
+    if (!showDetail && !['home', 'palace', 'mugran', 'airport', 'omd', 'bahri', 'tuti', 'kalakla', 'soba', 'hajyousif', 'saha'].includes(lm.id)) continue;
+    const sx = toX(lm.x), sy = toY(lm.z);
+    if (sx < -40 || sx > W + 40 || sy < -20 || sy > H + 20) continue;
+    ctx.font = 'bold 10.5px Cairo, sans-serif';
+    ctx.fillStyle = 'rgba(5, 8, 15, 0.72)';
+    const tw = ctx.measureText(lm.short).width + 8;
+    ctx.fillRect(sx - tw * 0.5, sy - 8, tw, 15);
+    ctx.fillStyle = lm.id === 'home' ? '#4ade80' : '#fef08a';
+    ctx.fillText(lm.short, sx, sy);
+  }
+  for (let i = 0; i < EXTRA_LABELS.length; i++) {
+    const lb = EXTRA_LABELS[i];
+    ctx.font = 'bold 10px Cairo, sans-serif';
+    ctx.fillStyle = lb.col || '#86efac';
+    ctx.fillText(lb.text, toX(lb.x), toY(lb.z));
+  }
+
+  // 8. Dynamic Icons (Vehicles, Monsters, Waypoints, Player)
+  for (let i = 0; i < vehicles.length; i++) {
+    const v = vehicles[i];
     if (!v?.mesh) continue;
     ctx.fillStyle = v.kind === 'bus' ? '#38bdf8' : '#facc15';
-    ctx.beginPath(); ctx.arc(toX(v.mesh.position.x), toY(v.mesh.position.z), 3.2, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(toX(v.mesh.position.x), toY(v.mesh.position.z), 3.0, 0, Math.PI * 2); ctx.fill();
   }
-  for (const m of monsters) {
+  for (let i = 0; i < monsters.length; i++) {
+    const m = monsters[i];
     if (!m || m.dead || !m.mesh) continue;
     ctx.fillStyle = '#ef4444';
-    ctx.beginPath(); ctx.arc(toX(m.mesh.position.x), toY(m.mesh.position.z), 2.8, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(toX(m.mesh.position.x), toY(m.mesh.position.z), 2.5, 0, Math.PI * 2); ctx.fill();
   }
   if (customWaypoint) {
-    ctx.strokeStyle = '#e879f9'; ctx.lineWidth = 2.5;
-    ctx.beginPath(); ctx.arc(toX(customWaypoint.x), toY(customWaypoint.z), 7, 0, Math.PI * 2); ctx.stroke();
+    ctx.strokeStyle = '#e879f9'; ctx.lineWidth = 2.6;
+    ctx.beginPath(); ctx.arc(toX(customWaypoint.x), toY(customWaypoint.z), 7.5, 0, Math.PI * 2); ctx.stroke();
   }
   if (objectivePos) {
-    ctx.strokeStyle = '#facc15'; ctx.lineWidth = 2.5;
-    ctx.beginPath(); ctx.arc(toX(objectivePos.x), toY(objectivePos.z), 8, 0, Math.PI * 2); ctx.stroke();
+    ctx.strokeStyle = '#facc15'; ctx.lineWidth = 2.6;
+    ctx.beginPath(); ctx.arc(toX(objectivePos.x), toY(objectivePos.z), 8.5, 0, Math.PI * 2); ctx.stroke();
   }
   if (friendPos) {
     ctx.fillStyle = '#38bdf8';
@@ -311,10 +312,10 @@ export function drawFullCityMap(canvas, {
     ctx.fill(); ctx.stroke();
     ctx.restore();
   }
-  if (cursorPos) {
-    const kx = toX(cursorPos.x), ky = toY(cursorPos.z);
-    ctx.strokeStyle = '#fde047'; ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.moveTo(kx - 12, ky); ctx.lineTo(kx + 12, ky); ctx.moveTo(kx, ky - 12); ctx.lineTo(kx, ky + 12); ctx.stroke();
+  if (cursorWorld) {
+    const kx = toX(cursorWorld.x), ky = toY(cursorWorld.z);
+    ctx.strokeStyle = '#fde047'; ctx.lineWidth = 1.8;
+    ctx.beginPath(); ctx.moveTo(kx - 11, ky); ctx.lineTo(kx + 11, ky); ctx.moveTo(kx, ky - 11); ctx.lineTo(kx, ky + 11); ctx.stroke();
   }
 }
 
@@ -327,17 +328,18 @@ export function drawGtaMinimap(canvas, {
   gpsRoute = null,
   vehicles = [],
   monsters = [],
-  safeHousePos = { x: 253, z: 10 }
+  safeHousePos = { x: D.safeHouse.x, z: D.safeHouse.z }
 } = {}) {
   if (!canvas || !playerPos) return;
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
   const W = canvas.width, H = canvas.height;
   const cx = W * 0.5, cy = H * 0.5;
-  const scale = 0.55;
+  const scale = 0.28; // crisp ~340m tactical radar radius around the player!
+  const cullR = 520;
 
   ctx.clearRect(0, 0, W, H);
-  ctx.fillStyle = '#0c2340';
+  ctx.fillStyle = '#111827';
   ctx.fillRect(0, 0, W, H);
 
   const cos = Math.cos(playerYaw), sin = Math.sin(playerYaw);
@@ -346,22 +348,61 @@ export function drawGtaMinimap(canvas, {
     return { x: cx + (dx * cos - dz * sin) * scale, y: cy + (dx * sin + dz * cos) * scale };
   };
 
-  ctx.strokeStyle = '#64748b'; ctx.lineCap = 'round';
-  for (const [a, b] of ROAD_EDGES) {
-    const na = NODE_MAP.get(a), nb = NODE_MAP.get(b);
-    if (!na || !nb) continue;
-    const p1 = toMini(na.x, na.z), p2 = toMini(nb.x, nb.z);
-    ctx.lineWidth = Math.max(3, 12 * scale);
-    ctx.beginPath(); ctx.moveTo(p1.x, p1.y); ctx.lineTo(p2.x, p2.y); ctx.stroke();
+  // Real Nile Channels on Radar
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  for (let i = 0; i < D.rivers.length; i++) {
+    const rv = D.rivers[i];
+    const p = rv.p;
+    ctx.strokeStyle = '#1565a0';
+    ctx.lineWidth = Math.max(4, rv.w * scale);
+    ctx.beginPath();
+    for (let j = 0; j + 1 < p.length; j += 2) {
+      const m = toMini(p[j], p[j + 1]);
+      if (j === 0) ctx.moveTo(m.x, m.y); else ctx.lineTo(m.x, m.y);
+    }
+    ctx.stroke();
   }
 
+  // Real Khartoum Roads Near Player
+  ctx.strokeStyle = '#64748b';
+  ctx.lineWidth = 3.2;
+  ctx.beginPath();
+  for (let i = 0; i < D.roads.length; i++) {
+    const [, , pts] = D.roads[i];
+    if (pts.length < 4) continue;
+    // Fast bbox cull
+    if (Math.abs(pts[0] - playerPos.x) > cullR && Math.abs(pts[pts.length - 2] - playerPos.x) > cullR) continue;
+    if (Math.abs(pts[1] - playerPos.z) > cullR && Math.abs(pts[pts.length - 1] - playerPos.z) > cullR) continue;
+    const m0 = toMini(pts[0], pts[1]);
+    ctx.moveTo(m0.x, m0.y);
+    for (let j = 2; j + 1 < pts.length; j += 2) {
+      const mj = toMini(pts[j], pts[j + 1]);
+      ctx.lineTo(mj.x, mj.y);
+    }
+  }
+  ctx.stroke();
+
+  // Bridges Highlight on Radar
+  ctx.strokeStyle = '#38bdf8';
+  ctx.lineWidth = 4.2;
+  ctx.beginPath();
+  for (let i = 0; i < D.bridges.length; i++) {
+    const b = D.bridges[i];
+    const m1 = toMini(b.x1, b.z1), m2 = toMini(b.x2, b.z2);
+    ctx.moveTo(m1.x, m1.y); ctx.lineTo(m2.x, m2.y);
+  }
+  ctx.stroke();
+
+  // GPS Route on Radar
   if (gpsRoute && gpsRoute.points && gpsRoute.points.length >= 2) {
-    ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 3.2;
+    ctx.strokeStyle = '#e879f9';
+    ctx.lineWidth = 3.2;
     ctx.beginPath();
-    gpsRoute.points.forEach((pt, idx) => {
-      const m = toMini(pt.x, pt.z);
-      if (idx === 0) ctx.moveTo(m.x, m.y); else ctx.lineTo(m.x, m.y);
-    });
+    for (let i = 0; i < gpsRoute.points.length; i++) {
+      const m = toMini(gpsRoute.points[i].x, gpsRoute.points[i].z);
+      if (i === 0) ctx.moveTo(m.x, m.y); else ctx.lineTo(m.x, m.y);
+    }
     ctx.stroke();
   }
 
@@ -371,8 +412,14 @@ export function drawGtaMinimap(canvas, {
     ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, Math.PI * 2); ctx.fill();
   };
   dot(safeHousePos.x, safeHousePos.z, '#4ade80', 4.5);
-  for (const v of vehicles) if (v?.mesh) dot(v.mesh.position.x, v.mesh.position.z, v.kind === 'bus' ? '#38bdf8' : '#facc15', 2.6);
-  for (const m of monsters) if (m && !m.dead && m.mesh) dot(m.mesh.position.x, m.mesh.position.z, '#ef4444', 3.0);
+  for (let i = 0; i < vehicles.length; i++) {
+    const v = vehicles[i];
+    if (v?.mesh) dot(v.mesh.position.x, v.mesh.position.z, v.kind === 'bus' ? '#38bdf8' : '#facc15', 2.5);
+  }
+  for (let i = 0; i < monsters.length; i++) {
+    const m = monsters[i];
+    if (m && !m.dead && m.mesh) dot(m.mesh.position.x, m.mesh.position.z, '#ef4444', 3.0);
+  }
   if (friendPos) dot(friendPos.x, friendPos.z, '#38bdf8', 4.0);
   if (customWaypoint) dot(customWaypoint.x, customWaypoint.z, '#e879f9', 4.5);
   if (objectivePos) dot(objectivePos.x, objectivePos.z, '#facc15', 4.5);
