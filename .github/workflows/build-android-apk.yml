@@ -1,4 +1,4 @@
-name: Build V80 Pro Android APK (Echoes of Khartoum)
+name: Build V92 Polished Khartoum 1:8 APK (Echoes of Khartoum)
 
 on:
   workflow_dispatch:
@@ -99,7 +99,6 @@ jobs:
               }
             }
             fs.writeFileSync(manifestPath, xml, 'utf8');
-            console.log('Patched AndroidManifest.xml');
           }
 
           fs.mkdirSync(path.dirname(stylesPath), { recursive: true });
@@ -150,7 +149,6 @@ jobs:
               </style>
           </resources>
           `.trim() + '\n', 'utf8');
-          console.log('Wrote styles.xml & values-v28/styles.xml');
 
           function findMainActivity(dir) {
             for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
@@ -186,29 +184,19 @@ jobs:
           import com.getcapacitor.BridgeActivity;
 
           public class MainActivity extends BridgeActivity {
-
               private class AndroidNativeBridge {
                   @JavascriptInterface
-                  public void exitApp() {
-                      runOnUiThread(() -> finishAffinity());
-                  }
-
+                  public void exitApp() { runOnUiThread(() -> finishAffinity()); }
                   @JavascriptInterface
-                  public void keepImmersive() {
-                      runOnUiThread(() -> applyImmersiveFullscreen());
-                  }
-
+                  public void keepImmersive() { runOnUiThread(() -> applyImmersiveFullscreen()); }
                   @JavascriptInterface
-                  public boolean isNativeApk() {
-                      return true;
-                  }
+                  public boolean isNativeApk() { return true; }
               }
 
               @Override
               public void onCreate(Bundle savedInstanceState) {
                   setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
                   super.onCreate(savedInstanceState);
-
                   Window window = getWindow();
                   window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
                   window.addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN);
@@ -218,7 +206,6 @@ jobs:
                       window.setAttributes(lp);
                   }
                   applyImmersiveFullscreen();
-
                   if (this.bridge != null && this.bridge.getWebView() != null) {
                       WebView wv = this.bridge.getWebView();
                       wv.setBackgroundColor(Color.parseColor("#05070e"));
@@ -244,9 +231,7 @@ jobs:
               @Override
               public void onWindowFocusChanged(boolean hasFocus) {
                   super.onWindowFocusChanged(hasFocus);
-                  if (hasFocus) {
-                      applyImmersiveFullscreen();
-                  }
+                  if (hasFocus) applyImmersiveFullscreen();
               }
 
               @Override
@@ -288,15 +273,13 @@ jobs:
           }
           `.trim() + '\n';
             fs.writeFileSync(mainActPath, javaSrc, 'utf8');
-            console.log('Upgraded MainActivity.java for ' + pkgName);
           }
 
           if (fs.existsSync(buildGradlePath)) {
             let gradle = fs.readFileSync(buildGradlePath, 'utf8');
-            gradle = gradle.replace(/versionCode\s+\d+/, 'versionCode 80');
-            gradle = gradle.replace(/versionName\s+"[^"]+"/, 'versionName "1.0.80"');
+            gradle = gradle.replace(/versionCode\s+\d+/, 'versionCode 92');
+            gradle = gradle.replace(/versionName\s+"[^"]+"/, 'versionName "1.0.92"');
             fs.writeFileSync(buildGradlePath, gradle, 'utf8');
-            console.log('Patched android/app/build.gradle');
           }
           EOF
           npx cap sync android
@@ -322,11 +305,12 @@ jobs:
             ./gradlew assembleDebug --no-daemon --stacktrace
           fi
 
-      - name: Upload V80 Pro Android APK
+      - name: Upload V92 Polished Khartoum 1:8 APK
         uses: actions/upload-artifact@v4
         with:
-          name: Echoes-Khartoum-0000-V80-Android-APK
+          name: Echoes-Khartoum-0000-V92-PolishedKhartoum-APK
           if-no-files-found: error
           path: |
             android/app/build/outputs/apk/release/*.apk
             android/app/build/outputs/apk/debug/*.apk
+
