@@ -246,39 +246,222 @@ function makeProceduralFacadeTextures() {
     ctx.fillRect(W * 0.58, H * 0.22, 46, 36);
   });
 
-  // 5. Crisp Weathered Khartoum Asphalt Texture
-  const asphaltTex = mkTex(256, 256, (ctx, W, H) => {
-    ctx.fillStyle = '#262b33';
+  // 4b. Busy Sudanese Souq / Market Arcade Texture (Style 3: Open Ground Shops, Awnings & Arabic Signs!)
+  const marketTex = mkTex(512, 512, (ctx, W, H) => {
+    ctx.fillStyle = '#dfd1bc';
     ctx.fillRect(0, 0, W, H);
-    for (let i = 0; i < 650; i++) {
-      const gx = (i * 97) % W;
-      const gy = (i * 53) % H;
-      ctx.fillStyle = i % 2 === 0 ? 'rgba(255,255,255,0.045)' : 'rgba(0,0,0,0.12)';
-      ctx.fillRect(gx, gy, 3, 3);
+    // Upper commercial floors with classic Sudanese arched windows & AC units
+    const cols = 4;
+    const cw = W / cols;
+    [34, 166].forEach((wy, row) => {
+      ctx.fillStyle = '#c4b195';
+      ctx.fillRect(0, wy - 14, W, 8);
+      for (let k = 0; k < cols; k++) {
+        const x = k * cw;
+        // Arched window recess
+        ctx.fillStyle = '#334155';
+        ctx.beginPath();
+        ctx.arc(x + cw * 0.5, wy + 28, 22, Math.PI, 0);
+        ctx.lineTo(x + cw * 0.5 + 22, wy + 82);
+        ctx.lineTo(x + cw * 0.5 - 22, wy + 82);
+        ctx.closePath();
+        ctx.fill();
+        ctx.strokeStyle = '#f5efe4';
+        ctx.lineWidth = 4;
+        ctx.stroke();
+        // Split AC box
+        if ((row + k) % 2 === 0) {
+          ctx.fillStyle = '#e2e8f0';
+          ctx.fillRect(x + cw - 24, wy + 44, 18, 16);
+          ctx.fillStyle = '#475569';
+          ctx.beginPath(); ctx.arc(x + cw - 15, wy + 52, 5, 0, Math.PI * 2); ctx.fill();
+        }
+      }
+    });
+    // Ground-floor continuous Sudanese Market Shop Arcade (دكاكين ومظلات ويفط السوق!)
+    const gy = 296;
+    ctx.fillStyle = '#cbb99e';
+    ctx.fillRect(0, gy, W, H - gy);
+    const sCols = ['#0e4d82', '#991b1b', '#065f46', '#b45309'];
+    const sTxt  = ['إلكترونيات النيل', 'مطعم وكافتيريا', 'ملبوسات الخرطوم', 'صيدلية السوق'];
+    const awnC  = ['#1d4ed8', '#dc2626', '#15803d', '#d97706'];
+    for (let k = 0; k < cols; k++) {
+      const x = k * cw;
+      // Vibrant Arabic Shop Signboard
+      ctx.fillStyle = sCols[k];
+      ctx.fillRect(x + 4, gy + 6, cw - 8, 34);
+      ctx.strokeStyle = '#fde047';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(x + 5, gy + 7, cw - 10, 32);
+      ctx.fillStyle = '#ffffff';
+      ctx.font = 'bold 13px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(sTxt[k], x + cw * 0.5, gy + 23);
+      // Striped Fabric Awning (مظلة دكان!)
+      for (let s = 0; s < 6; s++) {
+        ctx.fillStyle = s % 2 === 0 ? awnC[k] : '#f8fafc';
+        ctx.fillRect(x + 4 + s * ((cw - 8) / 6), gy + 42, (cw - 8) / 6, 20);
+      }
+      // Open Lit Shop Front with Goods Display!
+      ctx.fillStyle = '#1e293b';
+      ctx.fillRect(x + 8, gy + 64, cw - 16, H - gy - 68);
+      ctx.fillStyle = k % 2 === 0 ? 'rgba(253, 224, 71, 0.34)' : 'rgba(186, 230, 253, 0.28)';
+      ctx.fillRect(x + 12, gy + 68, cw - 24, H - gy - 78);
+      // Shelf lines inside shop
+      ctx.fillStyle = 'rgba(255,255,255,0.22)';
+      for (let sy = gy + 94; sy < H - 16; sy += 26) ctx.fillRect(x + 16, sy, cw - 32, 4);
+      // Arcade Column Pillar
+      ctx.fillStyle = '#efe5d6';
+      ctx.fillRect(x, gy, 7, H - gy);
     }
-    // Subtle dark tire wear tracks in both lanes
-    ctx.fillStyle = 'rgba(10, 12, 16, 0.22)';
-    ctx.fillRect(W * 0.18, 0, W * 0.18, H);
-    ctx.fillRect(W * 0.64, 0, W * 0.18, H);
-    // Crisp white outer shoulder lines
-    ctx.fillStyle = 'rgba(241, 245, 249, 0.55)';
-    ctx.fillRect(4, 0, 4, H);
-    ctx.fillRect(W - 8, 0, 4, H);
   });
 
-  // 6. Tiled Khartoum Concrete Sidewalk Texture
-  const sidewalkTex = mkTex(128, 128, (ctx, W, H) => {
-    ctx.fillStyle = '#bfb4a2';
+  // 4c. Kafouri / Riyadh / Bahri White-Walled Sudanese Courtyard Villa (Style 4!)
+  const villaTex = mkTex(512, 512, (ctx, W, H) => {
+    // Upper villa in warm cream & Shambat red-brick accents
+    ctx.fillStyle = '#f2ece1';
+    ctx.fillRect(0, 0, W, 310);
+    ctx.fillStyle = '#a34d39';
+    ctx.fillRect(0, 0, W, 24);
+    ctx.fillRect(0, 152, W, 12);
+    // Arched villa windows & balcony
+    for (let k = 0; k < 4; k++) {
+      const x = k * 128 + 26;
+      ctx.fillStyle = '#2b3d52';
+      ctx.beginPath();
+      ctx.arc(x + 38, 72, 24, Math.PI, 0);
+      ctx.lineTo(x + 62, 134);
+      ctx.lineTo(x + 14, 134);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = '#d6c5ae';
+      ctx.lineWidth = 4;
+      ctx.stroke();
+
+      ctx.fillStyle = k === 1 || k === 2 ? '#fef08a' : '#26384d';
+      ctx.fillRect(x + 14, 190, 48, 86);
+      ctx.strokeStyle = '#a34d39';
+      ctx.lineWidth = 4;
+      ctx.strokeRect(x + 14, 190, 48, 86);
+    }
+    // Iconic White Sudanese Compound Perimeter Wall (سور حوش أبيض وبوابة خضراء!)
+    ctx.fillStyle = '#f8f5ef';
+    ctx.fillRect(0, 310, W, H - 310);
+    ctx.fillStyle = '#cbbca5';
+    ctx.fillRect(0, 304, W, 10);
+    // Wall pillars
+    for (let x = 0; x < W; x += 128) {
+      ctx.fillStyle = '#e5dccb';
+      ctx.fillRect(x, 304, 14, H - 304);
+    }
+    // Ornate Green & Gold Iron Villa Gate
+    ctx.fillStyle = '#14532d';
+    ctx.fillRect(W * 0.30, 342, W * 0.40, H - 342);
+    ctx.strokeStyle = '#eab308';
+    ctx.lineWidth = 4;
+    ctx.strokeRect(W * 0.31, 346, W * 0.38, H - 350);
+    ctx.beginPath(); ctx.moveTo(W * 0.50, 346); ctx.lineTo(W * 0.50, H); ctx.stroke();
+  });
+
+  // 4d. Arched Colonnade Atlases for Landmarks (Palace White, UofK Shambat Red Brick, Central Station Yellow Sandstone!)
+  const makeArchTex = (wallCol, trimCol, recessCol) => mkTex(512, 256, (ctx, W, H) => {
+    ctx.fillStyle = wallCol;
     ctx.fillRect(0, 0, W, H);
-    ctx.strokeStyle = 'rgba(71, 63, 52, 0.25)';
+    ctx.fillStyle = trimCol;
+    ctx.fillRect(0, 0, W, 18);
+    ctx.fillRect(0, H * 0.48, W, 12);
+    const n = 6, cw = W / n;
+    [34, 146].forEach((ay) => {
+      for (let k = 0; k < n; k++) {
+        const cx = k * cw + cw * 0.5;
+        ctx.fillStyle = recessCol;
+        ctx.beginPath();
+        ctx.arc(cx, ay + 24, cw * 0.31, Math.PI, 0);
+        ctx.lineTo(cx + cw * 0.31, ay + 84);
+        ctx.lineTo(cx - cw * 0.31, ay + 84);
+        ctx.closePath();
+        ctx.fill();
+        ctx.strokeStyle = trimCol;
+        ctx.lineWidth = 3;
+        ctx.stroke();
+      }
+    });
+  });
+  const whiteArchTex  = makeArchTex('#f4efe6', '#d4c3a3', '#2d3748');
+  const redArchTex    = makeArchTex('#9c4432', '#e8d7be', '#291c18');
+  const yellowArchTex = makeArchTex('#d9b675', '#f6ead2', '#3d2e1e');
+
+  // 5. V93 Dusty Matte Khartoum Asphalt Texture (Weathered Grey + Warm Sandy Shoulder Dust!)
+  const asphaltTex = mkTex(256, 256, (ctx, W, H) => {
+    ctx.fillStyle = '#4c4d4f';
+    ctx.fillRect(0, 0, W, H);
+    for (let i = 0; i < 800; i++) {
+      const gx = (i * 97) % W;
+      const gy = (i * 53) % H;
+      ctx.fillStyle = i % 3 === 0 ? 'rgba(225, 208, 180, 0.08)' : (i % 2 === 0 ? 'rgba(255,255,255,0.04)' : 'rgba(0,0,0,0.08)');
+      ctx.fillRect(gx, gy, 3, 3);
+    }
+    // Tire wear tracks
+    ctx.fillStyle = 'rgba(25, 27, 30, 0.16)';
+    ctx.fillRect(W * 0.17, 0, W * 0.18, H);
+    ctx.fillRect(W * 0.65, 0, W * 0.18, H);
+    // Warm Khartoum sand dust gradient along both outer shoulders!
+    const dustL = ctx.createLinearGradient(0, 0, 22, 0);
+    dustL.addColorStop(0, 'rgba(196, 168, 128, 0.55)');
+    dustL.addColorStop(1, 'rgba(196, 168, 128, 0)');
+    ctx.fillStyle = dustL;
+    ctx.fillRect(0, 0, 22, H);
+    const dustR = ctx.createLinearGradient(W, 0, W - 22, 0);
+    dustR.addColorStop(0, 'rgba(196, 168, 128, 0.55)');
+    dustR.addColorStop(1, 'rgba(196, 168, 128, 0)');
+    ctx.fillStyle = dustR;
+    ctx.fillRect(W - 22, 0, 22, H);
+    // Weathered white shoulder line
+    ctx.fillStyle = 'rgba(241, 245, 249, 0.45)';
+    ctx.fillRect(10, 0, 3, H);
+    ctx.fillRect(W - 13, 0, 3, H);
+  });
+
+  // 6. V93 Iconic Sudanese Sidewalk + Alternating BLACK-AND-WHITE Painted Curbs (بردورات أبيض وأسود!)
+  const sidewalkTex = mkTex(256, 256, (ctx, W, H) => {
+    ctx.fillStyle = '#c9bca6';
+    ctx.fillRect(0, 0, W, H);
+    ctx.strokeStyle = 'rgba(84, 72, 58, 0.22)';
     ctx.lineWidth = 2;
     for (let i = 0; i <= W; i += 32) {
       ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i, H); ctx.stroke();
       ctx.beginPath(); ctx.moveTo(0, i); ctx.lineTo(W, i); ctx.stroke();
     }
+    // Bold Black-and-White Painted Sudanese Curb Stripes along both sidewalk edges!
+    const stripeH = 32;
+    for (let y = 0; y < H; y += stripeH) {
+      const col = ((y / stripeH) % 2 === 0) ? '#f8fafc' : '#1e293b';
+      ctx.fillStyle = col;
+      ctx.fillRect(0, y, 22, stripeH);
+      ctx.fillRect(W - 22, y, 22, stripeH);
+      // Inner curb border line
+      ctx.fillRect(W * 0.14, y, 10, stripeH);
+      ctx.fillRect(W * 0.86 - 10, y, 10, stripeH);
+    }
   });
 
-  return { towerTex, aptTex, omdTex, roofTex, asphaltTex, sidewalkTex };
+  // 7. V93 Black-and-White Striped Sudanese Median Divider Texture (جزيرة وسطية مخططة أبيض وأسود!)
+  const medianTex = mkTex(64, 256, (ctx, W, H) => {
+    const sh = 32;
+    for (let y = 0; y < H; y += sh) {
+      ctx.fillStyle = ((y / sh) % 2 === 0) ? '#f8fafc' : '#18181b';
+      ctx.fillRect(0, y, W, sh);
+    }
+    ctx.fillStyle = '#b9ad99';
+    ctx.fillRect(14, 0, W - 28, H);
+  });
+
+  return {
+    towerTex, aptTex, omdTex, marketTex, villaTex,
+    whiteArchTex, redArchTex, yellowArchTex,
+    roofTex, asphaltTex, sidewalkTex, medianTex
+  };
 }
 
 function buildRibbonGeometry(segments, yLevel, widthFn) {
@@ -445,7 +628,13 @@ export function buildRealKhartoumWorldV88(scene, physics, tex, isLightGpu = fals
     tex.sandGround.repeat.set(95, 95);
   }
   const terrainMat = new THREE.MeshLambertMaterial({
-    map: tex.sandGround, color: 0xcfb48a, polygonOffset: true, polygonOffsetFactor: 6, polygonOffsetUnits: 6
+    map: tex.sandGround, color: 0xcbb28b, polygonOffset: true, polygonOffsetFactor: 6, polygonOffsetUnits: 6
+  });
+  const urbanPlazaMat = new THREE.MeshLambertMaterial({
+    color: 0xb8aa94, polygonOffset: true, polygonOffsetFactor: 2, polygonOffsetUnits: 2
+  });
+  const medianMat = new THREE.MeshLambertMaterial({
+    map: pTex.medianTex, color: 0xf8fafc, polygonOffset: true, polygonOffsetFactor: -10, polygonOffsetUnits: -10
   });
   const bankMat = new THREE.MeshLambertMaterial({
     color: 0xb19266, polygonOffset: true, polygonOffsetFactor: 4, polygonOffsetUnits: 4
@@ -482,14 +671,25 @@ export function buildRealKhartoumWorldV88(scene, physics, tex, isLightGpu = fals
     color: 0xfacc15, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -12, polygonOffsetUnits: -12
   });
 
-  // Multi-Face Building Materials ([+X, -X, +Y roof, -Y, +Z, -Z]) -> Realistic facades + concrete roofs!
-  const roofMat = new THREE.MeshLambertMaterial({ map: pTex.roofTex, color: 0xd6cfc4 });
-  const towerSideMat = new THREE.MeshLambertMaterial({ map: pTex.towerTex, color: 0xf8fafc });
-  const aptSideMat   = new THREE.MeshLambertMaterial({ map: pTex.aptTex, color: 0xfffaf0 });
-  const omdSideMat   = new THREE.MeshLambertMaterial({ map: pTex.omdTex, color: 0xfaf0e2 });
-  const towerMats = [towerSideMat, towerSideMat, roofMat, roofMat, towerSideMat, towerSideMat];
-  const aptMats   = [aptSideMat,   aptSideMat,   roofMat, roofMat, aptSideMat,   aptSideMat];
-  const omdMats   = [omdSideMat,   omdSideMat,   roofMat, roofMat, omdSideMat,   omdSideMat];
+  // Multi-Face Building Materials ([+X, -X, +Y roof, -Y, +Z, -Z]) -> 5 Authentic Khartoum Architectural Styles!
+  const roofMat       = new THREE.MeshLambertMaterial({ map: pTex.roofTex, color: 0xd2c9bc });
+  const towerSideMat  = new THREE.MeshLambertMaterial({ map: pTex.towerTex, color: 0xf4f7fa });
+  const aptSideMat    = new THREE.MeshLambertMaterial({ map: pTex.aptTex, color: 0xfaf2e4 });
+  const omdSideMat    = new THREE.MeshLambertMaterial({ map: pTex.omdTex, color: 0xf5e8d6 });
+  const marketSideMat = new THREE.MeshLambertMaterial({ map: pTex.marketTex, color: 0xfaf2e6 });
+  const villaSideMat  = new THREE.MeshLambertMaterial({ map: pTex.villaTex, color: 0xfcf9f2 });
+  const towerMats  = [towerSideMat,  towerSideMat,  roofMat, roofMat, towerSideMat,  towerSideMat];
+  const aptMats    = [aptSideMat,    aptSideMat,    roofMat, roofMat, aptSideMat,    aptSideMat];
+  const omdMats    = [omdSideMat,    omdSideMat,    roofMat, roofMat, omdSideMat,    omdSideMat];
+  const marketMats = [marketSideMat, marketSideMat, roofMat, roofMat, marketSideMat, marketSideMat];
+  const villaMats  = [villaSideMat,  villaSideMat,  roofMat, roofMat, villaSideMat,  villaSideMat];
+
+  // Authentic Sudanese Arched Colonnade Materials for Landmarks
+  const whiteArchMat  = new THREE.MeshLambertMaterial({ map: pTex.whiteArchTex, color: 0xfdfbf7 });
+  const redArchMat    = new THREE.MeshLambertMaterial({ map: pTex.redArchTex, color: 0xf6ece4 });
+  const yellowArchMat = new THREE.MeshLambertMaterial({ map: pTex.yellowArchTex, color: 0xfcf5e6 });
+  const oliveDomeMat  = new THREE.MeshLambertMaterial({ color: 0x2d6a4f });
+  const floodLitMat   = new THREE.MeshBasicMaterial({ color: 0xfffbeb });
 
   // Detail & Landmark Materials
   const whiteMat      = new THREE.MeshLambertMaterial({ map: tex.housePlaster, color: 0xfaf7f0 });
@@ -526,6 +726,21 @@ export function buildRealKhartoumWorldV88(scene, physics, tex, isLightGpu = fals
   ground.rotation.x = -Math.PI / 2;
   ground.position.set(130, -0.36, 200);
   root.add(ground);
+
+  // V93: Continuous Urban Paving Plazas under Dense Khartoum/Bahri/Omdurman Cores (kills desert sand gaps between alleys!)
+  [
+    [-90, -110, 320, 260],  // Souq Al-Arabi & Downtown Khartoum
+    [158, -151, 220, 190],  // University of Khartoum
+    [ -4, -736, 300, 260],  // Bahri Center & Central Station Market
+    [-641, -735, 300, 270], // Old Omdurman Souq & Mahdi Dome
+    [107,  654, 240, 200],  // Land Port & Sahafa
+    [508,  452, 240, 200],  // Riyadh & Afra Mall
+  ].forEach(([px, pz, pw, pd]) => {
+    const pm = new THREE.Mesh(new THREE.PlaneGeometry(pw, pd), urbanPlazaMat);
+    pm.rotation.x = -Math.PI / 2;
+    pm.position.set(px, -0.25, pz);
+    root.add(pm);
+  });
 
   // ==================== 2. REAL CURVED BLUE NILE, WHITE NILE, MAIN NILE & TUTI ISLAND ====================
   const waterMeshes = [];
@@ -580,6 +795,9 @@ export function buildRealKhartoumWorldV88(scene, physics, tex, isLightGpu = fals
         b0: [],
         b1: [],
         b2: [],
+        b3: [],
+        b4: [],
+        parked: [],
         neemTrees: [],
         palmTrees: [],
         lamps: [],
@@ -629,7 +847,9 @@ export function buildRealKhartoumWorldV88(scene, physics, tex, isLightGpu = fals
     const rec = [bx, bz, rot, bw, bh, bd];
     if (style === 0) bucket.b0.push(rec);
     else if (style === 1) bucket.b1.push(rec);
-    else bucket.b2.push(rec);
+    else if (style === 2) bucket.b2.push(rec);
+    else if (style === 3) bucket.b3.push(rec);
+    else bucket.b4.push(rec);
 
     const cosA = Math.abs(Math.cos(rot));
     const sinA = Math.abs(Math.sin(rot));
@@ -650,6 +870,10 @@ export function buildRealKhartoumWorldV88(scene, physics, tex, isLightGpu = fals
   const S = D.stalls || [];
   for (let i = 0; i + 3 < S.length; i += 4) {
     getChunkBucket(S[i], S[i + 1]).stalls.push([S[i], S[i + 1], S[i + 2] * 0.01, S[i + 3]]);
+  }
+  const PK = D.parkedCars || [];
+  for (let i = 0; i + 3 < PK.length; i += 4) {
+    getChunkBucket(PK[i], PK[i + 1]).parked.push([PK[i], PK[i + 1], PK[i + 2] * 0.01, PK[i + 3]]);
   }
 
   // Shared GPU-instanced geometries
@@ -743,15 +967,43 @@ export function buildRealKhartoumWorldV88(scene, physics, tex, isLightGpu = fals
     if (b.roadsTrk.length) {
       const gTrk = buildRibbonGeometry(b.roadsTrk, 0.11, () => 15.2);
       if (gTrk) b.group.add(new THREE.Mesh(gTrk, roadMatTrk));
-      const dTrk = buildDashesGeometry(b.roadsTrk, 0.132, true);
-      if (dTrk) b.group.add(new THREE.Mesh(dTrk, yellowLineMat));
+      // V93: Iconic Sudanese Black-and-White Painted Median Strip along Trunk Boulevards!
+      const mTrk = buildRibbonGeometry(b.roadsTrk.filter((s) => s.isBridge === 0), 0.138, () => 1.05);
+      if (mTrk) b.group.add(new THREE.Mesh(mTrk, medianMat));
     }
     addJunctionDiscs(b.group, b.jTrk, 7.65, 0.108, roadCapTrkMat);
 
-    // 3. Detailed Multi-Face Instanced Buildings + Rooftop Water Tanks
+    // 3. Detailed Multi-Face Instanced Buildings (All 5 Sudanese Architectural Styles!) + Rooftop Water Tanks
     buildInstancedBuildingsWithRoofs(b.group, b.b0, towerMats, false);
     buildInstancedBuildingsWithRoofs(b.group, b.b1, aptMats, true);
     buildInstancedBuildingsWithRoofs(b.group, b.b2, omdMats, true);
+    buildInstancedBuildingsWithRoofs(b.group, b.b3, marketMats, true);
+    buildInstancedBuildingsWithRoofs(b.group, b.b4, villaMats, true);
+
+    // 3b. V93 Instanced Parked Market Cars along Bustling Souq Curbs (2 draw calls total!)
+    if (b.parked.length) {
+      const pkBody = new THREE.InstancedMesh(unitBoxGeo, whiteMat, b.parked.length);
+      const pkCab  = new THREE.InstancedMesh(unitBoxGeo, darkMetalMat, b.parked.length);
+      for (let i = 0; i < b.parked.length; i++) {
+        const [px, pz, prot, pkind] = b.parked[i];
+        const isRak = pkind === 3;
+        const cw = isRak ? 1.35 : 1.82;
+        const cl = isRak ? 2.3 : (pkind === 1 ? 4.6 : 4.1);
+        const ch = isRak ? 1.15 : 0.78;
+        dummy.position.set(px, ch * 0.5 + 0.18, pz);
+        dummy.rotation.set(0, prot, 0);
+        dummy.scale.set(cw, ch, cl);
+        dummy.updateMatrix();
+        pkBody.setMatrixAt(i, dummy.matrix);
+        dummy.position.set(px, ch + 0.44, pz);
+        dummy.scale.set(cw * 0.88, 0.56, cl * 0.56);
+        dummy.updateMatrix();
+        pkCab.setMatrixAt(i, dummy.matrix);
+      }
+      pkBody.instanceMatrix.needsUpdate = true;
+      pkCab.instanceMatrix.needsUpdate = true;
+      b.group.add(pkBody, pkCab);
+    }
 
     // 4. Instanced Boulevard Streetlights (أعمدة إنارة)
     if (b.lamps.length) {
@@ -859,8 +1111,8 @@ export function buildRealKhartoumWorldV88(scene, physics, tex, isLightGpu = fals
     deck.position.y = -0.105;
     bg.add(deck);
 
-    // Bridge Centerline
-    const bLine = new THREE.Mesh(new THREE.PlaneGeometry(0.42, len + 8), yellowLineMat);
+    // V93: Sudanese Black-and-White Striped Median Strip along Bridge Centerline!
+    const bLine = new THREE.Mesh(new THREE.PlaneGeometry(0.95, len + 8), medianMat);
     bLine.rotation.x = -Math.PI / 2;
     bLine.position.y = 0.165;
     bg.add(bLine);
@@ -1011,37 +1263,76 @@ export function buildRealKhartoumWorldV88(scene, physics, tex, isLightGpu = fals
     addSignboard(g, -367, 10.5, -218, 16, 2.4, 'برج الفاتح — المقرن', 'ملتقى النيلين الأزرق والأبيض', '#0c4a6e', '#fde047', 0);
   }, 1250);
 
-  // Republican Palace (Verified 100% clear of Mak Nimr Bridge & all roads!)
+  // Republican Palace (Colonial White Arched Colonnade + Golden Dome + Flagpoles!)
   addLandmarkChunk(-51, -121, (g) => {
-    const main = new THREE.Mesh(new THREE.BoxGeometry(36, 11, 20), whiteMat); main.position.set(-51, 5.5, -121);
-    const dome = new THREE.Mesh(new THREE.SphereGeometry(6.5, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.5), goldMat); dome.position.set(-51, 11, -121);
-    const wingL = new THREE.Mesh(new THREE.BoxGeometry(10, 9, 26), whiteMat); wingL.position.set(-72, 4.5, -121);
-    const wingR = wingL.clone(); wingR.position.x = -30;
-    g.add(main, dome, wingL, wingR);
+    const main = new THREE.Mesh(new THREE.BoxGeometry(36, 12, 20), whiteArchMat); main.position.set(-51, 6, -121);
+    const roof = new THREE.Mesh(new THREE.BoxGeometry(38, 1.0, 22), whiteMat); roof.position.set(-51, 12.4, -121);
+    const dome = new THREE.Mesh(new THREE.SphereGeometry(6.8, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.52), goldMat); dome.position.set(-51, 12.6, -121);
+    const wingL = new THREE.Mesh(new THREE.BoxGeometry(10, 10, 26), whiteArchMat); wingL.position.set(-71, 5, -121);
+    const wingR = wingL.clone(); wingR.position.x = -31;
+    const pole1 = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.16, 15, 6), whiteMat); pole1.position.set(-60, 7.5, -108);
+    const pole2 = pole1.clone(); pole2.position.x = -42;
+    g.add(main, roof, dome, wingL, wingR, pole1, pole2);
     physics.addBox(-51, -121, 52, 26);
-    addSignboard(g, -51, 13.5, -108, 16, 2.4, 'القصر الجمهوري — الخرطوم', 'وسط الخرطوم • شارع القصر', '#064e3b', '#fde047', 0);
+    addSignboard(g, -51, 14.5, -108, 16, 2.4, 'القصر الجمهوري — الخرطوم', 'وسط الخرطوم • شارع القصر', '#064e3b', '#fde047', 0);
   }, 850);
 
-  // University of Khartoum (Verified 100% clear of Blue Nile Bridge & all roads!)
+  // University of Khartoum (Authentic Red-Brick Arched Facade & Clock Tower!)
   addLandmarkChunk(158, -151, (g) => {
-    const quad = new THREE.Mesh(new THREE.BoxGeometry(38, 10, 22), brickMat); quad.position.set(158, 5, -151);
-    const roof = new THREE.Mesh(new THREE.BoxGeometry(40, 1.2, 24), creamMat); roof.position.set(158, 10.5, -151);
-    const clockTw = new THREE.Mesh(new THREE.BoxGeometry(6, 18, 6), brickMat); clockTw.position.set(158, 9, -151);
-    g.add(quad, roof, clockTw);
+    const quad = new THREE.Mesh(new THREE.BoxGeometry(38, 11, 22), redArchMat); quad.position.set(158, 5.5, -151);
+    const roof = new THREE.Mesh(new THREE.BoxGeometry(40, 1.2, 24), creamMat); roof.position.set(158, 11.4, -151);
+    const clockTw = new THREE.Mesh(new THREE.BoxGeometry(6.4, 21, 6.4), redArchMat); clockTw.position.set(158, 10.5, -151);
+    const clockCap = new THREE.Mesh(new THREE.ConeGeometry(4.6, 4.2, 4), goldMat); clockCap.rotation.y = Math.PI * 0.25; clockCap.position.set(158, 23.0, -151);
+    g.add(quad, roof, clockTw, clockCap);
     physics.addBox(158, -151, 40, 24);
-    addSignboard(g, 158, 12.5, -137, 15, 2.3, 'جامعة الخرطوم — 1902م', 'شارع الجامعة والنيل', '#7f1d1d', '#fde047', 0);
+    addSignboard(g, 158, 13.5, -137, 15, 2.3, 'جامعة الخرطوم — 1902م', 'المباني التاريخية • شارع الجامعة', '#7f1d1d', '#fde047', 0);
   }, 800);
 
-  // Souq Al-Arabi & Grand Mosque
+  // Souq Al-Arabi & Khartoum Grand Mosque (Arched Stone + Olive Dome + 4 Corner Domes + Twin Minarets!)
   addLandmarkChunk(-118, -90, (g) => {
-    const hall = new THREE.Mesh(new THREE.BoxGeometry(24, 8, 20), creamMat); hall.position.set(-118, 4, -90);
-    const dome = new THREE.Mesh(new THREE.SphereGeometry(6, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.55), greenDomeMat); dome.position.set(-118, 8, -90);
-    const min1 = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.4, 24, 8), creamMat); min1.position.set(-103, 12, -98);
-    const min2 = min1.clone(); min2.position.set(-133, 12, -98);
-    g.add(hall, dome, min1, min2);
-    physics.addBox(-118, -90, 26, 22);
-    addSignboard(g, -118, 10.5, -78, 15, 2.3, 'السوق العربي والمسجد الكبير', 'قلب العاصمة الخرطوم', '#065f46', '#fde047', 0);
-  }, 800);
+    const hall = new THREE.Mesh(new THREE.BoxGeometry(26, 9, 22), whiteArchMat); hall.position.set(-118, 4.5, -90);
+    const dome = new THREE.Mesh(new THREE.SphereGeometry(6.5, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.56), oliveDomeMat); dome.position.set(-118, 9, -90);
+    const spire = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.2, 3.2, 6), goldMat); spire.position.set(-118, 16.5, -90);
+    [[-109, -98], [-127, -98], [-109, -82], [-127, -82]].forEach(([dx, dz]) => {
+      const sd = new THREE.Mesh(new THREE.SphereGeometry(2.6, 10, 8, 0, Math.PI * 2, 0, Math.PI * 0.55), oliveDomeMat);
+      sd.position.set(dx, 9, dz);
+      g.add(sd);
+    });
+    const min1 = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.5, 27, 8), creamMat); min1.position.set(-103, 13.5, -99);
+    const min1Top = new THREE.Mesh(new THREE.ConeGeometry(1.4, 3.4, 8), oliveDomeMat); min1Top.position.set(-103, 28.5, -99);
+    const min2 = min1.clone(); min2.position.set(-133, 13.5, -99);
+    const min2Top = min1Top.clone(); min2Top.position.set(-133, 28.5, -99);
+    g.add(hall, dome, spire, min1, min1Top, min2, min2Top);
+    physics.addBox(-118, -90, 28, 24);
+    addSignboard(g, -118, 11.5, -77, 15.5, 2.3, 'السوق العربي والمسجد الكبير', 'قلب العاصمة الخرطوم', '#065f46', '#fde047', 0);
+  }, 850);
+
+  // V93 NEW: Bahri Grand Mosque & Central Station Arches (جامع بحري الكبير والمحطة الوسطى!)
+  addLandmarkChunk(-4, -736, (g) => {
+    // Grand Bahri Mosque (East half)
+    const hall = new THREE.Mesh(new THREE.BoxGeometry(22, 9.5, 24), whiteArchMat); hall.position.set(7, 4.75, -736);
+    const dome = new THREE.Mesh(new THREE.SphereGeometry(6.2, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.56), oliveDomeMat); dome.position.set(7, 9.5, -736);
+    const min1 = new THREE.Mesh(new THREE.CylinderGeometry(1.0, 1.35, 26, 8), whiteMat); min1.position.set(18, 13, -746);
+    const min1Cap = new THREE.Mesh(new THREE.ConeGeometry(1.3, 3.2, 8), oliveDomeMat); min1Cap.position.set(18, 27.5, -746);
+    const min2 = min1.clone(); min2.position.set(18, 13, -726);
+    const min2Cap = min1Cap.clone(); min2Cap.position.set(18, 27.5, -726);
+    // Iconic Bahri Central Station Yellow-Sandstone Arched Arcade (أقواس المحطة الوسطى بحري!)
+    const arcade = new THREE.Mesh(new THREE.BoxGeometry(20, 7.5, 26), yellowArchMat); arcade.position.set(-16, 3.75, -736);
+    const arcRoof = new THREE.Mesh(new THREE.BoxGeometry(21, 0.9, 27), creamMat); arcRoof.position.set(-16, 7.8, -736);
+    g.add(hall, dome, min1, min1Cap, min2, min2Cap, arcade, arcRoof);
+    physics.addBox(-4, -736, 46, 28);
+    addSignboard(g, -4, 12.2, -720, 17, 2.4, '🕌 جامع بحري الكبير والمحطة الوسطى', 'الخرطوم بحري • شارع المعونة', '#064e3b', '#fde047', 0);
+  }, 900);
+
+  // V93 NEW: Afra Mall & Riyadh Plaza (عفراء مول — الرياض وشارع الستين!)
+  addLandmarkChunk(508, 452, (g) => {
+    const mall = new THREE.Mesh(new THREE.BoxGeometry(40, 14, 24), towerSideMat); mall.position.set(508, 7, 452);
+    const frame = new THREE.Mesh(new THREE.BoxGeometry(42, 2.2, 26), yellowArchMat); frame.position.set(508, 14.5, 452);
+    const entrance = new THREE.Mesh(new THREE.BoxGeometry(16, 8.5, 6), whiteArchMat); entrance.position.set(508, 4.25, 466);
+    g.add(mall, frame, entrance);
+    physics.addBox(508, 452, 42, 28);
+    addSignboard(g, 508, 16.5, 468, 16, 2.4, '🛍️ عفراء مول — حي الرياض', 'شارع الستين • الخرطوم', '#1e3a8a', '#fde047', 0);
+  }, 850);
 
   // Khartoum International Airport
   addLandmarkChunk(244, 76, (g) => {
@@ -1089,22 +1380,31 @@ export function buildRealKhartoumWorldV88(scene, physics, tex, isLightGpu = fals
     addSignboard(g, -641, 10, -722, 16, 2.4, 'قبة الإمام المهدي — أم درمان', 'البقعة العتيقة • أم درمان', '#064e3b', '#fde047', 0);
   }, 900);
 
-  // Al-Merrikh & Al-Hilal Stadiums
+  // V93 Upgraded Al-Merrikh & Al-Hilal Stadiums (with 4 Iconic Towering Floodlight Pylons!)
   const buildStadium = (cx, cz, standMat, title, sub, bgHex) => {
     addLandmarkChunk(cx, cz, (g) => {
       const pitch = new THREE.Mesh(new THREE.PlaneGeometry(54, 36), tutiGreenMat);
       pitch.rotation.x = -Math.PI / 2; pitch.position.set(cx, 0.05, cz);
-      const n = new THREE.Mesh(new THREE.BoxGeometry(58, 9.5, 7), standMat); n.position.set(cx, 4.75, cz - 22);
+      const n = new THREE.Mesh(new THREE.BoxGeometry(58, 10.5, 7), standMat); n.position.set(cx, 5.25, cz - 22);
       const s = n.clone(); s.position.z = cz + 22;
-      const w = new THREE.Mesh(new THREE.BoxGeometry(7, 9.5, 46), standMat); w.position.set(cx - 31, 4.75, cz);
+      const w = new THREE.Mesh(new THREE.BoxGeometry(7, 10.5, 46), standMat); w.position.set(cx - 31, 5.25, cz);
       const e = w.clone(); e.position.x = cx + 31;
       g.add(pitch, n, s, w, e);
+      // 4 Towering Corner Floodlight Pylons (أبراج كشافات الإستاد!)
+      [[-31, -22], [31, -22], [-31, 22], [31, 22]].forEach(([ox, oz]) => {
+        const pylon = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.72, 28, 6), steelMat);
+        pylon.position.set(cx + ox, 14, cz + oz);
+        const head = new THREE.Mesh(new THREE.BoxGeometry(5.5, 2.8, 1.2), floodLitMat);
+        head.position.set(cx + ox * 0.94, 28.2, cz + oz * 0.94);
+        head.lookAt(cx, 2, cz);
+        g.add(pylon, head);
+      });
       physics.addBox(cx, cz - 22, 58, 7.5);
       physics.addBox(cx, cz + 22, 58, 7.5);
       physics.addBox(cx - 31, cz, 7.5, 46);
       physics.addBox(cx + 31, cz, 7.5, 46);
-      addSignboard(g, cx, 11.5, cz + 26, 17, 2.4, title, sub, bgHex, '#fde047', 0);
-    }, 900);
+      addSignboard(g, cx, 12.5, cz + 26, 17, 2.4, title, sub, bgHex, '#fde047', 0);
+    }, 950);
   };
   buildStadium(-761, -599, redStandMat, '⚽ إستاد المريخ — القلعة الحمراء', 'شارع العرضة • أم درمان', '#7f1d1d');
   buildStadium(-793, -772, blueStandMat, '⚽ إستاد الهلال — الجوهرة الزرقاء', 'شارع العرضة شمال • أم درمان', '#1e3a8a');
@@ -1205,5 +1505,12 @@ export function updateRealKhartoumWorldV88(worldRefs, elapsed, focusPos, isNight
   }
   if (worldRefs.riftGroup) {
     worldRefs.riftGroup.rotation.y = elapsed * 0.45;
+  }
+  // V93: Warm Sudanese Dust Haze during daytime (softly melts distant buildings into golden Khartoum horizon!)
+  if (scene && scene.fog && !isNight && weather && weather.mode !== 'storm') {
+    if (!worldRefs._dayDustCol) worldRefs._dayDustCol = new THREE.Color(0xd9c7a8);
+    scene.fog.color.lerp(worldRefs._dayDustCol, 0.08);
+    const wantDens = isWeakMobile ? 0.0029 : 0.0021;
+    scene.fog.density += (wantDens - scene.fog.density) * 0.08;
   }
 }

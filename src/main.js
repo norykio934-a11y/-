@@ -408,8 +408,8 @@ renderer.shadowMap.type = hwInfo.isLightGpu ? THREE.PCFShadowMap : THREE.PCFSoft
 const hwBadgeEl = document.getElementById('hw-tier-badge');
 if (hwBadgeEl) {
   const tierName = hwInfo.tier === 'mobile'
-    ? (hwInfo.isWeakMobile ? 'تطبيق الأندرويد V92 • الخرطوم الأصلية المنظّمة 1:8' : 'تطبيق الأندرويد V92 • الخرطوم الأصلية 1:8 (نسخة الإطلاق)')
-    : (hwInfo.tier === 'laptop_igpu' ? 'لابتوب بكرت مدمج • V92 الخرطوم الأصلية' : 'كمبيوتر ببطاقة مخصصة • V92 الخرطوم الأصلية');
+    ? (hwInfo.isWeakMobile ? 'تطبيق الأندرويد V93 • واقعية الخرطوم والأسواق 1:8' : 'تطبيق الأندرويد V93 • واقعية الخرطوم والأسواق والمعالم')
+    : (hwInfo.tier === 'laptop_igpu' ? 'لابتوب بكرت مدمج • V93 واقعية الخرطوم' : 'كمبيوتر ببطاقة مخصصة • V93 واقعية الخرطوم');
   hwBadgeEl.textContent = `⚡ ${tierName}`;
 }
 

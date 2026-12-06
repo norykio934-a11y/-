@@ -1,4 +1,4 @@
-const CACHE_NAME = 'echoes-khartoum-v92-polished-khartoum';
+const CACHE_NAME = 'echoes-khartoum-v93-khartoum-realism';
 const CORE_ASSETS = [
   '/',
   '/index.html',
